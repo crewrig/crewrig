@@ -1,6 +1,8 @@
 // #2599, spec 0325 R21 (a) to (d): the generated paths are the items of a capability's pull-request `paths:` that carry the
 // `# gap` mark. Pure: the reading and editing of a list (gap-paths.ts), the findings and the edits of a unit, each member
-// of a shard group on its own list (gap-check.ts), the explanation (gap-explain.ts) and the arguments (gap-args.ts).
+// of a shard group on its own list, and the sequence a unit writes: the first member's kept lines keep their lines and
+// order, a missing path is inserted at its place by plan rank (gap-check.ts), the explanation (gap-explain.ts) and the
+// arguments (gap-args.ts).
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -21,10 +23,20 @@ import { type CapInput, type CapPlan, planGapGlobs } from "../lib/test-select/ga
 const ENTRY = "scripts/tests/e.test.ts";
 
 /** A capability `cap` with the pull-request paths `items` (each a line of its list, as written in the capability file). */
-function capYaml(items: string[]): string {
+function capYaml(items: string[], id = "cap"): string {
   return (
-    "capabilities:\n  - id: cap\n    trigger:\n      - on: pull-request\n        branches: [main]\n" +
-    `    paths:\n${items.map((i) => `      - ${i}\n`).join("")}    command:\n      - task ci:cap\n`
+    `capabilities:\n  - id: ${id}\n    trigger:\n      - on: pull-request\n        branches: [main]\n` +
+    `    paths:\n${items.map((i) => `      - ${i}\n`).join("")}    command:\n      - task ci:${id}\n`
+  );
+}
+
+/** A capability file of several capabilities: each one's list is `lists[id]`, in the order given. */
+function groupYaml(lists: Record<string, string[]>): string {
+  return (
+    "capabilities:\n" +
+    Object.entries(lists)
+      .map(([id, items]) => capYaml(items, id).replace("capabilities:\n", ""))
+      .join("")
   );
 }
 
@@ -229,6 +241,39 @@ test("unitCheck: a generated path that a hand path covers is no finding, even wh
   assert.equal(check.members[0]?.unneeded, 0);
 });
 
+test("writeEdit of a unit with a finding drops a generated path that a hand path covers and no need serves: it is no finding, but the sequence does not keep it", () => {
+  // z.ts is covered by the hand glob z*.ts, so it is no finding; the unit misses one path (the planner's own glob for the
+  // closure, here the whole of scripts/), so the unit is written.
+  const hand = [...HAND, "scripts/lib/z*.ts"];
+  const cp = planOf(["scripts/lib/z.ts"], ["scripts/lib/z*.ts"]);
+  const check = unitCheck(cp, [memberOf(cp, ["scripts/lib/z.ts"], hand)]);
+  const missing = check.members[0]?.findings.map((f) => f.glob) ?? [];
+  assert.deepEqual(
+    check.members[0]?.findings.map((f) => f.kind),
+    ["uncovered-path"],
+  );
+  assert.deepEqual(check.members[0]?.seq, missing);
+
+  const text = capYaml([
+    `"${ENTRY}"`,
+    '"scripts/lib/x.ts"',
+    '"scripts/lib/z*.ts"',
+    '"scripts/lib/z.ts" # gap',
+  ]);
+  const list = pathListOf(text, "cap");
+  assert.ok(list !== undefined);
+  const out = editList(text, "cap", writeEdit(list, check.members[0]?.seq ?? []));
+  assert.deepEqual(
+    pathListOf(out ?? "", "cap")?.items.map((i) => [i.glob, i.marked]),
+    [
+      [ENTRY, false],
+      ["scripts/lib/x.ts", false],
+      ["scripts/lib/z*.ts", false],
+      [missing[0], true],
+    ],
+  );
+});
+
 test("writeEdit keeps the generated paths that serve a need, removes the unneeded ones and adds the uncovered at their place", () => {
   const cp = planOf(["scripts/lib/q.ts"]);
   const text = capYaml([`"${ENTRY}"`, '"scripts/lib/x.ts"', '"scripts/lib/q.ts" # gap']);
@@ -315,9 +360,12 @@ test("writeEdit writes the sequence before the first generated path, and at the 
 });
 
 /** The plans of a shard group: its members share the paths of `TEXT`'s capability, each with its own generated paths. */
-function groupPlans(marked: Record<string, string[]>): CapPlan[] {
-  const files = Object.keys(TEXT);
-  const ctx = createEdgeContext(files, (f) => TEXT[f as keyof typeof TEXT], []);
+function groupPlans(
+  marked: Record<string, string[]>,
+  text: Record<string, string> = TEXT,
+): CapPlan[] {
+  const files = Object.keys(text);
+  const ctx = createEdgeContext(files, (f) => text[f], []);
   const caps: CapInput[] = [FIRST, SECOND].map((id) => ({
     id,
     paths: HAND,
@@ -431,6 +479,174 @@ test("writeEdit rewrites every generated line when the kept ones do not follow t
       ["scripts/lib/b.ts", true],
       ["scripts/lib/d.ts", true],
     ],
+  );
+});
+
+// A drifted capability: the full plan holds the two files of pkg (m1, m2), not their directory, because the unreached file
+// zz.ts breaks the cover of the directory; a base that was written before zz.ts still holds the wide glob, which serves the
+// need of m1 and m2 and is unranked. The plan ranks w, then y, then m1 and m2.
+const WIDE = "scripts/lib/pkg/**";
+const W = "scripts/lib/w.ts";
+const V = "scripts/lib/v.ts";
+const DRIFT: Record<string, string> = {
+  [ENTRY]:
+    'import "../lib/x.ts";\nimport "../lib/pkg/m1.ts";\nimport "../lib/pkg/m2.ts";\nimport "../lib/y.ts";\nimport "../lib/w.ts";\n',
+  "scripts/lib/x.ts": "export {};\n",
+  "scripts/lib/y.ts": "export {};\n",
+  "scripts/lib/w.ts": "export {};\n",
+  "scripts/lib/unrelated.ts": "export {};\n",
+  "scripts/lib/pkg/m1.ts": "export {};\n",
+  "scripts/lib/pkg/m2.ts": "export {};\n",
+  "scripts/lib/pkg/zz.ts": "export {};\n",
+};
+
+/** The plan of the capability `cap` over `files`: the hand paths HAND and the generated paths `marked`. */
+function planOver(files: Record<string, string>, marked: readonly string[]): CapPlan {
+  const names = Object.keys(files);
+  const ctx = createEdgeContext(names, (f) => files[f], []);
+  const cap: CapInput = { id: "cap", paths: HAND, marked, reads: [], entries: [ENTRY] };
+  const cp = planGapGlobs({ files: names, ctx, caps: [cap] }).caps[0];
+  assert.ok(cp !== undefined);
+  return cp;
+}
+
+/** The YAML item of a generated path. */
+const mark = (glob: string): string => `"${glob}" # gap`;
+
+test("unitCheck: a kept wide glob the full plan does not hold, and kept lines in a non-plan order: a new module adds one line and moves no kept line", () => {
+  const planOrder = planOver(DRIFT, []).added.map((a) => a.glob);
+  // The kept lines: the unranked wide glob, then the two ranked files in the reverse of the plan's order.
+  const ranked = [W, Y].sort((a, b) => planOrder.indexOf(b) - planOrder.indexOf(a));
+  const kept = [WIDE, ...ranked];
+  const before = capYaml([`"${ENTRY}"`, '"scripts/lib/x.ts"', ...kept.map(mark)]);
+  const cp = planOver(DRIFT, kept);
+  assert.deepEqual(
+    unitCheck(cp, [memberOf(cp, kept)]).members[0]?.findings,
+    [],
+    "the drifted base is clean",
+  );
+
+  // The new module is a file of scripts/lib that the wide glob does not cover, imported by the entry.
+  const grownFiles = {
+    ...DRIFT,
+    [ENTRY]: `${DRIFT[ENTRY]}import "../lib/v.ts";\n`,
+    [V]: "export {};\n",
+  };
+  const grown = planOver(grownFiles, kept);
+  const check = unitCheck(grown, [memberOf(grown, kept)]);
+  assert.deepEqual(
+    check.members[0]?.findings.map((f) => [f.kind, f.glob]),
+    [["uncovered-path", V]],
+  );
+  assert.deepEqual(
+    check.members[0]?.seq,
+    [WIDE, V, ...ranked],
+    "V has the lowest rank: it lands before the first kept file of a greater rank",
+  );
+
+  const list = pathListOf(before, "cap");
+  assert.ok(list !== undefined);
+  const out = editList(before, "cap", writeEdit(list, check.members[0]?.seq ?? []));
+  assert.equal(
+    out,
+    capYaml([`"${ENTRY}"`, '"scripts/lib/x.ts"', ...[WIDE, V, ...ranked].map(mark)]),
+    "one added line, and the kept lines are where they were",
+  );
+  const marked = (pathListOf(out ?? "", "cap")?.items ?? [])
+    .filter((i) => i.marked)
+    .map((i) => i.glob);
+  const after = planOver(grownFiles, marked);
+  assert.equal(
+    unitCheck(after, [memberOf(after, marked)]).dirty,
+    false,
+    "--check passes after --write",
+  );
+});
+
+test("unitCheck, a shard group: the sequence starts from the first member's kept lines; a path only the second member holds goes after the last kept one, and a second member out of that order is rewritten", () => {
+  // Both members hold the paths of the full plan (its scan globs included), the first in the reverse of the plan's order.
+  const all = groupPlans({}, DRIFT)[0]?.added.map((a) => a.glob) ?? [];
+  const rev = [...all].reverse();
+  const [cp, other] = groupPlans({ [FIRST]: rev, [SECOND]: [WIDE, ...all] }, DRIFT);
+  assert.ok(cp !== undefined && other !== undefined);
+  const check = unitCheck(cp, [memberOf(cp, rev), memberOf(other, [WIDE, ...all])]);
+  const seq = [...rev, WIDE];
+  assert.deepEqual(
+    check.members[0]?.seq,
+    seq,
+    "the first member's kept order, then the path it lacks",
+  );
+  assert.deepEqual(check.members[1]?.seq, seq, "one sequence for the group");
+  assert.deepEqual(
+    check.members[0]?.findings.map((f) => [f.kind, f.glob]),
+    [["uncovered-path", WIDE]],
+  );
+  assert.deepEqual(check.members[1]?.findings, []);
+
+  const hand = HAND.map((g) => `"${g}"`);
+  const before = groupYaml({
+    [FIRST]: [...hand, ...rev.map(mark)],
+    [SECOND]: [...hand, mark(WIDE), ...all.map(mark)],
+  });
+  const firstList = pathListOf(before, FIRST);
+  assert.ok(firstList !== undefined);
+  const afterFirst = editList(before, FIRST, writeEdit(firstList, seq)) ?? "";
+  assert.equal(
+    afterFirst,
+    groupYaml({
+      [FIRST]: [...hand, ...rev.map(mark), mark(WIDE)],
+      [SECOND]: [...hand, mark(WIDE), ...all.map(mark)],
+    }),
+    "the first member moves nothing: the path is appended after its last kept line",
+  );
+  const secondList = pathListOf(afterFirst, SECOND);
+  assert.ok(secondList !== undefined);
+  const afterSecond = editList(afterFirst, SECOND, writeEdit(secondList, seq)) ?? "";
+  assert.equal(
+    afterSecond,
+    groupYaml({
+      [FIRST]: [...hand, ...rev.map(mark), mark(WIDE)],
+      [SECOND]: [...hand, ...rev.map(mark), mark(WIDE)],
+    }),
+    "the second member is rewritten: its kept lines do not follow the sequence",
+  );
+  // After --write both members hold the sequence, and the check of the written marks is clean (idempotence).
+  const marksOf = (text: string, id: string): string[] =>
+    (pathListOf(text, id)?.items ?? []).filter((i) => i.marked).map((i) => i.glob);
+  const [written, writtenOther] = groupPlans(
+    { [FIRST]: marksOf(afterSecond, FIRST), [SECOND]: marksOf(afterSecond, SECOND) },
+    DRIFT,
+  );
+  assert.ok(written !== undefined && writtenOther !== undefined);
+  const again = unitCheck(written, [
+    memberOf(written, marksOf(afterSecond, FIRST)),
+    memberOf(writtenOther, marksOf(afterSecond, SECOND)),
+  ]);
+  assert.equal(again.dirty, false, "--check passes after --write");
+  assert.deepEqual(
+    again.members.map((m) => m.seq),
+    [seq, seq],
+  );
+
+  // The first member holds the wide glob first: a second member whose kept lines follow the sequence is only inserted into.
+  const [lead, follower] = groupPlans({ [FIRST]: [WIDE, ...rev], [SECOND]: rev }, DRIFT);
+  assert.ok(lead !== undefined && follower !== undefined);
+  const leadSeq = unitCheck(lead, [memberOf(lead, [WIDE, ...rev]), memberOf(follower, rev)])
+    .members[1]?.seq;
+  assert.deepEqual(leadSeq, [WIDE, ...rev]);
+  const lagging = groupYaml({
+    [FIRST]: [...hand, mark(WIDE), ...rev.map(mark)],
+    [SECOND]: [...hand, ...rev.map(mark)],
+  });
+  const lagList = pathListOf(lagging, SECOND);
+  assert.ok(lagList !== undefined);
+  assert.equal(
+    editList(lagging, SECOND, writeEdit(lagList, leadSeq ?? [])),
+    groupYaml({
+      [FIRST]: [...hand, mark(WIDE), ...rev.map(mark)],
+      [SECOND]: [...hand, mark(WIDE), ...rev.map(mark)],
+    }),
+    "the path lands before the first kept line that follows it; the kept lines do not move",
   );
 });
 

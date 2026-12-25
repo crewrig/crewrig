@@ -8,8 +8,9 @@
 //   unneeded-path  a generated path of a member serves no need of the unit and no hand path of that member covers it, or
 //                   the member lists it twice (the capability, the glob). A generated path that a hand path covers is no
 //                   finding, even when listed twice (spec 0325 R21 (b)).
-// A unit with no finding is left as it is by `--write`. `--write` gives every member of a unit with a finding the same
-// generated paths, each once, in the plan's order; the hand paths are not touched.
+// A unit with no finding is left as it is by `--write`. `--write` gives every member of a unit with a finding the unit's
+// sequence (sequenceOf): the generated paths of the first member that the unit wants keep their lines and their order, and
+// each path the unit wants and that member lacks is inserted at its place by plan rank. The hand paths are not touched.
 
 import type { AddedGlob, CapPlan } from "./gap-globs.ts";
 import { servesNeed } from "./gap-needs.ts";
@@ -44,7 +45,7 @@ export interface MemberCheck {
   id: string;
   file: string;
   findings: PathFinding[];
-  /** The generated globs of the member after `--write`: the same sequence in every member of the unit. */
+  /** The generated globs of the member after `--write`: the unit's sequence, without the member's hand paths. */
   seq: readonly string[];
   /** The globs the unit needs that the member does not hold (a scan finding's glob included). */
   missing: number;
@@ -68,12 +69,14 @@ interface Wanted {
   provenance?: string;
 }
 
-/** The position of a generated glob in the plan: the full plan's order, then the globs the unit still misses; others last. */
-function markRank(plan: CapPlan): (glob: string) => number {
+/** The plan rank of a generated glob: its place in the full plan, then in the globs the unit still misses; undefined for neither. */
+type Rank = (glob: string) => number | undefined;
+
+function markRank(plan: CapPlan): Rank {
   const rank = new Map<string, number>();
   for (const a of [...plan.added, ...plan.uncovered])
     if (!rank.has(a.glob)) rank.set(a.glob, rank.size);
-  return (glob) => rank.get(glob) ?? Number.MAX_SAFE_INTEGER;
+  return (glob) => rank.get(glob);
 }
 
 /** The globs every member must hold: the plan's uncovered paths, and each generated path of a member that serves a need. */
@@ -92,18 +95,76 @@ function wantedOf(plan: CapPlan, members: readonly MemberList[]): Map<string, Wa
   return wanted;
 }
 
-/** The check of one member against the unit's wanted globs. */
+/**
+ * The generated paths of the reference member that the sequence keeps: its marked lines whose glob the unit wants, each
+ * once, in file order. A generated path that serves no need is not wanted, even when a hand path covers it: the other
+ * members would not cover it, so it would be unneeded in them, and `--write` drops it (spec 0325 R21 (c)). A hand path of
+ * the reference is not one of them (a hand path is never written as a generated one).
+ */
+function keptOf(ref: MemberList, wanted: ReadonlyMap<string, Wanted>): string[] {
+  const hand = new Set(ref.hand);
+  const kept = new Set<string>();
+  for (const glob of ref.marked) if (wanted.has(glob) && !hand.has(glob)) kept.add(glob);
+  return [...kept];
+}
+
+/**
+ * The place of a glob the reference misses among its kept globs, as the index of the kept glob it precedes (the number of
+ * kept globs for the end): before the first kept glob of a greater plan rank, else after the last kept glob of a smaller
+ * rank, else after the last kept glob. Only the kept globs that have a rank are neighbours.
+ */
+function placeOf(kept: readonly string[], glob: string, rank: Rank): number {
+  const r = rank(glob);
+  if (r === undefined) return kept.length;
+  let lastSmaller: number | undefined;
+  for (const [i, k] of kept.entries()) {
+    const kr = rank(k);
+    if (kr === undefined) continue;
+    if (kr > r) return i;
+    lastSmaller = i;
+  }
+  return lastSmaller === undefined ? kept.length : lastSmaller + 1;
+}
+
+/** The order of the globs placed at one place: by plan rank, a glob with no rank last, then by byte order. */
+function byRank(a: string, b: string, rank: Rank): number {
+  const ra = rank(a) ?? Number.MAX_SAFE_INTEGER;
+  const rb = rank(b) ?? Number.MAX_SAFE_INTEGER;
+  return ra - rb || (a < b ? -1 : a > b ? 1 : 0);
+}
+
+/**
+ * The generated sequence of a unit: the kept generated globs of the reference member in their file order, and each glob
+ * the unit wants that the reference does not keep, inserted at its place (placeOf). Globs placed at one place keep the
+ * plan's order, then byte order. The reference's kept lines therefore follow the sequence, and `--write` moves none of them.
+ */
+function sequenceOf(kept: readonly string[], wanted: readonly string[], rank: Rank): string[] {
+  const keptSet = new Set(kept);
+  const places = new Map<number, string[]>();
+  for (const glob of wanted) {
+    if (keptSet.has(glob)) continue;
+    const at = placeOf(kept, glob, rank);
+    places.set(at, [...(places.get(at) ?? []), glob]);
+  }
+  const seq: string[] = [];
+  for (let i = 0; i <= kept.length; i++) {
+    seq.push(...(places.get(i) ?? []).sort((a, b) => byRank(a, b, rank)));
+    if (i < kept.length) seq.push(kept[i]);
+  }
+  return seq;
+}
+
+/** The check of one member against the unit's wanted globs; `unitSeq` is the unit's sequence (sequenceOf). */
 function memberCheck(
   plan: CapPlan,
   m: MemberList,
   wanted: ReadonlyMap<string, Wanted>,
-  rank: (glob: string) => number,
+  unitSeq: readonly string[],
 ): MemberCheck {
   const hand = new Set(m.hand);
   const counts = new Map<string, number>();
   for (const glob of m.marked) counts.set(glob, (counts.get(glob) ?? 0) + 1);
   const findings: PathFinding[] = [];
-  const keep: string[] = [];
   let unneeded = 0;
   for (const [glob, count] of counts) {
     const covered = m.covered.has(glob);
@@ -113,7 +174,6 @@ function memberCheck(
       findings.push({ kind: "unneeded-path", label: m.id, glob, noNeed, twice });
       unneeded += 1;
     }
-    if ((covered || !noNeed) && !hand.has(glob)) keep.push(glob);
   }
   const held = new Set([...hand, ...counts.keys()]);
   let missing = 0;
@@ -129,8 +189,7 @@ function memberCheck(
         provenance: w.provenance,
       });
   }
-  const globs = new Set([...keep, ...[...wanted.keys()].filter((g) => !hand.has(g))]);
-  const seq = [...globs].sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : a > b ? 1 : 0));
+  const seq = unitSeq.filter((glob) => !hand.has(glob));
   const full = new Set(plan.added.map((a) => a.glob));
   const differs = m.marked.length !== full.size || [...full].some((g) => !counts.has(g));
   return { id: m.id, file: m.file, findings, seq, missing, unneeded, differs };
@@ -138,12 +197,15 @@ function memberCheck(
 
 /**
  * The check of one unit: `plan` is its plan (shared by its members) and `members` are its capabilities, each with its own
- * generated paths. A member with no finding and no edit is left as it is.
+ * generated paths. The first member is the reference of the sequence (sequenceOf). A member with no finding and no edit is
+ * left as it is.
  */
 export function unitCheck(plan: CapPlan, members: readonly MemberList[]): UnitCheck {
   const wanted = wantedOf(plan, members);
   const rank = markRank(plan);
-  const checks = members.map((m) => memberCheck(plan, m, wanted, rank));
+  const ref = members[0];
+  const seq = sequenceOf(ref ? keptOf(ref, wanted) : [], [...wanted.keys()], rank);
+  const checks = members.map((m) => memberCheck(plan, m, wanted, seq));
   return {
     members: checks,
     dirty: checks.some((c) => c.missing > 0 || c.unneeded > 0),

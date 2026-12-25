@@ -1,7 +1,8 @@
 // #2599, spec 0325 R21 acceptance (i), (ii) and (v), and the ownership case of its scenarios, over mkdtemp git repositories with
 // a real `git merge`: two branches that each add an unrelated module and run `--write` merge without a conflict; two branches
 // that each add a module reached by the same capability, at places that are not neighbours in its marked list, merge without a
-// conflict; two branches that each add an unreached file under a generated directory glob change no capability file; a conflict
+// conflict; the same from a drifted base (a kept wide glob the full plan no longer holds), where each --write deletes no line;
+// two branches that each add an unreached file under a generated directory glob change no capability file; a conflict
 // in a paths list resolved to one side is repaired by `--write` with a mark and no hand path; a companion of the root Taskfile
 // serves a need. Two additions at the same place of one list (neighbours) do conflict, which the ownership case relies on.
 
@@ -74,12 +75,27 @@ const handOf = (yaml: string, id: string): string[] => {
   return itemsOf(yaml, id).filter((g) => !marked.has(g));
 };
 
-/** The base of every test: the fixture with its generated paths marked (main carries the marks), committed. */
-function marked(): string {
+/** The lines added and deleted in the staged change of the capability file. */
+function stagedLines(repo: string): { added: number; deleted: number } {
+  const out = spawnSync("git", [...GIT_ARGS, "diff", "--cached", "--numstat", "--", CAPS], {
+    cwd: repo,
+    encoding: "utf8",
+    env: plainEnv(),
+  }).stdout;
+  const [added, deleted] = out.trim().split("\t");
+  return { added: Number(added), deleted: Number(deleted) };
+}
+
+/**
+ * The base of every test: the fixture with its generated paths marked (main carries the marks), committed. `extra` adds or
+ * replaces files of the fixture before the marks are written.
+ */
+function marked(extra: Record<string, string> = {}): string {
   const repo = makeRepo({
     ...baseFiles(),
     "docs/test-selection.md": "# Test selection\n\n## R11(b) replay evidence\n\nrows\n",
     "docs/test-selection/edge-overrides.txt": "# none\n",
+    ...extra,
   });
   assert.equal(run(repo, "--write").status, 0);
   gitOk(repo, ["add", "-A"]);
@@ -172,6 +188,57 @@ test("acceptance (i), same capability: two branches that each add a module reach
   assert.equal(c.status, 0, c.err);
   assert.doesNotMatch(c.out, /notice/, "the merged units equal the full plan");
   assert.equal(read(repo, CAPS), merged, "check writes nothing");
+});
+
+test("drifted base: two branches from a base whose wide glob the full plan no longer holds each add a module to the same capability, at different places; each --write deletes no line and the merge has no conflict", () => {
+  // lin-a reaches the two files of pkg/, and the planner marks their directory as one wide glob. The unreached zz.ts breaks
+  // the cover of that directory: the full plan no longer holds the glob, the base keeps it (a drift, a notice only).
+  const repo = marked({
+    "scripts/lib/pkg/m1.ts": "export const m1 = 1;\n",
+    "scripts/lib/pkg/m2.ts": "export const m2 = 1;\n",
+    "scripts/lib/a.ts":
+      'import "./shared.ts";\nimport "./pkg/m1.ts";\nimport "./pkg/m2.ts";\nexport const a = 1;\n',
+  });
+  const WIDE = "scripts/lib/pkg/**";
+  assert.ok(markedOf(read(repo, CAPS), "lin-a").includes(WIDE), "the base marks the directory");
+  put(repo, "scripts/lib/pkg/zz.ts", "export const zz = 1;\n");
+  gitOk(repo, ["add", "-A"]);
+  gitOk(repo, ["commit", "-q", "-m", "an unreached file under pkg"]);
+  const base = read(repo, CAPS);
+
+  gitOk(repo, ["checkout", "-q", "-b", "feat-a"]);
+  put(repo, "scripts/tests/a.test.ts", 'import "../lib/a.ts";\nimport "../lib/p.ts";\n');
+  put(repo, "scripts/lib/p.ts", "export const p = 1;\n");
+  gitOk(repo, ["add", "-A"]); // the planner reads the tracked tree: stage the new module first
+  assert.equal(run(repo, "--write").status, 0);
+  gitOk(repo, ["add", "-A"]);
+  assert.deepEqual(stagedLines(repo), { added: 1, deleted: 0 }, "feat-a only inserts one line");
+  gitOk(repo, ["commit", "-q", "-m", "feat-a"]);
+
+  gitOk(repo, ["checkout", "-q", "main"]);
+  gitOk(repo, ["checkout", "-q", "-b", "feat-c"]);
+  put(repo, "scripts/lib/shared.ts", 'import "./z.ts";\nexport const shared = 1;\n');
+  put(repo, "scripts/lib/z.ts", "export const z = 1;\n");
+  gitOk(repo, ["add", "-A"]); // the planner reads the tracked tree: stage the new module first
+  assert.equal(run(repo, "--write").status, 0);
+  gitOk(repo, ["add", "-A"]);
+  // z is reached through shared.ts, which lin-b and windows-a reach as well: each of the three lists gets one insertion.
+  assert.equal(stagedLines(repo).deleted, 0, "feat-c deletes no line");
+  gitOk(repo, ["commit", "-q", "-m", "feat-c"]);
+
+  gitOk(repo, ["checkout", "-q", "feat-a"]);
+  assert.equal(git(repo, ["merge", "--no-edit", "-q", "feat-c"]), 0, "the merge has no conflict");
+
+  const merged = read(repo, CAPS);
+  assert.deepEqual(
+    markedOf(merged, "lin-a").filter((g) => g !== "scripts/lib/p.ts" && g !== "scripts/lib/z.ts"),
+    markedOf(base, "lin-a"),
+    "the kept lines of the base stay in their order",
+  );
+  assert.ok(markedOf(merged, "lin-a").includes("scripts/lib/p.ts"));
+  assert.ok(markedOf(merged, "lin-a").includes("scripts/lib/z.ts"));
+  const c = run(repo, "--check");
+  assert.equal(c.status, 0, c.err);
 });
 
 test("acceptance (ii): two branches that each add an unreached file under a generated directory glob, and run --write, change no capability file, and merge with no conflict and --check green", () => {
