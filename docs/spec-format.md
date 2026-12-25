@@ -343,9 +343,10 @@ request touching no spec at all, say — gets the same spec named as a
 **non-blocking** warning (`[WARN]`) and passes: a check a change has no power to
 satisfy must not block it. The build that does fail in that case is the base
 branch's own, where `HEAD` is the base and there is therefore no change to
-charge the violation to. So **a `[WARN]` met on a pull request is a statement
-about `main`, not about that pull request**: it is cleared by correcting the
-named spec's status on the base branch, and nothing in the change under test
+charge the violation to. So **this `[WARN]` met on a pull request is a statement
+about `main`, not about that pull request** (the size `[WARN]` of *Spec linter*
+is the opposite: it is about the change under test). It is cleared by correcting
+the named spec's status on the base branch, and nothing in the change under test
 will make it go away. When the linter cannot determine which files the change
 modifies, it reports every named spec as blocking and says so — an
 indeterminate answer never becomes an exemption.
@@ -579,18 +580,30 @@ invoked via `task spec:lint` and enforced in CI on every pull request via the
   requirement number of the base stays present, a removed one as a tombstone
   line, the numbers being read as `N.`, `RN.` or `**RN.**`; and a content change
   to a spec with a legacy delta still in the tree fails until the delta is folded.
-- A spec or delta file larger than 40960 bytes draws a `[WARN]` line naming
-  the file and its size. The warning never fails the run; see
-  *Splitting an oversized spec* below.
+- A spec or delta file larger than 40960 bytes draws a `[WARN]` line when the
+  change under test creates it or makes it larger than its base copy. The line
+  names the file and both sizes, and never fails the run; see *Splitting an
+  oversized spec* below. An oversized spec that the change leaves alone draws
+  nothing. With no merge-base to compare with, one line says that the size check
+  did not run.
 
 ## Splitting an oversized spec
 
-A spec above 40 KB (40960 bytes) is split into sub-specs. Each sub-spec is its
-own spec with its own id and its own ticket, and the parent links to it from an
-Out of scope or Requirements line.
+The size warning (above 40 KB, 40960 bytes) asks one question while the change is
+being specified: does the added text state a behaviour of its own?
 
-An amendment is not a way to split: it adds to the size of the spec it amends.
-Split the spec into sub-specs, each with its own id, and amend them separately.
+- **Yes:** write it as its own spec, with its own id, and link to it from an Out
+  of scope or Requirements line of the parent.
+- **No:** the amendment goes ahead, and there is nothing to justify.
+
+An amendment that resolves a `spec`-class finding always stays in place
+(*Spec-class findings*), whatever the size. So does a fold: it moves text.
+
+A spec is not split for its size alone, because agents read a spec by line range.
+A split pays when unrelated changes keep amending the same spec, as they did with
+spec 0287. It then follows the requirement groups, not byte counts, and each moved
+requirement keeps its number in the parent as a tombstone that names its new home.
+One ticket may order the whole split.
 
 A legacy delta is folded into the base on the next content change to the spec
 (*Fold-on-touch*).
