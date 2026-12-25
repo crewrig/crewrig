@@ -78,12 +78,12 @@ zero-offerings:
     routing failure of github/copilot-cli#4437, adjudicated BUG-PRESENT on
     run 20260902T153919Z-0aa9 (spec 0197 R41).
   condition: >-
-    A later amendment may declare an offering once either github/copilot-cli#4437
+    A later delta may declare an offering once either github/copilot-cli#4437
     is established fixed, or the offerings are restricted to models the
     deployment's provider is established to serve — deployment knowledge that
     reaches a mapping through the organization-level override channel of
     seam (e) rather than through the core layer (spec 0197 R42). The
-    guidance surface a later amendment might add is not read as lifting this
+    guidance surface a later delta might add is not read as lifting this
     condition on its own: the ground here is the unknown lineup, not an
     absent field, and prose naming an unserved model misdirects an
     orchestrator exactly as a field does.
