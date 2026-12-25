@@ -26,7 +26,8 @@ function requireLintDependency(moduleName) {
 const yaml = requireLintDependency('js-yaml');
 const semver = requireLintDependency('semver');
 
-// Spec 0273 R8: a spec or delta file larger than this many bytes draws a warning.
+// Spec 0273 R8-R10: a spec or delta file larger than this many bytes draws a [WARN] line when it is
+// also larger than its copy at the merge base (run()). Advisory: it never changes the exit code.
 const SPEC_SIZE_WARN_BYTES = 40960;
 const STATUS_ENUM = ['draft', 'approved', 'implemented', 'archived', 'superseded'];
 const COMPLEXITY_ENUM = ['trivial', 'small', 'standard', 'large'];
@@ -355,7 +356,7 @@ function resolveBaseContext(files) {
         console.error(
             `[SKIP] Base-branch status check (spec 0109): not inside a git work tree, `
             + `so the base branch of the change under test cannot be determined. `
-            + `Specs already on the base branch were NOT checked for 'status: draft'.`
+            + `Specs already on the base branch were NOT checked for 'status: draft', and the size check (spec 0273) did not run.`
         );
         return { enforced: false };
     }
@@ -375,7 +376,7 @@ function resolveBaseContext(files) {
     const { ref, error } = resolveBaseRef();
     if (error) {
         console.error(`\n[ERROR] Base-branch status check (spec 0109) cannot run: ${error}.`);
-        console.error(`        Point it at a resolvable ref via the BASE_REF environment variable.`);
+        console.error(`        The size check (spec 0273) did not run. Point it at a resolvable ref via the BASE_REF environment variable.`);
         process.exit(2);
     }
 
@@ -432,7 +433,7 @@ function resolveBaseContext(files) {
             amendmentName = `${ref} at its merge-base ${mergeBase.slice(0, 12)}`;
         }
     } else {
-        console.error(`[NOTICE] Amendment checks (spec 0009 R11-R14): no merge-base between HEAD and ${ref}, so the base copies are read at the tip of ${ref}.`);
+        console.error(`[NOTICE] Amendment checks (spec 0009 R11-R14): no merge-base between HEAD and ${ref}, so the base copies are read at the tip of ${ref}, and the size check (spec 0273) did not run.`);
     }
 
     return {
@@ -442,6 +443,7 @@ function resolveBaseContext(files) {
         amendmentRef,
         amendmentName,
         amendmentPaths,
+        mergeBase,
         relPathByFile,
         changed: changedPaths(mergeBase),
     };
@@ -841,17 +843,25 @@ function run() {
     const fileResults = [];
     for (const file of uniqueFiles) {
         if (isExcludedSpecPath(file, manifestEntries)) continue;
-        // Spec 0273 R8-R10: non-failing size warning for every visited file.
-        // Placed after the exclusion guard (a skipped file is not visited) and
-        // never touching totalErrors or the exit code.
+        // Spec 0273 R8-R10: non-failing size warning for a visited file above the threshold that is
+        // also larger than its copy at the merge base. A file absent there has base size 0. With no
+        // merge base there is no copy to compare: no warning, and resolveBaseContext names the check
+        // that did not run. A file outside the repository is not part of the change under test, so
+        // it draws neither a warning nor a "did not run" line (spec 0273 R8). Placed after the
+        // exclusion guard (a skipped file is not visited) and never touching totalErrors or the exit code.
         let sizeBytes = 0;
         try {
             sizeBytes = fs.statSync(file).size;
         } catch (e) {
             // An unreadable file is lintFile()'s to report; the warning is advisory.
         }
-        if (sizeBytes > SPEC_SIZE_WARN_BYTES) {
-            console.error(`[WARN] ${file} is ${sizeBytes} bytes, above the ${SPEC_SIZE_WARN_BYTES}-byte spec size threshold; see docs/spec-format.md -> Splitting an oversized spec.`);
+        if (sizeBytes > SPEC_SIZE_WARN_BYTES && baseContext.mergeBase && baseContext.relPathByFile.has(file)) {
+            // A non-zero status means the file is absent at the merge base: base size 0.
+            const base = gitCapture(['cat-file', '-s', `${baseContext.mergeBase}:${baseContext.relPathByFile.get(file)}`]);
+            const baseBytes = base.status === 0 ? Number(base.stdout) : 0;
+            if (sizeBytes > baseBytes) {
+                console.error(`[WARN] ${file} is ${sizeBytes} bytes (base ${baseBytes} bytes), above the ${SPEC_SIZE_WARN_BYTES}-byte spec size threshold; see docs/spec-format.md -> Splitting an oversized spec.`);
+            }
         }
         const { hasErrors, errors, id, isDelta, status, relatedIssue } = lintFile(file);
         fileResults.push({ file, id, isDelta, status, relatedIssue });
