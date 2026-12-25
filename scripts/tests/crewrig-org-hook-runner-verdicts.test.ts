@@ -12,6 +12,7 @@ import { VERDICTS, type Cli } from "../lib/org-hooks/verdict.ts";
 import {
   CLIS,
   digestOf,
+  HANG_TIMEOUT,
   makeCopy,
   markerOf,
   probeEnv,
@@ -53,7 +54,12 @@ const BEHAVIOURS: readonly Behaviour[] = [
   { name: "allows with an empty output", mode: "silent", expect: "allow" },
   { name: "denies", mode: "deny", expect: { deny: "org-hook probe: denied by mode deny" } },
   { name: "crashes", mode: "throw", expect: { error: "it exited with status 3" } },
-  { name: "times out", mode: "hang", timeout: 1, expect: { error: "timed out after 1 s" } },
+  {
+    name: "times out",
+    mode: "hang",
+    timeout: HANG_TIMEOUT,
+    expect: { error: `timed out after ${HANG_TIMEOUT} s` },
+  },
   { name: "prints garbage", mode: "garbage", expect: { error: "its output is not a verdict" } },
   {
     name: "has an altered copy",

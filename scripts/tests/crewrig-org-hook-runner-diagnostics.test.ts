@@ -11,6 +11,7 @@ import { INPUT_LIMIT } from "../lib/org-hooks/payload.ts";
 import {
   digestOf,
   endRecordedPid,
+  HANG_TIMEOUT,
   makeScriptCopy,
   removeTmp,
   startShim,
@@ -81,7 +82,7 @@ const CASES: readonly Case[] = [
     name: "a timeout",
     payload: marked,
     tail: "setInterval(() => {}, 1000);",
-    timeout: 1,
+    timeout: HANG_TIMEOUT,
     runs: true,
   },
   {
