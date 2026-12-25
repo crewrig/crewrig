@@ -74,7 +74,7 @@ is in the tree; the drift check is `bash scripts/build-components.sh --target
 all --check`, run by the `component-drift` capability. The replaced requirement
 4 is discharged here against the script that exists, and the phantom name is
 named rather than repaired: a merged spec's body was immutable at authoring
-time, and this ticket did not open the change of spec 0143 that corrects it.
+time, and spec 0143 still names it.
 
 **Decision 1 — the rendered guidance prose is appended to the compiled
 `description`, and the compiled body is left untouched.** Spec 0197's own
@@ -699,7 +699,7 @@ no closure is owed on the logbook issue.
   that exists is `bash scripts/build-components.sh --target all --check`, run by
   the `component-drift` capability, and requirements 26 and 46 are stated
   against it. Named rather than repaired: a merged spec's body was immutable at
-  authoring time, and this ticket did not open the change of spec 0143.
+  authoring time, and spec 0143 still names it.
 - [GROUNDING:] **audit.** `artifacts/FORMAT.md` → *Build Outputs* → *Agent*
   illustrates the Gemini agent output as carrying a `metadata.provenance`
   frontmatter block. The build emits no such block for that target: it bypasses
