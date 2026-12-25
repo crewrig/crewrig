@@ -18,7 +18,7 @@ describe("callers sweep: the whole repository", () => {
     for (const needed of [
       "README.md",
       ...taskfilePaths(repoRoot()),
-      "artifacts/core/agents/ci-debugger/AGENT.md",
+      "artifacts/core/agents/developer/AGENT.md",
     ])
       assert.ok(files.includes(needed), `${needed} is scanned`);
     assert.ok(files.length > 100, `${files.length} files scanned`);

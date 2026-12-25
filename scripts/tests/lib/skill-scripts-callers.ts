@@ -78,10 +78,6 @@ export const CALLERS: readonly Caller[] = [
       "js-yaml",
     ],
   },
-  {
-    file: "artifacts/core/agents/ci-debugger/AGENT.md",
-    required: ["lint-workflow.ts", "node <github-actions-skill-dir>/scripts/simulate-job.ts"],
-  },
   // The repository-structure listing moved from README.md to DEVELOPMENT.md (issue #1823).
   { file: "DEVELOPMENT.md", required: ["lint-markdown.ts", "lint-skill.ts"] },
 ];

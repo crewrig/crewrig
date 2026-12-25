@@ -1,8 +1,7 @@
 # CI failure diagnosis and taxonomy
 
 How to go from a red, flaky or stuck GitHub Actions run to one justified fix, then the
-failure categories. An agent whose own instructions are stricter, such as `ci-debugger`,
-which edits no file, keeps them.
+failure categories.
 
 ## Contents
 

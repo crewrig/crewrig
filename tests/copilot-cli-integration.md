@@ -85,7 +85,7 @@ architect, developer, doc-writer, github-actions,
 harness-curator, harness-report, pr-logbook, pr-reviewer, security, tester
 
 ## Agents (11)
-architect, ci-debugger, developer, ...
+architect, developer, ...
 
 Duration 25s — Tokens ↑ 51.6k • ↓ 799
 ```
