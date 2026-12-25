@@ -9,7 +9,7 @@
 //
 // Local actions (./path, ../path) and docker:// references are ignored. Limitation: only inline
 // `uses: owner/repo@ref` values on one line are matched, as the first token or right after a list
-// marker (`- uses:`, spec 0258 delta-04); a `uses:` line inside a `run: |` block matches too.
+// marker (`- uses:`, spec 0258); a `uses:` line inside a `run: |` block matches too.
 //
 // Self-contained on purpose: the skill's scripts/ folder is copied out of the checkout, so this
 // file imports nothing and loads Node built-ins with process.getBuiltinModule.
