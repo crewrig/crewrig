@@ -192,7 +192,7 @@ MAJOR because it changes the classes that R18 fixes, and reverses R19 if that re
 | `tester` | `read`, `search`, `edit`, `execute`, `skill` | Writes and runs tests. |
 ```
 
-**Scenarios**, add:
+**Scenarios**: the scenario "no shipped agent changes" goes with R31. Add:
 
 ````markdown
 **Scenario:** a command pattern is not a tool class
@@ -224,7 +224,7 @@ MAJOR because it reverses R18.
 **R17**, full new wording:
 
 ```markdown
-17. **R17 (agent).** `artifacts/core/agents/security/AGENT.md` SHALL be rewritten so that: its `description` states when to delegate, with the trigger terms of R16, says that it returns findings and changes no project file, and names what to send elsewhere (applying fixes to `developer`, pipeline authoring to the `github-actions` or `gitlab-ci` skill), within 1,024 characters on the source and on every compiled output; the body states the role, the boundary (findings, not patches; the agent that finds the issue is not the one that closes it), the instruction to load the `security` skill with the `Skill` tool at the start of the session and follow it, the calls to the three scripts as `<security-skill-dir>/scripts/<name>.ts` with a skill-relative citation (so that `node scripts/check-agent-script-citations.ts` passes), the rule that when the skill or a script cannot be found it says so in its reply, continues with the manual protocol and never claims a check was run, and the hand-off; it carries no copy of the skill's lifecycle, severity scale, output format or activation list, no path under `artifacts/`, no spec or issue citation, and ends with one line pointing at the `harness-report` skill and not citing `config/TOOLS.md`. The paragraph that explained the withheld memory tools SHALL be removed with the allowlist. The body SHALL say that a file the agent needs for its report is created with the shell in the temporary directory, never in the project, and that a report whose findings cite both that directory and the project is split in two, because `security-finding.ts` takes a single `--root`.
+17. **R17 (agent).** `artifacts/core/agents/security/AGENT.md` SHALL be rewritten so that: its `description` states when to delegate, with the trigger terms of R16, says that it returns findings and changes no project file, and names what to send elsewhere (applying fixes to `developer`, pipeline authoring to the `github-actions` or `gitlab-ci` skill), within 1,024 characters on the source and on every compiled output; the body states the role, the boundary (findings, not patches; the agent that finds the issue is not the one that closes it), the instruction to load the `security` skill with the `Skill` tool at the start of the session and follow it, the calls to the three scripts as `<security-skill-dir>/scripts/<name>.ts` with a skill-relative citation (so that `node scripts/check-agent-script-citations.ts` passes), the rule that when the skill or a script cannot be found it says so in its reply, continues with the manual protocol and never claims a check was run, and the hand-off; it carries no copy of the skill's lifecycle, severity scale, output format or activation list, no path under `artifacts/`, no spec or issue citation, and ends with one line pointing at the `harness-report` skill and not citing `config/TOOLS.md`. The body SHALL say that a file the agent needs for its report is created with the shell in the temporary directory, never in the project, and that a report whose findings cite both that directory and the project is split in two, because `security-finding.ts` takes a single `--root`.
 ```
 
 **R18**, full new wording:
@@ -260,9 +260,15 @@ MAJOR because it reverses R18.
     | `mcp:<server>/<tool>` | `mcp__<server>__<tool>` | `<server>/<tool>` | `mcp_<server>_<tool>` | none |
     | `mcp:<server>/*` | `mcp__<server>__*` | `<server>/*` | `mcp_<server>_*` | none |
 
-    On Antigravity CLI `call_mcp_tool` is present whatever the list says, so an allowlist can neither grant nor withhold an MCP tool. The emitter SHALL omit the entry and SHALL emit one `tools-drop` line with the reason `unsupported-on-cli`; R39 applies when nothing is left.
+    On Antigravity CLI `call_mcp_tool` is present whatever the list says, so an allowlist can neither grant nor withhold an MCP tool. The emitter SHALL omit the entry as R39 states for a class with no name: the entry joins the omitted classes on the one `tools-drop` line of the agent, with the reason `no-equivalent-on-cli`, and the build fails when nothing is left.
 50. **R50 (tiers).** `scripts/check-component-metadata-keys.ts` SHALL refuse an MCP entry on an `AGENT.md` under `artifacts/core/` or `artifacts/library/`, because the servers belong to the adopter. It SHALL NOT check that a server is declared, since a user can add one outside the repository.
 51. **R51 (tests).** The suites named by R26 SHALL cover both forms on each emitter, the order, each refusal of R48, the drop on Antigravity CLI and the refusal of R50.
+```
+
+**Out of scope**: the item on the emitters, the vocabulary, R10 and the checker ("Any change to the Claude Code, Copilot CLI or Gemini CLI emitters..." at that commit) reads:
+
+```markdown
+- Any change to the vocabulary of eight classes. An MCP entry (R48) is not a class.
 ```
 
 Sources of the names: [Claude Code](https://code.claude.com/docs/en/sub-agents), [Copilot](https://docs.github.com/en/copilot/reference/custom-agents-configuration), [Gemini CLI](https://geminicli.com/docs/core/subagents/) with its `tool-names.ts`, and [Antigravity CLI](https://antigravity.google/docs/hooks) with the probe recorded in spec 0291 R37.
