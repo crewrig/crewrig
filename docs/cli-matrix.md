@@ -2580,15 +2580,14 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 > **CI agentic surface (spec 0050).** The agentic layer over the CI machinery
 > — the new `gitlab-ci` knowledge skill (`artifacts/core/skills/gitlab-ci/`,
 > with a seven-file `references/` corpus and two offline check scripts), the
-> `ci-configurator` agent generalised to be engine-aware (it hand-authors a
-> GitHub Actions workflow but **derives** a GitLab pipeline by composing
-> `scripts/build-ci.ts`), and a `ci-parity` agent (retired since, #2375: the
-> method that operates `scripts/check-ci-parity.ts` and reconciles drift is
+> `ci-configurator` agent generalised to be engine-aware (retired since, #2375:
+> the method is in the `github-actions` and `gitlab-ci` skills), and a
+> `ci-parity` agent (retired since, #2375: the method that operates
+> `scripts/check-ci-parity.ts` and reconciles drift is
 > `docs/runbooks/ci-drift-check.md`) — rides the **existing generic component-build
 > mechanisms** with full three-CLI parity: the skill ships through the generic
 > skill-build (row 3, including `propagate_skill_resources` for its
-> `references/` and `scripts/`), and the agent ships through the generic
-> agent-build (row 4). **No new CLI mechanism row is created** — these are
+> `references/` and `scripts/`). **No new CLI mechanism row is created** — these are
 > ordinary `artifacts/core/**` components that `scripts/build-components.ts`
 > compiles symmetrically to `.claude/`, `.gemini/`, and `.github/`. The agentic
 > surface only **composes** the spec-0048 generator (`build-ci.ts`) and the

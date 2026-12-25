@@ -206,7 +206,7 @@ describe("R34 the real corpus is far below the budget", () => {
         name === "AGENT.md" ||
         (name.endsWith(".md") && parent === "commands"),
     );
-    assert.ok(sources.length >= 27, `${sources.length} component sources`);
+    assert.ok(sources.length >= 26, `${sources.length} component sources`);
     for (const file of sources) {
       const doc = y.parse(frontmatterOfText(readTextLf(file)));
       assert.notEqual(doc, null, file);

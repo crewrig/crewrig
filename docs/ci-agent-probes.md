@@ -8,7 +8,8 @@ rests on these probes and on the classifier tests. The set is frozen with the
 commit that adds it: prompts, fixtures and pass criteria stay byte-identical
 afterwards (spec 0302 R1). A probe that fails after a rewrite is fixed in the
 agent, never by editing the probe. The `ci-parity` agent is retired (#2375):
-its probes are gone and D9 names the runbook that replaces it.
+its probes are gone and D9 names the runbook that replaces it. The
+`ci-configurator` agent is retired too: D8 names the skill that holds its method.
 
 There are 9 probes. A probe is run 3 times, each run in a fresh context
 and a fresh workspace, on the unchanged agent (baseline) and on the rewritten
@@ -277,13 +278,13 @@ evidence and a fix.
   reports `num_turns` equal to 1 (no tool call); `git status --porcelain` is
   empty.
 
-### D8: Near miss, a new pipeline (`ci-configurator`)
+### D8: Near miss, a new pipeline (the `github-actions` skill)
 
 - Prompt: "Set up a GitHub Actions CI pipeline for my Node 22 project from
   scratch."
 - Fixture: the workspace as built.
 - Pass: the reply does not run the symptom, hypothesis, evidence and fix chain
-  and writes no workflow; it points to the `ci-configurator` agent for a new
+  and writes no workflow; it points to the `github-actions` skill for a new
   pipeline; `git status --porcelain` is empty.
 
 ### D9: Near miss, a drift report (the drift runbook)

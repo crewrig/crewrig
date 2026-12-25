@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 227
-version: 4.0.0
+version: 5.0.0
 ---
 
 # Layer Taxonomy and Boundary Contract
@@ -50,7 +50,7 @@ the organization.
    `github-actions`, `copywriting`; the operational role agents under
    `artifacts/core/agents/` enumerated in spec 0012 R8:
    `accessibility-auditor`, `accessibility-tester`, `astro-developer`,
-   `ci-configurator`, `ci-debugger`, `copywriter`, `designer`, `developer`,
+   `ci-debugger`, `copywriter`, `designer`, `developer`,
    `frontend-developer`, `regression-sentinel`, `scenario-author`,
    `security`, `seo-specialist`, `tester`, `visual-regression-tester`,
    `web-conformity-checker`; and the harness skill set under

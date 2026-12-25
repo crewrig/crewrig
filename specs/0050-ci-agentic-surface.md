@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 374
-version: 2.0.0
+version: 3.0.0
 ---
 
 # CI agentic surface
@@ -18,8 +18,8 @@ three sources for drift — but a contributor still has no agentic help to autho
 or review a GitLab pipeline, the configuration agent only knows GitHub Actions,
 and operating or reconciling the drift check is a manual chore. After this
 change, the framework offers GitLab CI/CD authoring and review assistance as
-deep as the GitHub Actions assistance it already has, the configuration agent
-can produce a pipeline for either supported engine, and a documented method,
+deep as the GitHub Actions assistance it already has, a session that follows
+the CI skills can produce a pipeline for either supported engine, and a documented method,
 which any session can follow, operates the drift check and helps a contributor
 reconcile any divergence it reports — so that a contributor working on either engine has the same depth of
 guidance and a clear, repeatable path from a reported divergence to a
@@ -46,24 +46,26 @@ reconciled, parity-clean state.
    defer to the security and architect roles on boundaries symmetric to those
    on which the GitHub Actions skill defers, so the two skills present a
    parallel activation and escalation contract.
-5. The CI configuration agent SHALL be engine-aware and SHALL be able to
-   produce a pipeline for either supported engine — GitHub Actions or GitLab
-   CI/CD — selected by an engine target that is either supplied explicitly or
-   inferred from the repository.
-6. The configuration agent SHALL infer the engine target when the repository
+5. The `github-actions` and `gitlab-ci` skills SHALL state the method by which a
+   session produces a pipeline for either supported engine — GitHub Actions or
+   GitLab CI/CD — selected by an engine target that is either supplied
+   explicitly or inferred from the repository. In requirements 6 to 8, 13 and
+   14, the **configuration session** is whoever applies that method. No agent is
+   dedicated to it: the CI configuration agent is retired (#2375).
+6. The configuration session SHALL infer the engine target when the repository
    indicates exactly one engine — a GitHub Actions workflow directory present,
    or a GitLab pipeline file present, but not both — SHALL accept an explicit
    engine target that overrides any inference, and SHALL refuse to generate a
    pipeline only when the target is ambiguous (both engines indicated and none
    specified) or absent (neither indicated and none specified), rather than
    guessing between two present engines.
-7. When producing a GitLab CI/CD pipeline, the configuration agent SHALL derive
-   it from the platform-neutral CI capability reference rather than
-   re-implementing generation logic, so a pipeline it produces stays consistent
+7. When producing a GitLab CI/CD pipeline in a repository that has the
+   platform-neutral CI capability reference, the configuration session SHALL
+   derive it from that reference rather than re-implementing generation logic, so a pipeline it produces stays consistent
    with the reference and with the divergence-check harness.
-8. The configuration agent SHALL apply the security defaults and conventions
+8. The configuration session SHALL apply the security defaults and conventions
    proper to the engine it is producing for — preserving the GitHub Actions
-   defaults it already enforces and applying the equivalent GitLab CI/CD
+   defaults of the GitHub Actions skill and applying the equivalent GitLab CI/CD
    defaults documented by the GitLab CI/CD skill.
 9. The framework SHALL state, in `docs/runbooks/ci-drift-check.md`, the method by
    which a session operates the project's CI divergence-check harness (spec
@@ -88,10 +90,10 @@ reconciled, parity-clean state.
     and propose only and SHALL NOT mutate the reference, a pipeline, or an
     exception autonomously.
 13. The drift method SHALL remain distinct in scope from the configuration
-    agent: the configuration agent authors and produces a pipeline; the drift
+    method: a configuration session authors and produces a pipeline; the drift
     method audits an existing pipeline set and reconciles drift, and SHALL NOT
-    duplicate the configuration agent's greenfield authoring interview.
-14. The GitLab CI/CD skill, the generalised configuration agent, and the drift
+    duplicate the greenfield authoring interview of the GitHub Actions skill.
+14. The GitLab CI/CD skill, the configuration method, and the drift
     method SHALL keep engine-neutral every claim the parent reference keeps
     engine-neutral, naming a specific engine only where the behaviour is
     genuinely engine-specific.
@@ -105,9 +107,10 @@ reconciled, parity-clean state.
 **Scenario:** GitLab pipeline authored from the reference for the chosen engine
 
 ```text
-Given a contributor asks the configuration agent for a GitLab CI/CD pipeline
-      and the engine target resolves to GitLab CI/CD
-When the agent produces the pipeline by deriving it from the platform-neutral
+Given a contributor asks a configuration session for a GitLab CI/CD pipeline
+      in a repository that has the capability reference, and the engine target
+      resolves to GitLab CI/CD
+When the session produces the pipeline by deriving it from the platform-neutral
      capability reference
 Then the produced pipeline is consistent with the reference and the divergence
      check reports no drift attributable to it
@@ -157,13 +160,13 @@ Then it classifies the divergence by kind, names the offending capability and
      pipeline, or any exception autonomously
 ```
 
-**Scenario:** Configuration agent refuses an ambiguous engine target
+**Scenario:** The configuration session refuses an ambiguous engine target
 
 ```text
-Given a contributor asks the configuration agent to produce a pipeline in a
+Given a contributor asks a configuration session to produce a pipeline in a
       repository that indicates both engines and supplies no explicit engine
       target
-When the agent prepares to generate
+When the session prepares to generate
 Then it refuses to generate and asks for the target to be resolved rather than
      guessing between the two present engines
 ```
@@ -174,7 +177,7 @@ Then it refuses to generate and asks for the target to be resolved rather than
   normative format, the capability definitions, or their triggers — owned by
   the reference-contract sub-spec (spec 0047).
 - Changing the GitLab pipeline generator or the GitHub-to-reference generation
-  logic — owned by the generator sub-spec (spec 0048). This spec's agents
+  logic — owned by the generator sub-spec (spec 0048). This spec's methods
   operate and compose those mechanisms; they do not re-implement them.
 - Changing the behaviour of the divergence-check harness — owned by the drift
   harness sub-spec (spec 0049). The drift session operates the harness as
@@ -187,7 +190,7 @@ Then it refuses to generate and asks for the target to be resolved rather than
 - Executing any pipeline on a live GitLab instance. The canonical forge stays
   GitHub; pipelines are authored and drift-checked in this repository, never run
   on a live GitLab.
-- Reading, injecting, or managing any live secret or token. The agents reason
+- Reading, injecting, or managing any live secret or token. The methods reason
   about pipeline and reference definitions, not live credentials.
 - The realization obligations that the implementation PR for this spec SHALL
   discharge at DEV time — they are consequences of touching `artifacts/**`, not
@@ -203,7 +206,7 @@ Then it refuses to generate and asks for the target to be resolved rather than
 - None. All qualification decisions are resolved. The GitLab CI/CD skill ships a
   `references/` corpus at depth-parity with the GitHub Actions skill and adds
   `scripts/` tooling only where a meaningful offline GitLab validation exists,
-  remaining references-only otherwise (Requirement 3). The configuration agent
+  remaining references-only otherwise (Requirement 3). The configuration session
   infers the engine target when the repository indicates exactly one engine,
   accepts an explicit override, and refuses to generate only on an ambiguous or
   absent target rather than guessing between two present engines (Requirements 5

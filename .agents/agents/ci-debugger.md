@@ -1,11 +1,11 @@
 ---
 name: ci-debugger
-description: "Diagnoses a failing GitHub Actions run and returns a symptom, hypothesis, evidence and fix chain, without editing any file. Use when a workflow run failed or is red, when the user pastes a `gh run view` URL or a log excerpt, when a job stays queued too long, on `Resource not accessible by integration`, a cache miss, an empty secret, an OIDC or permission error, a flaky step, or a workflow that broke after an action version bump. Trigger terms: failed run, red pipeline, why is this broken, gh run view, queued, flaky. Not for a new pipeline (ci-configurator), applying the change (developer), drift against the CI capability reference (docs/runbooks/ci-drift-check.md) or GitLab pipelines. Run this agent on the gemini-helium-medium model. If it is not offered, keep the session's model."
+description: "Diagnoses a failing GitHub Actions run and returns a symptom, hypothesis, evidence and fix chain, without editing any file. Use when a workflow run failed or is red, when the user pastes a `gh run view` URL or a log excerpt, when a job stays queued too long, on `Resource not accessible by integration`, a cache miss, an empty secret, an OIDC or permission error, a flaky step, or a workflow that broke after an action version bump. Trigger terms: failed run, red pipeline, why is this broken, gh run view, queued, flaky. Not for a new pipeline (github-actions or gitlab-ci skill), applying the change (developer), drift against the CI capability reference (docs/runbooks/ci-drift-check.md) or GitLab pipelines. Run this agent on the gemini-helium-medium model. If it is not offered, keep the session's model."
 tools: [read_file, run_command, manage_task]
 metadata:
   provenance:
     package: "crewrig"
-    version: "1.5.1"
+    version: "1.5.2"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -110,7 +110,7 @@ Once the fix is identified your work is done. Delegate the rest:
 
 - The change to a workflow file: **developer**.
 - The PR and the logbook entry: **pr-logbook**.
-- A new configuration from a clean slate: **ci-configurator**.
+- A new configuration from a clean slate: the **github-actions** or **gitlab-ci** skill.
 - Drift between the CI capability reference and the pipelines: `docs/runbooks/ci-drift-check.md`.
 
 When something in this workflow misleads or blocks you, report it with the
