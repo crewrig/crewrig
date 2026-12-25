@@ -55,7 +55,7 @@ export function escapeBidi(text: string): string {
 const ELLIPSIS = String.fromCodePoint(0x2026);
 
 /**
- * How a message names a refused key of an `env` or a `headers` map (spec 0315 delta-09 R41): the key's 1-based position
+ * How a message names a refused key of an `env` or a `headers` map (spec 0315 R41): the key's 1-based position
  * in the map, then, when the longest leading part of the key that the key rule allows is not empty, its first four
  * characters, escaped, in quotes and followed by the mark of truncation, then the key's length in characters, as in
  * `#2 ('sk-S' and the mark, 14 characters)`. Nothing past those four characters is named: a separator (':' or '=') or

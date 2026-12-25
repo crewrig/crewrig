@@ -47,7 +47,7 @@ export interface CatalogueRequest {
 
 const PREVIEW_LINES = 20;
 const PREVIEW_ASK = /^\?\s*([0-9]+)$/;
-// Defense in depth (spec 0315 delta-06 R32): a name with a backslash or a control character is not offered, since
+// Defense in depth (spec 0315 R32): a name with a backslash or a control character is not offered, since
 // the organization supplies it and a backslash is a separator on win32.
 const UNSAFE_NAME = /[\\\u0000-\u001f\u007f]/;
 

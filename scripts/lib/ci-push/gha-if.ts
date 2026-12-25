@@ -1,5 +1,5 @@
 // gha-if.ts — the closed evaluator of a GitHub job-level `if:` for the R6 wiring test (spec 0309
-// delta-02 R6 (c)).
+// R6 (c)).
 //
 // Usage: evalJobIf(expr, ctx) -> boolean; throws UnsupportedIfError for anything outside the
 // closed grammar (fail closed, the caller names the job).

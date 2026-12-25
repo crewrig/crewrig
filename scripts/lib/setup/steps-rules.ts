@@ -169,7 +169,7 @@ const rulesShared: StepFn = async (env) => {
   ctx.io.out(rules.sharedHeader.replaceAll("{dir}", dir));
   const base = failClosed(ctx.io, "cannot stamp the rules", () => {
     // A two-root run resolves the placeholders from the organization's configuration, never from the
-    // version root's (spec 0315 delta-03 R6); the package name still comes from the version root.
+    // version root's (spec 0315 R6); the package name still comes from the version root.
     const stamp = stampBase({
       repoDir: ctx.repoDir,
       configDir: ctx.org?.dir ?? ctx.repoDir,

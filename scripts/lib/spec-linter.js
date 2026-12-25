@@ -129,10 +129,10 @@ function isExcludedSpecPath(relPath, entries) {
 // gitCwd — the directory every git invocation in this file runs in, assigned once
 // the work tree has been located (see resolveBaseContext). It enforces one
 // invariant: **git in this file runs at the repository root** (spec 0109
-// delta-03 R14).
+// R14).
 //
 // A default rather than an argument at each call site, because R15 requires the
-// mechanism to be structural. The defect delta-03 fixes existed precisely
+// mechanism to be structural. The defect spec 0109 R14 fixes existed precisely
 // because two path-sensitive invocations — `ls-tree`'s pathspecs and `diff`'s
 // output paths — were each written without their author classifying them as
 // path-sensitive; from a subdirectory the first returned an empty set and the
@@ -889,12 +889,12 @@ function run() {
         }
     }
 
-    // Base-branch `status: draft` check (spec 0109 R1/R2, R2 as replaced by
-    // delta-02 and again by delta-04, plus delta-02 R9/R10/R11). A spec or
+    // Base-branch `status: draft` check (spec 0109 R1/R2, R2 as amended,
+    // plus R9/R10/R11). A spec or
     // delta-spec already present on the base branch has by definition had its
     // own spec-PR merged, which is the trigger docs/spec-format.md assigns to
     // `approved` — so `draft` on it is a contradiction, not a lagging value.
-    // Since delta-04 (R17, R18) delta-specs follow the same lifecycle table and
+    // Since spec 0109 R17, R18, delta-specs follow the same lifecycle table and
     // are no longer exempt.
     // The status read is the one in the tree under test, so the change that
     // corrects a stale `draft` passes on the same run that introduces the
@@ -904,7 +904,7 @@ function run() {
             status === 'draft' && baseContext.basePaths.has(baseContext.relPathByFile.get(file))
         );
         if (offenders.length > 0) {
-            // Whose violation is it? (delta-02 R2/R9/R10/R11.) Identification
+            // Whose violation is it? (spec 0109 R2/R9/R10/R11.) Identification
             // above is unchanged; only the consequence is attributed. `null`
             // means attribution is unavailable (R11) and an empty set means
             // there is no change to attribute to (R10) — both make every
@@ -969,7 +969,7 @@ function run() {
             );
             if (newDraftOffenders.length > 0) {
                 if (prDraft) {
-                    console.error(`\n[NOTICE] Specs or delta-specs added or modified by this change carry 'status: draft'; tolerated because the change is a Draft PR/MR (spec 0168 delta-01 R8):`);
+                    console.error(`\n[NOTICE] Specs or delta-specs added or modified by this change carry 'status: draft'; tolerated because the change is a Draft PR/MR (spec 0168 R8):`);
                     for (const { file } of newDraftOffenders) {
                         console.error(`  - ${file}`);
                     }

@@ -1,7 +1,7 @@
 // prune-args.ts — the argument parser of scripts/prune-transcripts.ts (spec 0253 R16-R18),
 // reproducing the shell predecessor: left to right, `--help` answers at once, the `--days`
 // validation runs after the whole line is read, and the last `--days` / `--project` wins.
-// Deviation 5 (delta-01 R25): a flag with no value is an error, not an `unbound variable`.
+// Deviation 5 (spec 0253 R25): a flag with no value is an error, not an `unbound variable`.
 
 export type PruneArgs =
   | {

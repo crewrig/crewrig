@@ -1,7 +1,7 @@
 // prune-interpreter.ts — which interpreter runs prune_drawers.py (spec 0253 R18): the
 // `MEMPALACE_PYTHON` override, else the pipx `mempalace` virtual environment when `pipx` is on
 // PATH, else the system Python; plus the `command -v` check of the chosen candidate. Windows
-// names are `Scripts\python.exe` and `python` (delta-01 R25 item 7); POSIX is unchanged.
+// names are `Scripts\python.exe` and `python` (spec 0253 R25 item 7); POSIX is unchanged.
 
 import path from "node:path";
 

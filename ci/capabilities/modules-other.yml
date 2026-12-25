@@ -229,7 +229,7 @@ capabilities:
     command:
       - task ci:mempalace-transcript-node-24-0
 
-  # Spec 0243 delta-05 R40, R41(c) and spec 0315 R11 (ticket #2114, plan v3-F4): the commands and the four hook scripts of
+  # Spec 0243 R40, R41(c) and spec 0315 R11 (ticket #2114, plan v3-F4): the commands and the four hook scripts of
   # the archive work under every ancestor package.json on the oldest Node.js 24 release too, and the hook libraries
   # resolve to the module scopes of the layout. `crewrig-launcher-ts` runs the same suites on the current Node.js 24
   # release. Same `paths:` as usage-capture-node-24-0 (issue #2475): any shared-module change can break a scope. The

@@ -1,4 +1,4 @@
-// install-record-leftovers.ts — the leftovers of a removal that did not finish (spec 0315 delta-04 R25; security pass of
+// install-record-leftovers.ts — the leftovers of a removal that did not finish (spec 0315 R25; security pass of
 // PR #2280, S1-S4). A removal sets a placement aside under a `.crewrig-removing-<12 hex>` name and records that name in
 // the install record before the rename (install-record-remove.ts, `noteAside`), so an aside is an ordinary recorded path
 // placement and R25 holds for it unchanged: only a recorded placement is ever removed, digest-gated, and one that cannot

@@ -40,7 +40,7 @@ export function stampBase(ctx: StampContext): {
     throw new Error("package.json: `name` is missing");
   }
   // Silent: the run's own build steps already warn when `crewrig.config.toml` is missing, and the
-  // placeholders then stay literal here exactly as they do in the build (spec 0315 delta-03 R6).
+  // placeholders then stay literal here exactly as they do in the build (spec 0315 R6).
   const quiet = { out: () => {}, err: () => {}, errRaw: () => {} };
   const config = loadConfig(ctx.configDir, ctx.platform, quiet);
   return {

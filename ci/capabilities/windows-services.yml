@@ -255,7 +255,7 @@ capabilities:
         declares no runner `tags:` that could select a Windows executor. There is no faithful equivalent on the
         other supported engines (spec 0240 R15).
 
-  # Spec 0253 R27 (delta-01 R17, R24): the usage-wrappers row's copy of the template above: the nine TypeScript usage
+  # Spec 0253 R27: the usage-wrappers row's copy of the template above: the nine TypeScript usage
   # entries from pwsh, offline, no Python and no `bash`, against an isolated temp HOME and usage root
   # (scripts/tests/usage-wrappers-windows.test.ts). Timings are recorded with a `timing:` line, never gated (R24).
   - id: windows-usage-wrappers

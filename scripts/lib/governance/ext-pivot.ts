@@ -119,7 +119,7 @@ export function checkPivot(): PivotResult {
       "extension tier (extensions/core, extensions/library) MUST be authored in the",
       "pivot source format:",
       "  - command → commands/<name>.md  (the .toml is a GENERATED Gemini output",
-      "    under the render-at-publication model — spec 0173 delta-01 — and MUST",
+      "    under the render-at-publication model — spec 0173 R7 — and MUST",
       "    NOT be committed; delete it and reach it through one of the delivery",
       "    paths in extension-skeleton/EXTENSION-FORMAT.md instead)",
       "  - agent   → agents/<name>/AGENT.md",

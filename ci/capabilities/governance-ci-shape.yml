@@ -2,9 +2,9 @@
 capabilities:
 
   # Spec 0309 R5 and R12(a): the per-file limit on the hand-authored CI files, and the split proof
-  # (R13 of delta-01). The pull-request trigger carries the path filter; the push trigger carries
+  # (R13). The pull-request trigger carries the path filter; the push trigger carries
   # none, because a job added under R12(a) runs unfiltered on push from its first commit
-  # (delta-02 R12(a)). The filter sits on the trigger, not on the capability, so push never inherits it.
+  # (R12(a)). The filter sits on the trigger, not on the capability, so push never inherits it.
   - id: ci-file-limit
     group: governance
     name: "Check the per-file limit of the CI files and the reference split proof"

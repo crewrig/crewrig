@@ -1,4 +1,4 @@
-// tier-authored.ts — the authored types of an organization tier in a two-root setup (spec 0315 delta-04 R19, R26).
+// tier-authored.ts — the authored types of an organization tier in a two-root setup (spec 0315 R19, R26).
 //
 // Next to the skills and agents of a tier, `setup` installs the `commands`, `policies`, `mcp-servers` and `themes` that
 // the organization directory holds under `artifacts/<tier>/<type>/`, to the destination fork mode gives each pair of

@@ -73,7 +73,7 @@ tasks:
   # step 26 from the first green run (run 36738818466, job 109967462294) to
   # max(3 x the largest observed run, 300 ms) rounded up to the next 50 ms,
   # only where lower than the initial 750 / 2000 / 2000 ms of R15; each is
-  # stated next to its script. Delta-03 R28(b): both Antigravity CLI surfaces
+  # stated next to its script. Spec 0243 R28(b): both Antigravity CLI surfaces
   # run the guarded form through the `cmd /c "<command>"` wrapper of rows
   # 37e/37f, with the b1 (path with a space), b2 (planted node.cmd/node.bat
   # bypassed) and b3 (bare form still hijacked, premise of the guard) legs.
@@ -94,7 +94,7 @@ tasks:
         node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-timing-budget.ts --runs 10 --budget-ms 400 --stdin-file "$TIMING_FAST_PAYLOAD" -- hooks/usage-capture.ts claude-code Stop
         node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-timing-budget.ts --runs 10 --budget-ms 1000 --stdin-file "$TIMING_SLOW_PAYLOAD" --env-tmpdir CREWRIG_USAGE_ROOT -- hooks/usage-capture.ts claude-code Stop
         node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/check-timing-budget.ts --runs 10 --budget-ms 550 --stdin-file "$TIMING_SHIM_PAYLOAD" --env-tmpdir CREWRIG_USAGE_ROOT -- hooks/antigravity-statusline-shim.ts
-  # Spec 0253 R27 (delta-01 R17, R24): the usage-wrappers row's copy of the
+  # Spec 0253 R27: the usage-wrappers row's copy of the
   # template above. Offline: no network, no Python and no `bash`; the one step
   # spawns the nine TypeScript usage entries directly under pwsh against an
   # isolated temp HOME and usage root. R24 records, never gates: the test

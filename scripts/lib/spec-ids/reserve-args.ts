@@ -23,7 +23,7 @@ const USAGE = `reserve-spec-id.ts — secure a spec id before the spec file exis
       Secure one specific identifier, treated as an opaque string. Both the
       maintainer path of requirement 10 (securing a fork contribution's id
       before merge) and, generalised from <NNNN> to any string, requirement 14
-      of delta-01.
+      of spec 0112.
 
 Options:
   --issue <N>   GitHub issue the id is reserved for. Required.
@@ -97,7 +97,7 @@ export function parseArgs(argv: readonly string[], env: NodeJS.ProcessEnv): Rese
     fail(`CREWRIG_SPEC_ID_MAX_ATTEMPTS must be at least 1, got '${maxRaw}'.`);
   if (opts.corpus === "org" && opts.wantId === "")
     fail(`--corpus org requires --id <ID>. Computing the next free org identifier is
-       out of scope (spec 0112 delta-01, requirement 16): the org numbering
+       out of scope (spec 0112, requirement 16): the org numbering
        convention is deliberately unknown to upstream, per
        specs/0071-org-specs-lint-exclusion.md. Choose the identifier and pass it.`);
   return opts;

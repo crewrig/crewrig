@@ -1,4 +1,4 @@
-// steps-distribution.ts — the distribution-only skills of a two-root run (spec 0315 R8, delta-11 R48). `init-team` is
+// steps-distribution.ts — the distribution-only skills of a two-root run (spec 0315 R8, R48). `init-team` is
 // the script that `init-soul` and `init-personal-profile` run, so setup installs the four skills for each CLI from the
 // compiled outputs of the version root, where the checkout keeps them. A checkout run takes no such step (flow.ts).
 

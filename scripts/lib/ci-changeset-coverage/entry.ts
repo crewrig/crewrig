@@ -1,5 +1,5 @@
 // entry.ts — ci-changeset-coverage: exhaustive run of every changeset-gated command (spec 0147
-// delta-01 R21; spec 0262 req 11). Former twin of the deleted ci-changeset-coverage.sh.
+// R21; spec 0262 req 11). Former twin of the deleted ci-changeset-coverage.sh.
 //
 // Usage: runCoverage(entry, env). Exit codes: 0 every command passed, 1 a command failed (the
 // rest still run), 2 yq or the reference is missing.

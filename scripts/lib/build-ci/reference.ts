@@ -136,7 +136,7 @@ export class Capability {
   /**
    * The effective path set of trigger `i` (spec 0049 R25): its own `paths` when the key
    * is declared, else the capability-level `paths` for a pull-request trigger (a push trigger inherits nothing, spec 0309
-   * delta-02 R6).
+   * R6).
    */
   triggerPaths(i: number): string {
     const t = this.at(["trigger", String(i)]);

@@ -1,6 +1,6 @@
 // link-or-copy-swap.ts — the staged swap of spec 0255 R14, R16: a copy or a link is built under a
 // sibling staging name, then swapped in so a failure never destroys the old destination. Also the
-// private stage of spec 0255 delta-05 R35 (`placeMasked`): a copy built in a 0700 directory beside the
+// private stage of spec 0255 R35 (`placeMasked`): a copy built in a 0700 directory beside the
 // destination, masked, then swapped in. Synchronous, standard library only, prints nothing.
 
 import { randomBytes } from "node:crypto";
@@ -218,7 +218,7 @@ export interface PlaceMaskedOptions {
 }
 
 /**
- * Builds `dest` inside a private stage and swaps in only the masked result (spec 0255 delta-05 R35).
+ * Builds `dest` inside a private stage and swaps in only the masked result (spec 0255 R35).
  * The stage is a directory created by fs.mkdtempSync beside dest, named
  * `.<basename(dest)>.crewrig-stage-XXXXXX` (mode 0700). Stages a killed run left behind are swept
  * first, only those owned by the running user and last modified more than STALE_STAGE_AGE_MS ago: a
@@ -266,7 +266,7 @@ function maskedSourceMode(src: string, placed: fs.Stats): number {
 }
 
 /**
- * Masks a tree a writer has just placed at `dest` (spec 0255 delta-05 R35): each file and
+ * Masks a tree a writer has just placed at `dest` (spec 0255 R35): each file and
  * directory, the root included, takes the mode of its source counterpart `& 0o755`, so no group or
  * other write bit survives. A symbolic link is left as is and never descended into, so no `chmod`
  * follows a link to its target. Children are masked before their directory.

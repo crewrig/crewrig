@@ -1,5 +1,5 @@
 // crewrig-cli.ts — the framework entry point that the organization launcher runs from a verified version
-// (spec 0314 R5, R6, R10, R14; spec 0315 R1 to R12, delta-11 R1 and R49). The launcher passes `<command> [arguments...]`
+// (spec 0314 R5, R6, R10, R14; spec 0315 R1 to R12, R1 and R49). The launcher passes `<command> [arguments...]`
 // verbatim; this file dispatches `init`, `build`, `setup`, `update` and `catalog`, and the `mempalace`, `history`,
 // `machine` and `usage` families of spec 0319, the internal `extension` family of spec 0321, and refuses any other
 // command with exit 2, never with a launcher code (10 to 14). The command modules live under scripts/lib/crewrig-cli/
@@ -82,7 +82,7 @@ async function runOrganizationCommand(
   return commandCode(runUpdate({ ...common, cli: parsed.cli, answers: parsed.answers }));
 }
 
-/** `catalog status` and `catalog adopt` (spec 0315 delta-11 R49): the subcommand and options, then the organization directory. */
+/** `catalog status` and `catalog adopt` (spec 0315 R49): the subcommand and options, then the organization directory. */
 async function runCatalogCommand(rest: readonly string[]): Promise<number> {
   const parsed = parseCatalogArguments(rest);
   if (!parsed.ok) {

@@ -1,4 +1,4 @@
-// install-record-remove.ts — digests and the guarded removal of a recorded placement (spec 0315 delta-04 R25).
+// install-record-remove.ts — digests and the guarded removal of a recorded placement (spec 0315 R25).
 //
 // A digest never follows a link: a file is hashed by its bytes, a directory by the sorted list of what it holds
 // (directories, files with their own SHA-256, links by their target text), an entry by its compact JSON. A recorded

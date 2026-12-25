@@ -10,7 +10,7 @@ import type { CheckResult } from "./self-contained-types.ts";
 
 /**
  * Printable form of a value read from the archive: escapeControl (C0, DEL, C1 as `\xNN`), then every
- * format character and the line and paragraph separators as `\uNNNN` (spec 0315 delta-09 R44). escapeControl
+ * format character and the line and paragraph separators as `\uNNNN` (spec 0315 R44). escapeControl
  * itself is unchanged, since its other callers keep their output.
  */
 function show(text: string): string {

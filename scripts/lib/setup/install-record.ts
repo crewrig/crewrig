@@ -1,4 +1,4 @@
-// install-record.ts — the install record of a two-root `setup` (spec 0315 delta-04 R25, R27).
+// install-record.ts — the install record of a two-root `setup` (spec 0315 R25, R27).
 //
 // For each CLI, a two-root run keeps `~/.crewrig/install-records/<cli>.json`: every placement of the tiers `org` and
 // `community` it made for that CLI (a file or directory under the CLI's home, or an entry it wrote into a settings or

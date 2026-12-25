@@ -1,12 +1,12 @@
 // org-preflight.ts — the preflight of `build` and `setup` over the organization overlays (spec 0315 R17, R20 to R23,
-// and R30 of spec 0315 delta-05). It runs before any write and gives every overlay one of three results: present and
+// and R30 of spec 0315). It runs before any write and gives every overlay one of three results: present and
 // valid (used by the commands that follow), absent (one line on standard output names it and says nothing was deployed
 // for it), or malformed (each reason goes to standard error and the preflight returns 1, so the command ends with code 1
 // and writes nothing). A mapping file is malformed when the checker of spec 0199 refuses it on its own, as
 // `checkFile(file, target, true, fail)` runs it, or when the build could not use it safely (org-mapping-safety.ts: a
 // duplicate key, a frontmatter key the framework's mapping does not use, a value that is no one-line YAML scalar); a
 // link out of the organization directory is malformed too (R16), and for `setup` a link out of an organization-owned
-// entry as well (spec 0315 delta-06 R32: `build` reads none of them).
+// entry as well (spec 0315 R32: `build` reads none of them).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -32,10 +32,10 @@ import { ORGANIZATION_OWNED_ENTRIES } from "./org-roots.ts";
 import { frameworkNameProblems } from "./tier-components.ts";
 import { absentHomeResults, tierAuthoredProblems, tierAuthoredWarnings } from "./tier-preflight.ts";
 
-/** The four targets of a mapping overlay (spec 0315 delta-04 R22). */
+/** The four targets of a mapping overlay (spec 0315 R22). */
 export const MAPPING_TARGETS: readonly string[] = ["claude", "gemini", "copilot", "antigravity"];
 
-/** The tier directories of the organization whose links the preflight walks (spec 0315 delta-04 R18). */
+/** The tier directories of the organization whose links the preflight walks (spec 0315 R18). */
 const TIER_DIRS: readonly string[] = ["artifacts/community", "artifacts/org"];
 
 export interface PreflightRequest {
@@ -124,7 +124,7 @@ function unknownMappingNames(orgDir: string): Result[] {
     });
 }
 
-/** Every overlay's result, the tier problems (R19), the owned links (delta-06 R32), the MCP warnings (R34). */
+/** Every overlay's result, the tier problems (R19), the owned links (spec 0315 R32), the MCP warnings (R34). */
 function inspectAll(request: PreflightRequest) {
   const { orgDir } = request;
   const warnings = tierAuthoredWarnings(orgDir);
@@ -143,7 +143,7 @@ function inspectAll(request: PreflightRequest) {
     ),
   ];
   const names = frameworkNameProblems(orgDir, request.versionRoot, request.yaml);
-  // `build` reads no organization-owned entry, so only `setup` refuses their links (spec 0315 delta-06 R32).
+  // `build` reads no organization-owned entry, so only `setup` refuses their links (spec 0315 R32).
   const owned = request.command === "setup" ? linkProblems(orgDir, ORGANIZATION_OWNED_ENTRIES) : [];
   return {
     results,

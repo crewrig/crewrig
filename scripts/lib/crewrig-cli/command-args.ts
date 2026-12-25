@@ -1,4 +1,4 @@
-// command-args.ts — the options of `build`, `setup` and `update` (spec 0315 R2) and of `catalog` (spec 0315 delta-11
+// command-args.ts — the options of `build`, `setup` and `update` (spec 0315 R2) and of `catalog` (spec 0315
 // R49). The usage is decided before any I/O, and a message never echoes an argument, except a path token of
 // `--overwrite`, which is escaped. Every refusal is code 2 (R3), and the caller writes nothing.
 
@@ -119,7 +119,7 @@ function isOverwriteValue(value: string): boolean {
   );
 }
 
-/** Parse the arguments after `catalog`: the subcommand first, then the options (spec 0315 delta-11 R49). */
+/** Parse the arguments after `catalog`: the subcommand first, then the options (spec 0315 R49). */
 export function parseCatalogArguments(argv: readonly string[]): CatalogArguments {
   const [subcommand, ...rest] = argv;
   if (subcommand !== "status" && subcommand !== "adopt") {

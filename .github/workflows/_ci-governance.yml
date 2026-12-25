@@ -369,9 +369,9 @@ jobs:
       - name: Floor guard accepts Node.js 24
         run: node scripts/lib/node-floor-guard.js
 
-      - name: Test the exhaustive-run script (spec 0147 delta-01 R21)
+      - name: Test the exhaustive-run script (spec 0147 R21)
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/ci-changeset-coverage.test.ts
-      - name: Test the exhaustive-run tool guard (spec 0147 delta-02 R31)
+      - name: Test the exhaustive-run tool guard (spec 0147 R31)
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/ci-changeset-coverage-tools.test.ts
       - name: Cancel workflow on job failure
         if: failure()

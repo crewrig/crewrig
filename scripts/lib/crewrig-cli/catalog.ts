@@ -1,12 +1,12 @@
-// catalog.ts — `node crewrig catalog status|adopt` (spec 0315 delta-11 R49) and the one line that `setup` prints after
+// catalog.ts — `node crewrig catalog status|adopt` (spec 0315 R49) and the one line that `setup` prints after
 // its summary (R50). The catalogs `config/teams`, `config/expertise` and `config/level` are copied once by `init` and
 // owned by the organization, so an upstream addition or correction reaches them only through this command. `status`
 // compares each entry of the pinned version with the organization's and prints what is new or changed; `adopt` copies
 // the new entries and replaces a changed entry only when `--overwrite` names it. A new entry whose name equals that of an
 // organization entry of its catalog after NFC and lower-casing, on every platform, is a collision: a case-folding file
 // system would write over the organization's entry, so `adopt` leaves it, and no organization-only entry is ever
-// modified (spec 0315 delta-11 R49). Neither runs git, reads the network or an environment variable, and both refuse a
-// link that leaves the organization directory (spec 0315 delta-06 R32) before reading or writing anything. Entries are
+// modified (spec 0315 R49). Neither runs git, reads the network or an environment variable, and both refuse a
+// link that leaves the organization directory (spec 0315 R32) before reading or writing anything. Entries are
 // compared by bytes, with each CR before an LF read as nothing.
 //
 // A new entry is published by hard-linking a sibling temporary file to its name: link(2) fails with EEXIST where a name
@@ -66,7 +66,7 @@ const byteOrder = (a: string, b: string): number => Buffer.compare(Buffer.from(a
 const keyOf = (entry: EntryBase): string => `${entry.catalog}/${entry.file}`;
 const labelOf = (entry: EntryBase): string => escapeControl(keyOf(entry));
 /**
- * A file name as a case-folding, normalising file system compares it, on every platform (spec 0315 delta-11 R49). Some file
+ * A file name as a case-folding, normalising file system compares it, on every platform (spec 0315 R49). Some file
  * systems fold further (German sharp s against ss, the fi ligature against fi, final sigma against sigma): `status` does not
  * report such a collision, and adopt's link() with EEXIST is the authority.
  */
@@ -103,7 +103,7 @@ function organizationFile(orgDir: string, rel: string): string {
 
 /**
  * The organization's side of `catalog`. The catalog directory and each candidate name are checked for a link that leaves
- * the organization directory before anything in them is read (spec 0315 delta-06 R32). Every name the directory lists is
+ * the organization directory before anything in them is read (spec 0315 R32). Every name the directory lists is
  * folded, the names the picker rule filters out included: a collision is judged against all of them.
  */
 function organizationEntries(orgDir: string, catalog: CatalogName): OrganizationCatalog {
@@ -124,7 +124,7 @@ function organizationEntries(orgDir: string, catalog: CatalogName): Organization
   return { entries, folded };
 }
 
-/** The bytes of `file` as latin-1 text, so every byte survives, with each CR before an LF removed (spec 0315 delta-11 R49). */
+/** The bytes of `file` as latin-1 text, so every byte survives, with each CR before an LF removed (spec 0315 R49). */
 function comparable(file: string): string {
   return fs.readFileSync(file).toString("latin1").replace(/\r\n/g, "\n");
 }
@@ -144,7 +144,7 @@ export function compareCatalogs(orgDir: string, versionRoot: string): CatalogCom
         };
       }
     }
-    // Every catalog is listed, and every link judged, before any entry is read (spec 0315 delta-11 R49).
+    // Every catalog is listed, and every link judged, before any entry is read (spec 0315 R49).
     const listed = CATALOGS.map((catalog) => ({
       catalog,
       upstream: upstreamEntries(versionRoot, catalog),
@@ -205,7 +205,7 @@ export interface CatalogRequest {
   readonly io: Io;
 }
 
-/** `catalog status` or `catalog adopt` (spec 0315 delta-11 R49). Returns 0, 1 or 2 (R3). */
+/** `catalog status` or `catalog adopt` (spec 0315 R49). Returns 0, 1 or 2 (R3). */
 export function runCatalog(request: CatalogRequest): 0 | 1 | 2 {
   const comparison = compareCatalogs(request.orgDir, request.versionRoot);
   if (!comparison.ok) {
@@ -452,7 +452,7 @@ function sameFile(a: FileIdentity, b: FileIdentity): boolean {
   return a.ino !== 0n && b.ino !== 0n && a.dev === b.dev && a.ino === b.ino;
 }
 
-/** Whether the directory of `target` lies outside the organization directory now (spec 0315 delta-06 R32). */
+/** Whether the directory of `target` lies outside the organization directory now (spec 0315 R32). */
 function leavesOrganization(orgDir: string, target: string): boolean {
   const root = fs.realpathSync.native(orgDir);
   const relative = path.relative(root, fs.realpathSync.native(path.dirname(target)));
@@ -479,7 +479,7 @@ function removeIfSame(target: string, identity: FileIdentity | undefined): boole
 }
 
 /**
- * After a write, the directory of `target` must still lie inside the organization directory (spec 0315 delta-06 R32): it was
+ * After a write, the directory of `target` must still lie inside the organization directory (spec 0315 R32): it was
  * judged before the write, and may have been swapped for a link to the outside since. If so, adopt stops with exit 1, naming
  * the entry, and the file just written is removed only when the name still holds it (`removeIfSame`); otherwise nothing is
  * removed. This check does not close the window between the re-check before the write and the open of the temporary file:

@@ -1,5 +1,5 @@
 // tier-components.ts — the skills and agents a tier compiles, each with the name it is installed under and the source
-// it comes from (spec 0315 delta-04 R17, R25; security pass of PR #2275, S1 and S3).
+// it comes from (spec 0315 R17, R25; security pass of PR #2275, S1 and S3).
 //
 // The compile installs a component under the `name` of its front matter, which need not be its folder's name: a skill
 // in `skills/my-dir/` with `name: other` lands in `skills/other/`. The install record therefore takes the source of a

@@ -323,7 +323,7 @@ describe("measured surfaces (R18, R31, R32, R33)", () => {
     }
   }
 
-  test("(a1)-(a4) statusline: the delta-02 unmeasured text", () => {
+  test("(a1)-(a4) statusline: the spec 0243 unmeasured text", () => {
     for (const state of ["a1", "a2", "a3", "a4"] as const) {
       const message = refusal(forState(state, "statusline", ROOTS[0] ?? ""));
       assert.equal(
@@ -346,17 +346,17 @@ describe("measured surfaces (R18, R31, R32, R33)", () => {
     for (const state of ["a4", "b"] as const) {
       assert.equal(
         refusal(forState(state, "hooks", ROOTS[0] ?? "")),
-        "antigravity hooks on Windows is measured as interpreter powershell-5.1 with powershell quoting, which contradicts the shape this tool writes; no command line is written until a spec 0243 delta sets its shape.",
+        "antigravity hooks on Windows is measured as interpreter powershell-5.1 with powershell quoting, which contradicts the shape this tool writes; no command line is written until an amendment of spec 0243 sets its shape.",
       );
     }
     assert.equal(
       refusal(forState("b", "statusline", ROOTS[0] ?? "")),
-      "antigravity statusline on Windows is measured as interpreter powershell-5.1 with powershell quoting, which contradicts the shape this tool writes; no command line is written until a spec 0243 delta sets its shape.",
+      "antigravity statusline on Windows is measured as interpreter powershell-5.1 with powershell quoting, which contradicts the shape this tool writes; no command line is written until an amendment of spec 0243 sets its shape.",
     );
   });
 
-  // Scenario "An entry without a guarded-form result keeps the delta-02 refusal".
-  test("(c) statusline: the delta-02 lookup diagnostic naming #1392, for both paths", () => {
+  // Scenario "An entry without a guarded-form result keeps the lookup refusal".
+  test("(c) statusline: the spec 0243 lookup diagnostic naming #1392, for both paths", () => {
     for (const root of ["C:/Users/ana/crewrig", "C:/Users/Ana Diaz/crewrig"]) {
       assert.equal(
         refusal(forState("c", "statusline", root)),

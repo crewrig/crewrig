@@ -6,22 +6,22 @@
   },
   "c2": {
     "status": 1,
-    "stdout": "  FAIL extensions/core/a/package.json — no .version field (authoritative source must declare one)\n\nFAILED: 1 manifest(s) diverge from their extension's authoritative version:\n  - extensions/core/a/package.json\n\nPer spec 0044 (as amended by delta-01), an extension's package.json version\nis authoritative; its committed extension.json sibling MUST declare the SAME\nversion (gemini-extension.json is a build output, asserted separately by\n'node scripts/build-extension.ts --check'). The release driver\n(scripts/monorepo-release.ts) syncs both in lockstep, so post-release drift\nmeans a manual edit fell out of step.\n",
+    "stdout": "  FAIL extensions/core/a/package.json — no .version field (authoritative source must declare one)\n\nFAILED: 1 manifest(s) diverge from their extension's authoritative version:\n  - extensions/core/a/package.json\n\nPer spec 0044 (as amended), an extension's package.json version\nis authoritative; its committed extension.json sibling MUST declare the SAME\nversion (gemini-extension.json is a build output, asserted separately by\n'node scripts/build-extension.ts --check'). The release driver\n(scripts/monorepo-release.ts) syncs both in lockstep, so post-release drift\nmeans a manual edit fell out of step.\n",
     "stderr": ""
   },
   "c3-null": {
     "status": 1,
-    "stdout": "  FAIL extensions/core/a/package.json — no .version field (authoritative source must declare one)\n\nFAILED: 1 manifest(s) diverge from their extension's authoritative version:\n  - extensions/core/a/package.json\n\nPer spec 0044 (as amended by delta-01), an extension's package.json version\nis authoritative; its committed extension.json sibling MUST declare the SAME\nversion (gemini-extension.json is a build output, asserted separately by\n'node scripts/build-extension.ts --check'). The release driver\n(scripts/monorepo-release.ts) syncs both in lockstep, so post-release drift\nmeans a manual edit fell out of step.\n",
+    "stdout": "  FAIL extensions/core/a/package.json — no .version field (authoritative source must declare one)\n\nFAILED: 1 manifest(s) diverge from their extension's authoritative version:\n  - extensions/core/a/package.json\n\nPer spec 0044 (as amended), an extension's package.json version\nis authoritative; its committed extension.json sibling MUST declare the SAME\nversion (gemini-extension.json is a build output, asserted separately by\n'node scripts/build-extension.ts --check'). The release driver\n(scripts/monorepo-release.ts) syncs both in lockstep, so post-release drift\nmeans a manual edit fell out of step.\n",
     "stderr": ""
   },
   "c3-false": {
     "status": 1,
-    "stdout": "  FAIL extensions/core/a/package.json — no .version field (authoritative source must declare one)\n\nFAILED: 1 manifest(s) diverge from their extension's authoritative version:\n  - extensions/core/a/package.json\n\nPer spec 0044 (as amended by delta-01), an extension's package.json version\nis authoritative; its committed extension.json sibling MUST declare the SAME\nversion (gemini-extension.json is a build output, asserted separately by\n'node scripts/build-extension.ts --check'). The release driver\n(scripts/monorepo-release.ts) syncs both in lockstep, so post-release drift\nmeans a manual edit fell out of step.\n",
+    "stdout": "  FAIL extensions/core/a/package.json — no .version field (authoritative source must declare one)\n\nFAILED: 1 manifest(s) diverge from their extension's authoritative version:\n  - extensions/core/a/package.json\n\nPer spec 0044 (as amended), an extension's package.json version\nis authoritative; its committed extension.json sibling MUST declare the SAME\nversion (gemini-extension.json is a build output, asserted separately by\n'node scripts/build-extension.ts --check'). The release driver\n(scripts/monorepo-release.ts) syncs both in lockstep, so post-release drift\nmeans a manual edit fell out of step.\n",
     "stderr": ""
   },
   "c3-\"\"": {
     "status": 1,
-    "stdout": "  FAIL extensions/core/a/package.json — no .version field (authoritative source must declare one)\n\nFAILED: 1 manifest(s) diverge from their extension's authoritative version:\n  - extensions/core/a/package.json\n\nPer spec 0044 (as amended by delta-01), an extension's package.json version\nis authoritative; its committed extension.json sibling MUST declare the SAME\nversion (gemini-extension.json is a build output, asserted separately by\n'node scripts/build-extension.ts --check'). The release driver\n(scripts/monorepo-release.ts) syncs both in lockstep, so post-release drift\nmeans a manual edit fell out of step.\n",
+    "stdout": "  FAIL extensions/core/a/package.json — no .version field (authoritative source must declare one)\n\nFAILED: 1 manifest(s) diverge from their extension's authoritative version:\n  - extensions/core/a/package.json\n\nPer spec 0044 (as amended), an extension's package.json version\nis authoritative; its committed extension.json sibling MUST declare the SAME\nversion (gemini-extension.json is a build output, asserted separately by\n'node scripts/build-extension.ts --check'). The release driver\n(scripts/monorepo-release.ts) syncs both in lockstep, so post-release drift\nmeans a manual edit fell out of step.\n",
     "stderr": ""
   },
   "c4": {
@@ -36,12 +36,12 @@
   },
   "c6": {
     "status": 1,
-    "stdout": "  FAIL extensions/core/a/extension.json — version '1' != authoritative package.json version '2'\n\nFAILED: 1 manifest(s) diverge from their extension's authoritative version:\n  - extensions/core/a/extension.json\n\nPer spec 0044 (as amended by delta-01), an extension's package.json version\nis authoritative; its committed extension.json sibling MUST declare the SAME\nversion (gemini-extension.json is a build output, asserted separately by\n'node scripts/build-extension.ts --check'). The release driver\n(scripts/monorepo-release.ts) syncs both in lockstep, so post-release drift\nmeans a manual edit fell out of step.\n",
+    "stdout": "  FAIL extensions/core/a/extension.json — version '1' != authoritative package.json version '2'\n\nFAILED: 1 manifest(s) diverge from their extension's authoritative version:\n  - extensions/core/a/extension.json\n\nPer spec 0044 (as amended), an extension's package.json version\nis authoritative; its committed extension.json sibling MUST declare the SAME\nversion (gemini-extension.json is a build output, asserted separately by\n'node scripts/build-extension.ts --check'). The release driver\n(scripts/monorepo-release.ts) syncs both in lockstep, so post-release drift\nmeans a manual edit fell out of step.\n",
     "stderr": ""
   },
   "c7": {
     "status": 1,
-    "stdout": "  FAIL extensions/library/b/extension.json — version '2.0.0' != authoritative package.json version '1.0.0'\n\nFAILED: 1 manifest(s) diverge from their extension's authoritative version:\n  - extensions/library/b/extension.json\n\nPer spec 0044 (as amended by delta-01), an extension's package.json version\nis authoritative; its committed extension.json sibling MUST declare the SAME\nversion (gemini-extension.json is a build output, asserted separately by\n'node scripts/build-extension.ts --check'). The release driver\n(scripts/monorepo-release.ts) syncs both in lockstep, so post-release drift\nmeans a manual edit fell out of step.\n",
+    "stdout": "  FAIL extensions/library/b/extension.json — version '2.0.0' != authoritative package.json version '1.0.0'\n\nFAILED: 1 manifest(s) diverge from their extension's authoritative version:\n  - extensions/library/b/extension.json\n\nPer spec 0044 (as amended), an extension's package.json version\nis authoritative; its committed extension.json sibling MUST declare the SAME\nversion (gemini-extension.json is a build output, asserted separately by\n'node scripts/build-extension.ts --check'). The release driver\n(scripts/monorepo-release.ts) syncs both in lockstep, so post-release drift\nmeans a manual edit fell out of step.\n",
     "stderr": ""
   },
   "c8": {
@@ -56,7 +56,7 @@
   },
   "c10": {
     "status": 1,
-    "stdout": "\nFAILED: 1 manifest(s) diverge from their extension's authoritative version:\n  - extensions/core/a/extension.json\n\nPer spec 0044 (as amended by delta-01), an extension's package.json version\nis authoritative; its committed extension.json sibling MUST declare the SAME\nversion (gemini-extension.json is a build output, asserted separately by\n'node scripts/build-extension.ts --check'). The release driver\n(scripts/monorepo-release.ts) syncs both in lockstep, so post-release drift\nmeans a manual edit fell out of step.\n",
+    "stdout": "\nFAILED: 1 manifest(s) diverge from their extension's authoritative version:\n  - extensions/core/a/extension.json\n\nPer spec 0044 (as amended), an extension's package.json version\nis authoritative; its committed extension.json sibling MUST declare the SAME\nversion (gemini-extension.json is a build output, asserted separately by\n'node scripts/build-extension.ts --check'). The release driver\n(scripts/monorepo-release.ts) syncs both in lockstep, so post-release drift\nmeans a manual edit fell out of step.\n",
     "stderr": "VALIDATION-ERROR: extensions/core/a/extension.json — declares the retired 'components' object  — run scripts/migrate-extension.ts, see docs/adoption-guide.md\n"
   }
 }

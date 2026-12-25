@@ -42,11 +42,11 @@ jobs:
         with:
           node-version: 24
           cache: npm
-      - name: Install all dependencies, dev included (spec 0147 delta-03 R33)
+      - name: Install all dependencies, dev included (spec 0147 R33)
         run: npm ci
       - name: Floor guard accepts Node.js 24
         run: node scripts/lib/node-floor-guard.js
-      - name: Exhaustive run of every changeset-gated check (spec 0147 delta-01 R21)
+      - name: Exhaustive run of every changeset-gated check (spec 0147 R21)
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-changeset-coverage.ts
   # Spec 0284: a red scheduled run opens, or comments on, one issue; a manual dispatch does not.
   alert: # ci-capability: alert-scheduled-failure
