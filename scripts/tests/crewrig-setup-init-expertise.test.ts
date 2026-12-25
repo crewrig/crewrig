@@ -73,7 +73,7 @@ function recordText(world: World, cli: CliName): string {
   return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
 }
 
-describe("R1, R48: the archive built from manifest.txt holds the four compiled directories", () => {
+describe("spec 0318 R1, spec 0315 R48: the archive built from manifest.txt holds the four compiled directories", () => {
   test("the resolved manifest lists SKILL.md and the scaffold script of init-expertise for the four CLIs", () => {
     const paths = new Set(resolveManifest(REPO, testManifestRecords()).map((file) => file.path));
 

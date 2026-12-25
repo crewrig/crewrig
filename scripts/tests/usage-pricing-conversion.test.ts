@@ -169,7 +169,7 @@ describe(
       assert.ok(approx(r.byFidelity["session-cumulative"].sum, 0.0012));
     });
 
-    test("19g R52: a pre-delta stored failure (USD amount labelled EUR) is recomputed, not served, and converts", () => {
+    test("19g R52: a stored failure written before the R52 rule (USD amount labelled EUR) is recomputed, not served, and converts", () => {
       w.plantLegacy();
       const p = w.price("p1", "EUR");
       assert.ok(

@@ -104,7 +104,7 @@ describe("the corpus (R24)", () => {
     }
   });
 
-  test("holds the spec 0247 rows with other arguments, each classed no", () => {
+  test("holds the spec 0247 R24 rows with other arguments, each classed no", () => {
     for (const command of [
       'bash "/x/hooks/mempalace-transcript.sh" --foo bar',
       'bash "/x/hooks/mempalace-transcript.sh" Stop extra',

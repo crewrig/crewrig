@@ -235,7 +235,7 @@ describe("check-model-mappings rejections (section 1)", () => {
   });
 
   test("A0 — file does not parse as YAML", () => {
-    // Exit 1 and the id only: the parser message text differs from yq (spec 0262).
+    // Exit 1 and the id only: the parser message text differs from yq (spec 0262 R24).
     assertRejected(check(writeCase("claude", "target: claude\nsurfaces: [\nofferings: []\n")), [
       "A0",
     ]);

@@ -161,7 +161,7 @@ export const antigravityCases: readonly GoldenCase[] = [
   {
     id: "chroma-install-failure",
     cli: "antigravity",
-    note: "spec 0256 scenario: a venv without a chroma binary prints the ERROR lines and exits 1 before any MemPalace registration, nothing after.",
+    note: "spec 0256 R25 scenario: a venv without a chroma binary prints the ERROR lines and exits 1 before any MemPalace registration, nothing after.",
     seed: dropChroma,
   },
 ];

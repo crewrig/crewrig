@@ -141,7 +141,7 @@ describe("parity with the bundled lint-skill.ts scanner", () => {
   }
 });
 
-describe("no unresolvable path in the ticket's artifacts (delta R18)", () => {
+describe("no unresolvable path in the ticket's artifacts (spec 0289 R18)", () => {
   const bodies = (kind: "skills" | "agents", file: string): string[] => {
     const out: string[] = [];
     for (const layer of ["core", "library"]) {

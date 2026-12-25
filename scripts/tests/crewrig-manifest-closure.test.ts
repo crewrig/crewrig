@@ -356,7 +356,7 @@ describe("R10: the static closure of build, setup, update and the hooks, over th
   });
 });
 
-describe("R12: the environment names of the closure are all covered by the strip", () => {
+describe("spec 0315 R12: the environment names of the closure are all covered by the strip", () => {
   test("the closure mentions the variables of the classes, so the check is not vacuous", () => {
     const files = archiveFiles();
     const { reached } = walkClosure(files, ENTRIES, tracked, UNSHIPPED);
@@ -478,7 +478,7 @@ try {
 }
 `;
 
-describe("R29: the checker of spec 0199 is shipped and runs from the archive alone", () => {
+describe("spec 0315 R29: the checker of spec 0199 is shipped and runs from the archive alone", () => {
   test("the manifest lists the closure of checkFile file by file, and no other file of its two directories", () => {
     const entries = parseManifest(fs.readFileSync(MANIFEST_FILE, "utf8"));
 
@@ -618,7 +618,7 @@ function missingLibrarySources(files: ReadonlyMap<string, Buffer>): string[] {
     .sort();
 }
 
-describe("R22, R27, R10: the archive ships the sources of the library tier, and no organization tier", () => {
+describe("spec 0315 R22, R27, R10: the archive ships the sources of the library tier, and no organization tier", () => {
   test("the manifest lists artifacts/library, and every tracked source of the tier is in the archive", () => {
     const files = archiveFiles();
 

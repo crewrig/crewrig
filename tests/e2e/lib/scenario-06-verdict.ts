@@ -26,7 +26,7 @@ export interface CellRecord {
 
 const CONTRADICTS: readonly string[] = [
   'specs/0143-copilot-subagent-model-fallback.md -> ## Intent ("Copilot CLI inspects .claude/agents")',
-  "specs/0143-copilot-subagent-model-fallback.md R8 -> shared-read hazard section (pull request 1102)",
+  "specs/0143-copilot-subagent-model-fallback.md R8 -> the premise that Copilot CLI reads .claude/agents/ (pull request 1102)",
   "epic #1100 -> compiled-layout-convention block",
 ];
 

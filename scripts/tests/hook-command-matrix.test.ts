@@ -260,7 +260,7 @@ describe("rows 37e and 37f state their caveats in prose (R31, R33, R35, R36)", (
     });
   }
 
-  test("row 37e no longer describes the spec 0243 refusal", () => {
+  test("row 37e no longer describes the spec 0243 R32 refusal", () => {
     const row = rowOf("37e") ?? "";
     assert.ok(!row.includes("refuses the command line pending #1392"), "stale refusal text");
     assert.ok(

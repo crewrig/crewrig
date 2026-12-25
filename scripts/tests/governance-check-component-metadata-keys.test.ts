@@ -106,7 +106,7 @@ describe("check-component-metadata-keys edge cases", () => {
   });
 });
 
-describe("the R17 sentence as amended by spec 0291 is pinned in the docs", () => {
+describe("the spec 0291 R17 sentence is pinned in the docs", () => {
   const ROOT = path.resolve(path.dirname(ENTRY), "..");
   const NEW =
     "an allowlist withholds every tool it does not name, so an editing agent's allowlist names skill";

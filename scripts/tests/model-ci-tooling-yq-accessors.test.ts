@@ -2,8 +2,7 @@
 // the TS reader versus goldens produced by real yq v4.44.3 in the oracle container
 // (scripts/tests/fixtures/yq-accessors/oracle.Dockerfile.golden, generator
 // scripts/tests/lib/yq-oracle-gen.ts). Each corpus file is one class. Classes whose
-// reader output differs from yq are listed in KNOWN_GAPS and trigger the plan's stop
-// rule (spec 0262); the test fails when the gap list changes.
+// reader output differs from yq are listed in KNOWN_GAPS; the test fails when the gap list changes.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";

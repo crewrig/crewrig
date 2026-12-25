@@ -18,7 +18,7 @@ function check(vectors: ReadonlyArray<readonly [string | undefined, boolean]>): 
   }
 }
 
-describe("inRange: the vectors of spec 0256 deviation (r)", () => {
+describe("inRange: the vectors of spec 0256 R44 deviation (r)", () => {
   it("orders pre, dev, final, post and local around the lower bound", () => {
     check([
       ["3.12.0rc1", false],

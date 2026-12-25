@@ -62,7 +62,7 @@ export function makeCell(rig: Rig, archive: Archive, ancestor: Ancestor): Cell {
 }
 
 export interface Observation {
-  /** Every observable of the spec 0243 scenario holds. */
+  /** Every observable of the spec 0243 R40 scenario holds. */
   readonly good: boolean;
   /** The observables that do not hold, for a failure message. */
   readonly why: string;

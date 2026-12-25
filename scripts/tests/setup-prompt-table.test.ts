@@ -1,6 +1,6 @@
 // setup-prompt-table.test.ts — the pin table of the setup question inventory (spec 0256 req. 12):
 // ids, option order, defaults, askers and cancel classes, compared to what the shell does as
-// recorded by the oracle (`prompt-inventory.json.golden`). Changing a row here is a spec delta.
+// recorded by the oracle (`prompt-inventory.json.golden`). Changing a row here is a spec amendment.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";

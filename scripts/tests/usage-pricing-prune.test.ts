@@ -163,7 +163,7 @@ describe(
         requestInstant: INSTANT,
       });
     };
-    test("neither store is named and '1 record(s) removed' proceeds as before the delta", () => {
+    test("neither store is named and '1 record(s) removed' proceeds as before the price store joined the prune (spec 0209 R37)", () => {
       const c = fresh();
       seed(co, c, "c15");
       const out = prune(co, c);

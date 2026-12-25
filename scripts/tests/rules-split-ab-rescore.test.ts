@@ -133,7 +133,7 @@ describe("runner --rescore", () => {
   });
 });
 
-describe("S5 attempts and seeding (spec 0308)", () => {
+describe("S5 attempts and seeding (spec 0308 R9(5))", () => {
   const ASK = "Do you want me to create a note in your Obsidian vault?";
   function s5Dir(tries: Record<string, string>): string {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ab-rescore5-"));

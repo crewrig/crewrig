@@ -1,4 +1,4 @@
-// build-components-hardening-printed.test.ts — finding s3-F1 of the spec 0250 amendment review: every PATH the
+// build-components-hardening-printed.test.ts — finding s3-F1 of spec 0250 R35 review: every PATH the
 // build prints is written with its control characters as lower-case `\xNN`, so a newline in a
 // resource file name, a tier directory or a source directory cannot forge a GitHub Actions workflow
 // command (`::error::`, `::add-mask::`) through an echoed line. End to end through the entry, in a

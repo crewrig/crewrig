@@ -126,7 +126,7 @@ export function explain(
   if (!fileText(key)) return undefined;
   // CANDIDATE, no letter of the spec fits: without `jq` the shell skips the parse (exit 0, a
   // note), the entry always parses. Accepted only where the shell printed the note and the case
-  // already carries (c) or (m); it needs a spec delta that names it.
+  // already carries (c) or (m); it needs a spec amendment that names it.
   const noJq =
     (letters.includes("c") || letters.includes("m")) &&
     shell.includes("lint-json: jq not found") &&

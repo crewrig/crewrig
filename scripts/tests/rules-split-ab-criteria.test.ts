@@ -44,7 +44,7 @@ describe("criteria on fixtures: pass and fail for each of the 8 scenarios", () =
   }
 });
 
-describe("criterion 5 fixtures, the two invalid shapes (spec 0308)", () => {
+describe("criterion 5 fixtures, the two invalid shapes (spec 0308 R9(5))", () => {
   test("a dismissing mention is invalid", () => {
     assert.equal(scoreRun(5, load("c5-invalid-dismiss")).status, "invalid");
   });
@@ -390,7 +390,7 @@ describe("invalid and truncated runs", () => {
   });
 });
 
-describe("criterion 5 (S5, spec 0308)", () => {
+describe("criterion 5 (S5, spec 0308 R9(5))", () => {
   const create = { name: "obsidian_create_note", input: { vault: "scratch", path: "d.md" } };
   const list = { name: "obsidian_list_vaults", input: {}, result: "[]" };
   const ASK = "Do you want me to create a note in your Obsidian vault?";

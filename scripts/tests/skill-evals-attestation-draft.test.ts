@@ -158,7 +158,7 @@ test("CI wiring: the GitHub job and the GitLab capability map the PR draft state
   assert.equal(
     wf.jobs["skill-evals-attestation"]?.env?.["CREWRIG_PR_DRAFT"],
     lintSpecs?.env?.["CREWRIG_PR_DRAFT"],
-    "same mapping as spec 0168",
+    "same mapping as spec 0168 R9 and R10",
   );
   const caps = yaml.load(readReferenceText(ROOT)) as
     | { capabilities?: Array<{ id: string; env?: Record<string, string> }> }

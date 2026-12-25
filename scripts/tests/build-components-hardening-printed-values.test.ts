@@ -1,4 +1,4 @@
-// build-components-hardening-printed-values.test.ts — review pass 4 of the spec 0250 amendment: the lines the build
+// build-components-hardening-printed-values.test.ts — review pass 4 of spec 0250 R35: the lines the build
 // prints that carry a VALUE READ FROM A SOURCE (the diagnostic records of spec 0198 and the
 // `offering:`, `native:`, `fm:`, `prose:` lines of `--resolve`) write each control character except
 // TAB as lower-case `\xNN`. TAB stays: the records are tab-separated by design. The `--diagnostics`

@@ -108,7 +108,7 @@ function env(preload: string, extra: Record<string, string | undefined> = {}) {
 const marker = (sb: Sandbox, rec: ReturnType<typeof makeRecord>): string =>
   pendingMarker(sb, "claude-code", periodOf(rec), rec.recordId);
 
-describe("usage mirror detached spawn (spec 0253)", () => {
+describe("usage mirror detached spawn (spec 0253 R23)", () => {
   test("token present, no bash on PATH: spawns node on usage-store/mirror.js --from-write", async () => {
     const sb = fresh();
     placeToken(sb);

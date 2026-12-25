@@ -280,7 +280,7 @@ describe("spec 0315 R11: the archive root package.json of the committed manifest
     assert.deepEqual(JSON.parse(bytes), { name: "crewrig", type: "module" });
     const root = fs.readFileSync(path.join(REPO, "package.json"), "utf8");
     assert.notEqual(bytes, root);
-    // The archive name above is pinned to the root name: a rename fails here (spec 0315).
+    // The archive name above is pinned to the root name: a rename fails here (spec 0315 R11).
     assert.equal((JSON.parse(root) as { name?: unknown }).name, "crewrig");
   });
 

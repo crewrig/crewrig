@@ -1,7 +1,7 @@
 // economy-measure.test.ts — the economy measure of spec 0275 R-H2, on the committed manifest of
 // the real #1410 comment set. The floor assertion is the signal: if the measured saving misses
 // MIN_SAVING, this test fails and the figure is reported; the transform is never tuned to pass
-// and the floor is never lowered without a spec delta.
+// and the floor is never lowered without a spec amendment.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
