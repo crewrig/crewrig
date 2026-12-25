@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1335
-version: 1.10.0
+version: 1.11.0
 ---
 
 # Setup entry points in TypeScript
@@ -837,11 +837,12 @@ again.
     backs up what it did not write, as requirement 46 says, where the shell deleted
     every file matching the pattern with no copy; the message that follows the answer
     `refresh` says that the CrewRig files are refreshed, not that the existing files
-    were removed; (w) a retired `library` agent is not installed, and a copy that an
-    earlier setup installed is backed up and removed, as requirement 48 says, where the
-    shell installed whatever the compiled tier held and removed nothing. Letters (x)
-    onward are reserved for deviations a later differential test discovers and an
-    amendment of this spec records.
+    were removed; (v) the warnings of requirement 47 on standard error, which the
+    differential test drops; (w) a retired `library` agent is not installed, and a copy
+    that an earlier setup installed is backed up and removed, as requirement 48 says,
+    where the shell installed whatever the compiled tier held and removed nothing.
+    Letters (x) onward are reserved for deviations a later differential test discovers
+    and an amendment of this spec records.
 
 45. **Pull-request staging and branch prefix.** The PLAN fixes the real split; the
     principle is: oracle hardening (requirement 7, shell untouched) -> dark modules in
@@ -899,6 +900,29 @@ again.
     because its source is versioned. The last copy of a team, expertise or level file
     that was never committed, or of an uncommitted change to `ORGANIZATION.md` or
     `TOOLS.md`, is therefore lost when its clone no longer exists.
+
+47. **Warning about shipped content that is not the adopter's own.** On the four CLIs,
+    in a checkout and in a two-root run:
+    - (a) At the end of its summary, a setup SHALL read the organization, tools and
+      team files installed in the CLI's rules directory, whatever the answer to
+      `rules-action`, and SHALL print one warning on standard error for each one that
+      (b) or (c) detects. The warning SHALL name the installed file, the source to
+      edit under the root the run reads it from, and the next action: run the setup
+      again and answer `refresh`.
+    - (b) The organization file or the tools file is detected when one of its whole
+      lines equals a placeholder line that CrewRig ships for that file, in the file
+      itself or in the template that `init` copies. A partly edited file that still
+      holds such a line is detected, and the warning quotes the line. A placeholder
+      that the adopter mentions within a line of their own is not detected.
+    - (c) The team file is detected when its whole content is that of a sample team
+      that CrewRig ships or has shipped, and the warning names the sample. A file that
+      differs from every sample is not detected.
+    - (d) A CRLF line ending SHALL read as LF in (b) and (c). An absent or unreadable
+      file yields no warning.
+    - (e) The warning SHALL NOT change the files deployed, the exit status or the
+      questions, and no marker SHALL be added to a deployed file to support it.
+    - (f) A placeholder line or a sample team added to or changed in the shipped files
+      SHALL fail a test of the framework repository until the detection covers it.
 
 48. **Retired `library` agents.** The framework keeps a list of the `library` agents it no
     longer ships (today `harness-curator`). On the four CLIs, in a checkout and in a
@@ -1277,6 +1301,36 @@ Then the path is written with forward slashes, as `scripts/lib/hook-command.ts` 
 every other hook command line on Windows, the capture hook is wired, and no
 `the checkout path ... contains a character` error is printed; a path that holds a
 quote, `$`, a backtick or a newline is refused on every platform with that error.
+
+**Scenario:** An unfilled organization file is installed with a warning
+
+Given a checkout whose `config/ORGANIZATION.md` is the shipped one, or an organization
+directory whose `config/ORGANIZATION.md` and `config/TOOLS.md` are the templates that
+`init` copied
+When any of the four setups runs to its summary
+Then the files are installed, standard error holds one warning per unfilled file that
+quotes a placeholder line and names the file to fill in, and the exit status is 0.
+
+**Scenario:** A sample team is installed with a warning
+
+Given the shipped `config/teams/ATLAS.md`
+When a setup runs and `ATLAS` is picked
+Then the file is installed and standard error holds a warning that names the sample
+`ATLAS` and the `config/teams` directory.
+
+**Scenario:** The adopter's own files yield no warning
+
+Given an organization file and a tools file with every placeholder line replaced, one of
+which mentions `[Organization Name]` within a sentence, and a picked team that the
+adopter wrote or that is an edited sample
+When a setup runs
+Then standard error holds none of the warnings of requirement 47.
+
+**Scenario:** A placeholder already in the home is reported when the rules are kept
+
+Given a home whose installed organization file still holds a shipped placeholder line
+When a setup runs with `rules-action` answered `keep`
+Then the installed file is unchanged and the warning is printed.
 
 ## Out of scope
 

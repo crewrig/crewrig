@@ -210,6 +210,9 @@ framework content; use this file only for:
 
 Remove all placeholder comments before committing.
 
+The setup scripts warn when the installed organization or tools file still holds a
+placeholder line, or when the team you picked is an unedited CrewRig sample.
+
 ```bash
 git add config/TOOLS.md
 git commit -m "⚙️ Initialise config/TOOLS.md for <YOUR-ORG>"

@@ -236,6 +236,8 @@ else uses it.
 3. Edit `config/ORGANIZATION.md`, `config/TOOLS.md` and the files under `config/teams/`.
    They describe the organization and are installed on every colleague's machine by
    `setup`; `setup` stops when `config/ORGANIZATION.md` or `config/TOOLS.md` is missing.
+   It warns when one of them still holds a placeholder line of its template, or when the
+   team picked is still an unedited CrewRig sample such as `ATLAS`.
 4. Run `node crewrig build` once. It adds `config/SOUL.md`, `config/PROFILE.md` and
    `dist/` to `.gitignore`, creating the file if needed. Without those lines, `setup`
    prints a warning that names the missing ones.
