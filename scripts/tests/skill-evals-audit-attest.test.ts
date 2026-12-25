@@ -211,7 +211,8 @@ for (const [name, file] of [
     // (e) the measured cost, an input to #1852
     const e = bullet(sec, "Measured cost");
     for (const n of ["0.03", "0.022", "0.028", "0.025", "#1852"]) assert.ok(e.includes(n), n);
-    assert.match(e, /Sonnet 5\.5/);
+    // #2614: the ADR is a dated record and keeps its model; the operating guide names no version
+    if (name === "ADR 0023") assert.match(e, /Sonnet 5\.5/);
     // (f) a checked-out pull request runs as the contributor
     const f = bullet(sec, "Checked-out pull requests");
     assert.match(f, /not (?:your own|the contributor's)/);
@@ -234,12 +235,17 @@ test("R44, R26: the document names the logged-in prerequisite, --use-api-key and
   const requirements = section(doc, /Requirements and scope of the measurement/);
   assert.match(bullet(requirements, "Prerequisite"), /installed[\s\S]*logged in/);
   assert.match(bullet(requirements, "Prerequisite"), /`claude` binary/);
+  // #2614: the runner asks for the `sonnet` alias; no Sonnet version is written in the document (the
+  // ADR keeps its dated records, so it only has to mention the alias)
+  assert.match(doc, /`sonnet`/, "document: names the alias");
+  assert.doesNotMatch(doc, /claude-sonnet-\d/, "document: no pinned id");
+  assert.doesNotMatch(doc, /Sonnet \d/, "document: no Sonnet version");
+  assert.match(adr, /`sonnet`/, "ADR: names the alias");
   for (const [name, text] of [
     ["document", doc],
     ["ADR", adr],
   ] as const) {
     assert.match(text, /`--use-api-key`/, name);
-    assert.match(text, /claude-sonnet-5-5/, name);
     assert.doesNotMatch(
       text,
       /claude-sonnet-4-6[^\n]*(?:pinned|default)/i,

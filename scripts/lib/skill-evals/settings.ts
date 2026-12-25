@@ -33,10 +33,15 @@ export const PER_RUN_SECONDS = 300;
 /** R27: US dollars allowed per executor run. */
 export const PER_RUN_USD = 1;
 
-/** R31: the executor's model, a Sonnet-class model (rationale: docs/adr/0023-skill-eval-executor.md). */
-export const EXECUTOR_MODEL = "claude-sonnet-5-5";
+/**
+ * #2614: the model the runner asks for, by alias, on the executor and the judge. The id that answers is
+ * read back from the run and recorded (model.ts); a Sonnet family check applies to it.
+ */
+export const MODEL_ALIAS = "sonnet";
+/** R31: the executor's model, the alias (rationale: docs/adr/0023-skill-eval-executor.md). */
+export const EXECUTOR_MODEL = MODEL_ALIAS;
 /** The judge's model for the runner's effective configuration (tests/e2e/defaults.toml keeps its own pin). */
-export const JUDGE_MODEL = "claude-sonnet-5-5";
+export const JUDGE_MODEL = MODEL_ALIAS;
 /** Judge `max_tokens` for an evidence call (the library default of 256 cannot hold an excerpt). */
 export const JUDGE_MAX_TOKENS = 512;
 /** R23: share of the one-call-per-eval judge estimate added for retries. */
@@ -49,7 +54,7 @@ export const EVIDENCE_WINDOW_CHARS = 40;
 export const EVIDENCE_WINDOW_SHARE = 0.3;
 
 /** Written to evals/results.json (R36). */
-export const RUNNER_VERSION = "3.0.0";
+export const RUNNER_VERSION = "3.1.0";
 
 /** Tools the executor may use: the main security boundary, kept in one place. */
 export const EXECUTOR_TOOLS = ["Bash", "Read", "Write", "Edit", "Skill"] as const;

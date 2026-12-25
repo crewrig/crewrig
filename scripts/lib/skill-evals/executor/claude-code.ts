@@ -18,6 +18,7 @@
 import { spawn } from "node:child_process";
 
 import { childEnv, ISOLATION_FLAGS } from "../claude-child.ts";
+import { distinctModels, eventModel } from "../model.ts";
 import { EXECUTOR_TOOLS } from "../settings.ts";
 import type { ExecOutcome, ExecRequest, Executor, LimitName, TokenUsage } from "./types.ts";
 
@@ -105,6 +106,7 @@ export class ClaudeCodeExecutor implements Executor {
           turns: 0,
           seconds: 0,
           skillsLoaded: [],
+          models: [],
           failure: "the executor needs process groups and is not supported on Windows",
         });
         return;
@@ -114,6 +116,7 @@ export class ClaudeCodeExecutor implements Executor {
       let turns = 0;
       const skillsLoaded: string[] = [];
       const seenMessages = new Set<string>();
+      const models = new Set<string>();
       let result: StreamEvent | undefined;
       let limit: LimitName | undefined;
       let killedBy: "limit" | "abort" | undefined;
@@ -170,6 +173,7 @@ export class ClaudeCodeExecutor implements Executor {
           turns,
           seconds,
           skillsLoaded,
+          models: distinctModels(models),
         };
         if (killedBy === "abort") return resolve({ ...base, aborted: true });
         if (spawnError !== undefined) return resolve({ ...base, failure: spawnError });
@@ -195,6 +199,8 @@ export class ClaudeCodeExecutor implements Executor {
           return;
         }
         if (ev.type === "result") result = ev;
+        const id = eventModel(ev);
+        if (id !== undefined) models.add(id);
         if (ev.type === "assistant" && Array.isArray(ev.message?.content))
           for (const p of ev.message.content as Record<string, unknown>[]) {
             const input = p["input"] as { skill?: unknown } | null | undefined;

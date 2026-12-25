@@ -48,6 +48,7 @@ import { evalDir, outputsDirOf, probeDir, skillOutDir, writeJson } from "./layou
 import { formatReport } from "./report.ts";
 import type { RunStatus, SkillResult } from "./report.ts";
 import { blocks, decide, verifyResults, writeResults } from "./results.ts";
+import { executorRefusal, joinModels, distinctModels } from "./model.ts";
 import { insideDir, validateEvals } from "./schema.ts";
 import type { EvalsFile } from "./schema.ts";
 import type { Selection } from "./select.ts";
@@ -146,8 +147,11 @@ interface SkillState {
   readonly evalRuns: EvalRecord[];
   /** One entry per probe run: did the observed decision equal `should_trigger`. */
   readonly probeRuns: boolean[];
+  /** The costs of the executor runs and of the judge calls; null when one is unknown. */
   readonly costs: (number | null)[];
   readonly errors: string[];
+  /** #2614: the distinct model ids that answered the executor's runs. */
+  readonly executorModels: Set<string>;
 }
 
 function copyInputs(
@@ -327,6 +331,7 @@ export async function runEvals(
       probeRuns: [],
       costs: [],
       errors: [],
+      executorModels: new Set<string>(),
     });
   }
 
@@ -392,6 +397,14 @@ export async function runEvals(
     }
   };
 
+  /** The judge calls' costs enter the skill's cost and the invocation's cap (#2614). */
+  const takeJudgeCosts = (s: SkillState): void => {
+    for (const c of s.judge.takeCosts()) {
+      s.costs.push(c);
+      meter.add(c);
+    }
+  };
+
   const runTask = async (s: SkillState, t: Task): Promise<void> => {
     const name = s.sel.skill.name;
     const isProbe = t.kind === "probe";
@@ -449,6 +462,7 @@ export async function runEvals(
       if (outcome === undefined || outcome.aborted === true) return;
       s.costs.push(outcome.costUsd);
       meter.add(outcome.costUsd);
+      for (const id of outcome.models) s.executorModels.add(id);
       fs.writeFileSync(
         path.join(dir, "transcript.md"),
         outcome.transcript.endsWith("\n") ? outcome.transcript : `${outcome.transcript}\n`,
@@ -458,7 +472,8 @@ export async function runEvals(
       const limit = isProbe && outcome.limit === "turns" ? null : (outcome.limit ?? null);
       writeJson(path.join(dir, "metrics.json"), {
         ...(ev !== undefined ? { eval_id: ev.id, skill_loaded: loaded } : {}),
-        model: cfg.executorModel,
+        // #2614: the id(s) that answered, not the alias requested
+        model: outcome.models.length > 0 ? joinModels(outcome.models) : null,
         effort: cfg.effort,
         cost_usd: outcome.costUsd,
         usage: outcome.usage,
@@ -469,6 +484,17 @@ export async function runEvals(
       });
       if (outcome.failure !== undefined) {
         s.errors.push(`${label}: executor failure: ${outcome.failure}`);
+        s.controller.abort();
+        return;
+      }
+      // #2614: the paid output is on disk; a completed run must name a model, and it must be Sonnet
+      const refusal = executorRefusal(
+        cfg.executorModel,
+        outcome.models,
+        outcome.limit === undefined,
+      );
+      if (refusal !== undefined) {
+        s.errors.push(`${label}: ${refusal}`);
         s.controller.abort();
         return;
       }
@@ -496,6 +522,7 @@ export async function runEvals(
           mock: opts.mock,
         });
       } catch (e) {
+        takeJudgeCosts(s);
         if (e instanceof JudgeFailure) {
           s.errors.push(`${label}: judge: ${e.message}`);
           s.controller.abort();
@@ -503,6 +530,7 @@ export async function runEvals(
         }
         throw e;
       }
+      takeJudgeCosts(s);
       writeJson(path.join(dir, "grading.json"), grading);
       // R46: an eval passes when every one of its checks and expectations passes.
       s.evalRuns.push({
@@ -534,6 +562,11 @@ export async function runEvals(
   for (const s of ready) {
     const name = s.sel.skill.name;
     const judgeCalls = s.judge.callsUsed();
+    // #2614: the ids that answered; a skill that got no id from any of its runs is in error
+    const executorIds = distinctModels(s.executorModels);
+    const judgeIds = s.judge.models();
+    if (s.budget.used > 0 && executorIds.length === 0)
+      s.errors.push(`${name}: no model id answered in any run of this skill`);
     const unknown = s.costs.filter((c) => c === null).length;
     const known = Math.round(s.costs.reduce<number>((n, c) => n + (c ?? 0), 0) * 1e6) / 1e6;
     const base = {
@@ -550,6 +583,8 @@ export async function runEvals(
         ...base,
         status: "error",
         blocking: true,
+        executorModels: executorIds,
+        judgeModels: judgeIds,
         messages: [...msgs, `executor runs used ${s.budget.used}, judge calls used ${judgeCalls}`],
       });
       continue;
@@ -577,8 +612,31 @@ export async function runEvals(
     const d = decide(figures);
     const status: RunStatus = opts.mock ? "mock" : d.status;
     const messages: string[] = [];
+    // #2614: the ids recorded (the judge is `none` when no call was made), and what a reader must know of them
+    const executorRecorded = joinModels(executorIds);
+    const judgeRecorded = judgeIds.length > 0 ? joinModels(judgeIds) : "none";
     if (unknown > 0)
-      messages.push(`cost unknown for ${unknown} run(s); the total is a lower bound`);
+      messages.push(
+        `cost unknown for ${unknown} run(s) or judge call(s); the total is a lower bound`,
+      );
+    if (executorIds.length > 1)
+      messages.push(
+        `warning: ${executorIds.length} executor models answered (${executorIds.join(", ")}); the score covers all of them, none is singled out`,
+      );
+    if (judgeIds.length > 1)
+      messages.push(
+        `warning: ${judgeIds.length} judge models answered (${judgeIds.join(", ")}); the verdicts cover all of them, none is singled out`,
+      );
+    // #2614: a mock run's ids are not measurements, so it is never compared with a base
+    if (
+      !opts.mock &&
+      baseFile.ok &&
+      (baseFile.record.executor_model !== executorRecorded ||
+        baseFile.record.judge_model !== judgeRecorded)
+    )
+      messages.push(
+        `model: the base records executor=${baseFile.record.executor_model} judge=${baseFile.record.judge_model}; this run records executor=${executorRecorded} judge=${judgeRecorded}; part of the difference may come from the model`,
+      );
     results.push({
       ...base,
       status,
@@ -597,6 +655,8 @@ export async function runEvals(
       unloadedEvals,
       evidenceAccepted: s.evalRuns.reduce((n, r) => n + r.accepted, 0),
       evidenceWindow: s.evalRuns.reduce((n, r) => n + r.acceptedByWindow, 0),
+      executorModels: executorIds,
+      judgeModels: judgeIds,
       messages,
     });
     if (!opts.mock && opts.recordResults !== false)
@@ -604,8 +664,8 @@ export async function runEvals(
         skill_name: name,
         content_hash: s.sel.headHash!,
         runner_version: S.RUNNER_VERSION,
-        executor_model: cfg.executorModel,
-        judge_model: cred.judge.model,
+        executor_model: executorRecorded,
+        judge_model: judgeRecorded,
         effort: cfg.effort,
         date,
         status: d.status,

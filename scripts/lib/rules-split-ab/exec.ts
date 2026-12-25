@@ -6,6 +6,8 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
+import { familyRefusal } from "../skill-evals/model.ts";
+import { MODEL_ALIAS } from "../skill-evals/settings.ts";
 import type { ExecuteFn } from "./orchestrate.ts";
 import type { AuthHome } from "./scratch.ts";
 import { buildClaudeArgs, buildEnv, createScratch, removeScratch } from "./scratch.ts";
@@ -24,6 +26,8 @@ export interface ExecutorOptions {
   authHome?: "auto" | "scratch" | "real";
   realHome?: string;
   timeoutMs?: number;
+  /** #2614: refuse an answer from outside the Sonnet family (on when the alias was asked for, off with --model). */
+  checkFamily?: boolean;
 }
 
 export class AuthError extends Error {}
@@ -75,6 +79,12 @@ export function makeClaudeExecutor(o: ExecutorOptions): ExecuteFn {
       if (callLog !== null)
         fs.writeFileSync(path.join(o.outDir, "runs", `${tag}.calls.jsonl`), callLog);
       const t = parseTranscript(stdout);
+      // #2614: the transcript is on disk already; a paid answer from outside the family stops the run
+      const refusal = o.checkFamily === true ? familyRefusal(MODEL_ALIAS, t.models) : undefined;
+      if (refusal !== undefined)
+        throw new Error(
+          `${tag}: ${refusal}; the transcript is kept in ${path.join(o.outDir, "runs", `${tag}.transcript.jsonl`)}`,
+        );
       if (
         t.result?.isError &&
         /not logged in|please run \/login|api key|authenticat/i.test(t.result.text)
@@ -83,7 +93,7 @@ export function makeClaudeExecutor(o: ExecutorOptions): ExecuteFn {
           `claude is not authenticated (${authHome} HOME mode): ${t.result.text.slice(0, 200)}`,
         );
       }
-      return { transcript: stdout === "" ? null : stdout, callLog };
+      return { transcript: stdout === "" ? null : stdout, callLog, models: t.models };
     } finally {
       if (!o.keepScratch) removeScratch(scratch);
     }

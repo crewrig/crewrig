@@ -13,12 +13,13 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { isRegression } from "../lib/skill-evals/results.ts";
+import { MOCK_MODEL_ID } from "../lib/skill-evals/model.ts";
 import type { MockScript } from "../lib/skill-evals/executor/mock.ts";
 import { contentHash, readWorkingTree } from "../lib/skill-evals/hash.ts";
 import type { Snapshot } from "../lib/skill-evals/hash.ts";
 import { cleanEnv, selectionOf, skillRel } from "./lib/skill-evals-fixtures.ts";
 import { DEFAULT_SETTINGS, runEvals } from "../lib/skill-evals/run.ts";
-import { judgeFetch, makeRig, plainEvals } from "./lib/skill-evals-run-rig.ts";
+import { judgeFetch, makeRig, plainEvals, RIG_JUDGE_OVERRIDE } from "./lib/skill-evals-run-rig.ts";
 
 const resultsFile = (repo: string) => path.join(repo, skillRel("demo"), "evals", "results.json");
 
@@ -130,7 +131,8 @@ test("a regression versus the committed base is reported with both rates and blo
     assert.equal(rec.base_eval_pass_rate, 0.9);
     assert.equal(rec.tolerance, 0.1, "the tolerance in force is one case, recorded");
     assert.equal(rec.executor_runs, 10, "one run per eval: no paired run, no replay");
-    assert.equal(rec.cost_usd.toFixed(1), "1.0");
+    // #2614: the Messages API reports no judge cost, so the measured total is unknown
+    assert.equal(rec.cost_usd, null);
     assert.equal(
       fs.existsSync(path.join(rig.out, "demo", "base")),
       false,
@@ -226,10 +228,11 @@ test("a real pass writes every R36 key in order, with the hash of the tree it ra
       [rec.evals_passed, rec.evals_total, rec.probes_passed, rec.probes_total],
       [9, 10, 0, 0],
     );
-    assert.equal(rec.executor_model, "claude-sonnet-5-5");
+    // the mock executor answers the alias with its placeholder id (#2614)
+    assert.equal(rec.executor_model, MOCK_MODEL_ID);
     assert.equal(rec.effort, DEFAULT_SETTINGS.effort);
     assert.equal(rec.judge_calls, 10, "one judge call per eval");
-    assert.equal(rec.cost_usd.toFixed(1), "1.0");
+    assert.equal(rec.cost_usd, null, "#2614: the Messages API reports no judge cost");
     // the judge authenticated with the API key against the recording endpoint
     assert.ok(j.requests.every((q) => q.headers["x-api-key"] === "sk-test"));
   } finally {
@@ -394,6 +397,7 @@ test("evals.json is parsed from the single snapshot read: a change on disk after
         out: rig.out,
         mock: false,
         useApiKey: true,
+        judgeConfigFile: RIG_JUDGE_OVERRIDE,
         env: cleanEnv({ ANTHROPIC_API_KEY: "sk-test" }),
         fetchImpl: judgeFetch().fetch,
         settings: EXPLICIT,

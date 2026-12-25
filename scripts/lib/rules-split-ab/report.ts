@@ -3,6 +3,7 @@
 
 import { CONTROL_GATE_SCENARIO, controlGate } from "./compare.ts";
 import type { RunRecord, ScenarioVerdict } from "./compare.ts";
+import { distinctModels } from "../skill-evals/model.ts";
 
 export interface ReportInput {
   records: RunRecord[];
@@ -22,7 +23,15 @@ export function renderReport(r: ReportInput): string {
       "",
     );
   }
+  // #2614: the ids that answered, so a reader knows which model the numbers come from
+  const ids = distinctModels(
+    r.records.flatMap((rec) =>
+      rec.attempts.map((a) => a.model ?? "").flatMap((m) => m.split(", ")),
+    ),
+  ).filter((id) => id !== "");
   out.push(
+    `Models that answered: ${ids.length > 0 ? ids.join(", ") : "none recorded"}`,
+    "",
     "| Scenario | Arm | Run | Status | Attempts (status, subtype, cost USD) | First-call tokens |",
     "|---|---|---|---|---|---|",
   );

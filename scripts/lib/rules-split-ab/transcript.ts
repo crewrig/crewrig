@@ -1,6 +1,8 @@
 // transcript.ts — parse a `claude -p --output-format stream-json --verbose` transcript and the stub
 // MCP call log (spec 0308 R10). Pure: no I/O, no model call.
 
+import { distinctModels, eventModel } from "../skill-evals/model.ts";
+
 export interface ToolEvent {
   /** Position among the tool_use events of the run. */
   seq: number;
@@ -31,6 +33,8 @@ export interface ParsedTranscript {
   firstCallTokens: number | null;
   malformedLines: number;
   lineCount: number;
+  /** #2614: the distinct model ids of the assistant events, sorted (`<synthetic>` and non-strings skipped). */
+  models: string[];
 }
 
 type Json = Record<string, unknown>;
@@ -49,6 +53,7 @@ export function parseTranscript(jsonl: string): ParsedTranscript {
   let firstCallTokens: number | null = null;
   let malformedLines = 0;
   let lineCount = 0;
+  const models = new Set<string>();
 
   for (const raw of jsonl.split("\n")) {
     if (raw.trim() === "") continue;
@@ -64,6 +69,8 @@ export function parseTranscript(jsonl: string): ParsedTranscript {
       malformedLines++;
       continue;
     }
+    const id = eventModel(o);
+    if (id !== undefined) models.add(id);
     if (o.type === "assistant" && isObj(o.message)) {
       const msg = o.message;
       if (firstCallTokens === null && isObj(msg.usage)) {
@@ -110,7 +117,14 @@ export function parseTranscript(jsonl: string): ParsedTranscript {
       };
     }
   }
-  return { events, result, firstCallTokens, malformedLines, lineCount };
+  return {
+    events,
+    result,
+    firstCallTokens,
+    malformedLines,
+    lineCount,
+    models: distinctModels(models),
+  };
 }
 
 export interface CallLogEntry {

@@ -10,6 +10,8 @@ export interface AttemptRecord {
   /** What the ledger was charged for this attempt. */
   charged: number;
   firstCallTokens: number | null;
+  /** #2614: the model id(s) that answered this attempt, joined with `, `; null when none. Absent in a ledger written before it. */
+  model?: string | null;
 }
 
 export interface RunRecord {

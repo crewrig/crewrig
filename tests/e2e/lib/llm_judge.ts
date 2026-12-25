@@ -59,15 +59,18 @@ export interface Driver {
     criterion: string,
   ): Promise<string | undefined>;
   /**
-   * Evidence mode only (spec 0290 R13, R15): the raw model text for a complete message, or
-   * undefined on a persistent failure. Optional; the four verdict-only drivers do not implement it.
+   * Evidence mode only (spec 0290 R13, R15): the answer to a complete message. `text` is empty when no
+   * attempt answered; `models` and `costUsd` are what the call itself reported (#2614). Optional; the
+   * four verdict-only drivers do not implement it.
    */
-  complete?(
-    ctx: Ctx,
-    token: string,
-    message: string,
-    maxTokens: number,
-  ): Promise<string | undefined>;
+  complete?(ctx: Ctx, token: string, message: string, maxTokens: number): Promise<JudgeReply>;
+}
+
+/** The answer of one evidence call (#2614): the text, the model ids that answered, the cost (null: unknown). */
+export interface JudgeReply {
+  readonly text: string;
+  readonly models: readonly string[];
+  readonly costUsd: number | null;
 }
 
 export interface JudgeResult {
@@ -291,7 +294,12 @@ export type EvidenceJudgment =
       readonly stderr: string;
     }
   | { readonly kind: "cap-exceeded"; readonly count: number; readonly maxCalls: number }
-  | { readonly kind: "answer"; readonly text: string };
+  | {
+      readonly kind: "answer";
+      readonly text: string;
+      readonly models: readonly string[];
+      readonly costUsd: number | null;
+    };
 
 export type EvidencePreflight =
   | { readonly kind: "ok"; readonly backend: string }
@@ -347,8 +355,8 @@ export async function llmJudgeEvidence(
   const count = readCount();
   if (count >= cfg.maxCalls) return { kind: "cap-exceeded", count, maxCalls: cfg.maxCalls };
   ctx.bump();
-  const text = await driver.complete(ctx, pf.token, message, opts.maxTokens ?? 512);
-  return { kind: "answer", text: text ?? "" };
+  const reply = await driver.complete(ctx, pf.token, message, opts.maxTokens ?? 512);
+  return { kind: "answer", text: reply.text, models: reply.models, costUsd: reply.costUsd };
 }
 
 export async function llmJudge(

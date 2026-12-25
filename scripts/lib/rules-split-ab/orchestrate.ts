@@ -12,6 +12,7 @@ import {
 } from "./compare.ts";
 import type { AttemptRecord, RunRecord, ScenarioVerdict } from "./compare.ts";
 import { scoreRun } from "./criteria.ts";
+import { joinModels } from "../skill-evals/model.ts";
 import type { Scenario } from "./scenarios.ts";
 
 export interface ExecuteRequest {
@@ -25,6 +26,8 @@ export interface ExecuteRequest {
 export interface ExecuteResult {
   transcript: string | null;
   callLog: string | null;
+  /** #2614: the distinct model ids that answered the call (absent for a stub that names none). */
+  models?: readonly string[];
 }
 export type ExecuteFn = (req: ExecuteRequest) => Promise<ExecuteResult>;
 
@@ -115,6 +118,7 @@ export async function runExperiment(o: ExperimentOptions): Promise<ExperimentRes
         costUsd: score.costUsd,
         charged: ledger.spent - before,
         firstCallTokens: score.firstCallTokens,
+        model: res.models !== undefined && res.models.length > 0 ? joinModels(res.models) : null,
       });
       truncs.push(score.truncated);
       if (score.status !== "invalid") break;

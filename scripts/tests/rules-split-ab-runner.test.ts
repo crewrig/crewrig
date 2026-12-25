@@ -52,7 +52,9 @@ describe("rules-split-ab runner", () => {
     for (let n = 1; n <= 8; n++) assert.match(r.stdout, new RegExp(`scenario ${n}\\b`));
     assert.match(r.stdout, /arm A/);
     assert.match(r.stdout, /arm B/);
-    assert.match(r.stdout, /claude-sonnet-5-5/);
+    // #2614: the alias is asked for; the id that answers is recorded per attempt
+    assert.match(r.stdout, /model sonnet\b/);
+    assert.doesNotMatch(r.stdout, /claude-sonnet-5-5/);
     assert.match(r.stdout, /--max-budget-usd 0\.6/);
     assert.match(r.stdout, /cap 12/);
     assert.equal(fs.existsSync(sentinel), false);

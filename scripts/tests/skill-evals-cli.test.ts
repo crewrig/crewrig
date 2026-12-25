@@ -27,7 +27,7 @@ import {
 } from "./lib/skill-evals-fixtures.ts";
 import type { Repo } from "./lib/skill-evals-fixtures.ts";
 import { MockExecutor } from "../lib/skill-evals/executor/mock.ts";
-import { judgeFetch } from "./lib/skill-evals-run-rig.ts";
+import { judgeFetch, RIG_JUDGE_OVERRIDE } from "./lib/skill-evals-run-rig.ts";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "..", "..");
 const ENTRY = path.join(REPO_ROOT, "scripts", "skill-evals.ts");
@@ -298,7 +298,12 @@ test(
       const s = sink();
       const code = await main(
         ["demo", "--use-api-key", "--out", out],
-        cleanEnv({ ANTHROPIC_API_KEY: "sk-requested", SKILL_EVALS_CLAUDE_BIN: bin }),
+        cleanEnv({
+          ANTHROPIC_API_KEY: "sk-requested",
+          SKILL_EVALS_CLAUDE_BIN: bin,
+          // #2614: the judge through the Messages API stub, which needs an explicit model
+          SKILL_EVALS_JUDGE_CONFIG: RIG_JUDGE_OVERRIDE,
+        }),
         repo.root,
         s.io,
         {

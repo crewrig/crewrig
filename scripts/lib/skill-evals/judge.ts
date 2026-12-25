@@ -21,6 +21,7 @@ import type { Credential, JudgeSection } from "./credentials.ts";
 import { parseEvidence } from "./evidence.ts";
 import { JudgeFailure } from "./grade.ts";
 import type { JudgeAnswer, JudgeFn, JudgeMaterial } from "./grade.ts";
+import { answerRefusal, distinctModels } from "./model.ts";
 import { EFFORT, JUDGE_MAX_TOKENS } from "./settings.ts";
 
 const MAX_TRANSCRIPT = 60_000;
@@ -143,6 +144,10 @@ export const defaultMockAnswer = (e: readonly string[], m: JudgeMaterial): strin
 export interface Judge {
   readonly fn: JudgeFn;
   callsUsed(): number;
+  /** The distinct model ids that answered the judge, sorted (#2614). */
+  models(): string[];
+  /** The cost of each judge call since the last call of this method, null when unknown (#2614). */
+  takeCosts(): (number | null)[];
   preflight(): Promise<
     | { ok: true }
     | {
@@ -186,6 +191,8 @@ export function createJudge(setup: JudgeSetup): Judge {
     sleep: setup.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms))),
     ...(setup.fetchImpl !== undefined ? { fetch: setup.fetchImpl } : {}),
   });
+  const answered: string[] = [];
+  const costs: (number | null)[] = [];
   let queue: Promise<unknown> = Promise.resolve();
   const serial = <T>(f: () => Promise<T>): Promise<T> => {
     const next = queue.then(f, f);
@@ -213,7 +220,15 @@ export function createJudge(setup: JudgeSetup): Judge {
         case "cap-exceeded":
           throw new JudgeFailure("cap", `judge max_calls ${r.maxCalls} reached (count ${r.count})`);
         case "answer": {
+          costs.push(r.costUsd);
+          answered.push(...r.models);
+          // the raw answer is kept before any check, so a refused call still leaves its text
           if (opts?.rawFile !== undefined) writeRaw(opts.rawFile, r.text);
+          if (r.text.trim() === "")
+            throw new JudgeFailure("no-verdict", "the judge returned no parseable verdict line");
+          // #2614: the id that answered must be named, and be the family of the requested alias
+          const refusal = answerRefusal(setup.judge.model, r.models);
+          if (refusal !== undefined) throw new JudgeFailure("model", refusal);
           const entries = parseJudgeAnswer(r.text, expectations.length);
           if (entries.every((e) => e === undefined))
             throw new JudgeFailure("no-verdict", "the judge returned no parseable verdict line");
@@ -230,6 +245,8 @@ export function createJudge(setup: JudgeSetup): Judge {
         return 0;
       }
     },
+    models: () => distinctModels(answered),
+    takeCosts: () => costs.splice(0),
     async preflight() {
       const r = await judgeEvidencePreflight(depsFor(setup.mock ? "" : undefined));
       if (r.kind === "ok") return { ok: true };

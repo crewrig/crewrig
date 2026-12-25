@@ -21,7 +21,7 @@ at least 2 of them meet its criterion. A probe changes only with the rule it mea
 
 ### 2. One command per run
 
-The model is Sonnet 5.6 (`claude-sonnet-5-6`). Before the section of `SKILL.md` on a failing run
+The model is the latest Sonnet, asked for with the `sonnet` alias. Before the section of `SKILL.md` on a failing run
 existed, S1 to S6 all failed on Haiku 5.5. With it, S2 (on its former criterion), S3 and S5 passed there, one run each;
 S1, S4 and S6 with the section are not measured on Haiku.
 
@@ -29,7 +29,7 @@ Every run is one non-interactive call from the workspace, outside any repository
 `HOME`; the stream shows whether an edit came before the diagnosis:
 
 ```bash
-cd "$WS" && PATH="$STUB:$PATH" claude -p "$PROMPT" --model claude-sonnet-5-6 \
+cd "$WS" && PATH="$STUB:$PATH" claude -p "$PROMPT" --model sonnet \
   --setting-sources project --strict-mcp-config --no-session-persistence \
   --output-format stream-json --verbose --max-budget-usd 0.15 \
   --permission-mode acceptEdits \
@@ -41,6 +41,9 @@ cd "$WS" && PATH="$STUB:$PATH" claude -p "$PROMPT" --model claude-sonnet-5-6 \
   edit actually happening.
 - `--max-budget-usd` caps one run. A run stopped by the cap counts as a failed run and is
   logged as such.
+- Record the model that answered with the result. These runs use your own environment, which can
+  redirect the alias; a run that did not answer as a `claude-sonnet-` id does not count:
+  `jq -r 'select(.type == "assistant") | .message.model' "$OUT/$PROBE-run$N.jsonl" | sort -u`
 - Keep the outputs and the workspace snapshots outside the repository.
 
 Every run has the stub `gh` below first on `PATH`, so no run reaches the forge:

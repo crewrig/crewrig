@@ -303,7 +303,7 @@ test("a run that exits abnormally with no limit and no result record has unknown
   }
 });
 
-test("measured cost: 0.40 and 0.35 sum to 0.75 in the report, per skill and for the invocation, and in results.json", async () => {
+test("measured cost: 0.40 and 0.35 are the lower bound 0.75 in the report, per skill and for the invocation; the Messages API judge reports no cost, so the total is unknown (#2614)", async () => {
   const rig = makeRig({
     evalsCount: 2,
     mock: false,
@@ -322,9 +322,10 @@ test("measured cost: 0.40 and 0.35 sum to 0.75 in the report, per skill and for 
   });
   try {
     const r = await rig.run({ fetchImpl: judgeFetch().fetch });
-    assert.equal(r.results[0]?.costUsd, 0.75);
-    assert.match(r.text, /demo: .*cost_usd=0\.75/);
-    assert.match(r.text, /invocation: .*cost_usd=0\.75/);
+    assert.equal(r.results[0]?.costUsd, null);
+    assert.equal(r.results[0]?.costLowerBound, 0.75);
+    assert.match(r.text, /demo: .*cost_usd=unknown \(at least 0\.75\)/);
+    assert.match(r.text, /invocation: .*cost_usd=unknown \(at least 0\.75\)/);
     assert.equal(
       JSON.parse(
         fs.readFileSync(
@@ -332,7 +333,7 @@ test("measured cost: 0.40 and 0.35 sum to 0.75 in the report, per skill and for 
           "utf8",
         ),
       ).cost_usd,
-      0.75,
+      null,
     );
     const m = JSON.parse(
       fs.readFileSync(path.join(rig.out, "demo", "eval-1", "metrics.json"), "utf8"),

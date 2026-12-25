@@ -48,6 +48,7 @@ import { fileURLToPath } from "node:url";
 import { refuseInCi } from "./lib/fixed-context-probe.ts";
 import type { RunRecord, ScenarioVerdict } from "./lib/rules-split-ab/compare.ts";
 import { AuthError, makeClaudeExecutor } from "./lib/rules-split-ab/exec.ts";
+import { MODEL_ALIAS } from "./lib/skill-evals/settings.ts";
 import { runExperiment } from "./lib/rules-split-ab/orchestrate.ts";
 import { renderReport } from "./lib/rules-split-ab/report.ts";
 import { formatRescore, rescoreDirs, seedArmA } from "./lib/rules-split-ab/rescore.ts";
@@ -117,7 +118,8 @@ function main(): void {
   const armsArg = values.arms ?? "A,B";
   if (!["A", "B", "A,B", "B,A"].includes(armsArg)) usage("--arms must be A, B or A,B");
   const arms = armsArg.split(",") as Array<"A" | "B">;
-  const model = values.model ?? "claude-sonnet-5-5";
+  // #2614: the alias by default; the id that answers is checked and recorded per attempt
+  const model = values.model ?? MODEL_ALIAS;
   const runs = Number(values.runs ?? "2");
   const maxRuns = arms.length === 1 ? 6 : 5;
   if (!Number.isInteger(runs) || runs < 1 || runs > maxRuns)
@@ -206,6 +208,7 @@ function main(): void {
     skillDirs: [skillDir],
     keepScratch: values["keep-scratch"],
     authHome,
+    checkFamily: values.model === undefined,
   });
 
   const persist = (

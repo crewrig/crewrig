@@ -242,6 +242,7 @@ scripts/lib/skill-evals/grade.ts
 scripts/lib/skill-evals/hash.ts
 scripts/lib/skill-evals/judge.ts
 scripts/lib/skill-evals/layout.ts
+scripts/lib/skill-evals/model.ts
 scripts/lib/skill-evals/report.ts
 scripts/lib/skill-evals/results.ts
 scripts/lib/skill-evals/run.ts

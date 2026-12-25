@@ -59,7 +59,13 @@ export type JudgeFn = (
 ) => Promise<readonly (JudgeAnswer | undefined)[]>;
 
 export class JudgeFailure extends Error {
-  readonly reason: "no-verdict" | "cap" | "hard-failure" | "auth-missing" | "unsupported-backend";
+  readonly reason:
+    | "no-verdict"
+    | "model"
+    | "cap"
+    | "hard-failure"
+    | "auth-missing"
+    | "unsupported-backend";
   constructor(reason: JudgeFailure["reason"], message: string) {
     super(message);
     this.name = "JudgeFailure";

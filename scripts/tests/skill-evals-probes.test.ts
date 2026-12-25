@@ -136,7 +136,7 @@ test("R45: a probe whose result is error_max_turns after the Skill call is a pas
   }
 });
 
-test("R47: executor, probe and judge argv each carry --model claude-sonnet-5-5 and --effort medium; changing the setting changes all three", async () => {
+test("R47: executor, probe and judge argv each carry --model sonnet (the alias, #2614) and --effort medium; changing the setting changes all three", async () => {
   const withEffort = async (effort: string | undefined) => {
     const t = stubRig(
       { loggedIn: true },
@@ -162,13 +162,13 @@ test("R47: executor, probe and judge argv each carry --model claude-sonnet-5-5 a
   };
   const medium = await withEffort(undefined);
   for (const a of medium.argvs) {
-    assert.equal(opt(a, "--model"), "claude-sonnet-5-5");
+    assert.equal(opt(a, "--model"), "sonnet");
     assert.equal(opt(a, "--effort"), "medium");
   }
   assert.equal(medium.rec.effort, "medium", "the results file records it");
   const high = await withEffort("high");
   for (const a of high.argvs) {
-    assert.equal(opt(a, "--model"), "claude-sonnet-5-5");
+    assert.equal(opt(a, "--model"), "sonnet");
     assert.equal(opt(a, "--effort"), "high");
   }
   assert.equal(high.rec.effort, "high");
