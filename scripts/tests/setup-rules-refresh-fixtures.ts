@@ -10,7 +10,7 @@ import { antigravityDescriptor } from "../lib/setup/cli-antigravity.ts";
 import { claudeDescriptor } from "../lib/setup/cli-claude.ts";
 import { copilotDescriptor } from "../lib/setup/cli-copilot.ts";
 import { geminiDescriptor } from "../lib/setup/cli-gemini.ts";
-import type { Cli, OrgRoots } from "../lib/setup/context.ts";
+import type { Cli, OrgRoots, Spawner } from "../lib/setup/context.ts";
 import type { SetupDescriptor, StepId } from "../lib/setup/descriptor.ts";
 import { recordFile, writeRecord } from "../lib/setup/install-record-file.ts";
 import { distributionTargets } from "../lib/setup/steps-distribution.ts";
@@ -63,6 +63,10 @@ export interface SetupOptions {
   readonly steps?: readonly StepId[];
   readonly argv?: readonly string[];
   readonly org?: OrgRoots;
+  /** The spawner of the run (the summary step runs `claude mcp list` through it); the flow's own when absent. */
+  readonly spawn?: Spawner;
+  /** The `catalogue.*` answers in place of PICKS (every pick of the run, so a question is not asked). */
+  readonly picks?: readonly string[];
 }
 
 /** One run of the rules steps of `cli`; `action` answers `rules-action` when files exist. */
@@ -74,10 +78,11 @@ export function setup(
   const steps = options.steps ?? ["rules-existing", "rules-shared", "rules-selection"];
   return runRules(
     { ...DESCRIPTORS[cli], steps },
-    [`rules-action=${action}`, ...VALIDATION, ...PICKS],
+    [`rules-action=${action}`, ...VALIDATION, ...(options.picks ?? PICKS)],
     "",
     options.argv ?? [],
     options.org,
+    options.spawn,
   );
 }
 

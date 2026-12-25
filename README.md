@@ -130,6 +130,10 @@ With Antigravity CLI, every `setup` and `update` rewrites
 backed up the same way, but no longer loads. Put it in a file of your own in
 `~/.gemini/antigravity-cli/`, such as `70_MINE.md`, and run `setup` again.
 
+At the end, `setup` warns when an installed file is still a CrewRig placeholder or
+a sample team such as `ATLAS`: complete the file it names in the organization
+repository, then run `setup` again and answer `refresh`.
+
 To add your personal files, start the AI CLI from the clone and run `/init-soul`
 and `/init-personal-profile`. With Antigravity CLI, start each one with
 `--new-project` (`agy -i "/init-soul" --new-project`); without it, `agy` can

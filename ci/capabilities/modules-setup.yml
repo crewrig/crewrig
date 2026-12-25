@@ -203,6 +203,7 @@ capabilities:
       - "scripts/tests/lib/mcp-neutral-rig.ts" # gap
       - "scripts/tests/lib/oracle-ts-runner.ts" # gap
       - "scripts/tests/lib/path-scrub.ts" # gap
+      - "scripts/tests/lib/placeholder-warning-lines.ts" # gap
       - "Taskfile.yml" # gap
       - "taskfiles/**" # gap
       - "scripts/lib/governance/taskfile-tree-guard.ts" # gap

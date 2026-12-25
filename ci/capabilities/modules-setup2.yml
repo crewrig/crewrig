@@ -399,6 +399,7 @@ capabilities:
       - "scripts/tests/lib/org-checkout-steps.ts" # gap
       - "scripts/tests/lib/org-rig.ts" # gap
       - "scripts/tests/lib/org-toolchain.ts" # gap
+      - "scripts/tests/lib/placeholder-warning-lines.ts" # gap
       - "scripts/tests/lib/production-ports.ts" # gap
       - "scripts/tests/lib/service-bin-stub.ts" # gap
       - "scripts/tests/lib/shim-env.ts" # gap

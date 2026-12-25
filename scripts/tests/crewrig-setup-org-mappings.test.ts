@@ -21,6 +21,7 @@ import {
   type CliName,
   type World,
 } from "./lib/org-rig.ts";
+import { withoutPlaceholderWarnings } from "./lib/placeholder-warning-lines.ts";
 import { PROFILED_AGENT, profiledLibraryFiles } from "./lib/profiled-library-agent.ts";
 
 const rigs = trackRigs();
@@ -105,7 +106,7 @@ const modelOf = (text: string): string | undefined => /^model: (.*)$/m.exec(text
  * the drop records of the model resolution, and the warning about answers to questions a CLI does not ask.
  */
 const errors = (stderr: string): string[] =>
-  stderr
+  withoutPlaceholderWarnings(stderr)
     .split("\n")
     .filter(
       (line) =>

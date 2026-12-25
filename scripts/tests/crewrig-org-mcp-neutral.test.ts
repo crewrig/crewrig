@@ -11,6 +11,7 @@ import { describe, test } from "node:test";
 
 import { snapshot, trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import { IGNORE_TEXT, answerArgs, newWorld, type World } from "./lib/org-rig.ts";
+import { withoutPlaceholderWarnings } from "./lib/placeholder-warning-lines.ts";
 
 const rigs = trackRigs();
 const servers = trackServers();
@@ -27,7 +28,9 @@ const NATIVE = JSON.stringify({
 });
 
 const warnings = (text: string): string[] =>
-  text.split("\n").filter((l) => l.trimStart().startsWith("WARNING:"));
+  withoutPlaceholderWarnings(text)
+    .split("\n")
+    .filter((l) => l.trimStart().startsWith("WARNING:"));
 
 /** The home without the version cache that the first command extracts (what setup itself could write). */
 const home = (world: World): string[] =>
