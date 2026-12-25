@@ -19,6 +19,7 @@ import { describe, test } from "node:test";
 import { trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import { CLI_NAMES, IGNORE_TEXT, answerArgs, type CliName, type World } from "./lib/org-rig.ts";
 import { isolatedWorld, namedScripts } from "./lib/mode-b-stubs.ts";
+import { withoutPlaceholderWarnings } from "./lib/placeholder-warning-lines.ts";
 
 /** The session check is registered on darwin and linux only (scripts/session-check-hooks.ts). */
 const POSIX = process.platform !== "win32";
@@ -169,7 +170,10 @@ describe("R9: an organization with no overlay, no extension and no hook", () => 
       const run = await world.run(dir, "setup", ["--cli", cli, ...ANSWERS]);
 
       assert.equal(run.code, 0, run.out);
-      assert.doesNotMatch(run.out, /FAILED|^Error:|\bERROR\b|\bWARNING\b/m);
+      assert.doesNotMatch(
+        withoutPlaceholderWarnings(run.out),
+        /FAILED|^Error:|\bERROR\b|\bWARNING\b/m,
+      );
       assert.match(run.out, /absent organization overlays, nothing is deployed for them/);
     });
   }

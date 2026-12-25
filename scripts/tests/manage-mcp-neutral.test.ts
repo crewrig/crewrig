@@ -13,6 +13,7 @@ import { ANTIGRAVITY, CLAUDE, COPILOT, GEMINI } from "../lib/manage/descriptors.
 import type { CliDescriptor } from "../lib/manage/types.ts";
 import { disposeForks, newFork, warningLines } from "./lib/mcp-neutral-rig.ts";
 import type { Fork } from "./lib/mcp-neutral-rig.ts";
+import { linesWithoutPlaceholderWarnings } from "./lib/placeholder-warning-lines.ts";
 
 after(disposeForks);
 
@@ -54,7 +55,7 @@ describe("R34: a native key never reaches the CLI, and the run names it once", (
 
       assert.equal(result.status, 0, f.err.join("\n"));
       assert.equal(JSON.stringify(config(f, rel)["mcpServers"]?.["acme"]), expected[label]);
-      const warnings = warningLines(f.out);
+      const warnings = warningLines(linesWithoutPlaceholderWarnings(f.out));
       assert.equal(warnings.length, 1, f.out.join("\n"));
       assert.ok(warnings[0]?.includes(SOURCE), warnings[0]);
       assert.ok(warnings[0]?.includes("acme"), warnings[0]);
@@ -71,7 +72,7 @@ describe("R34: a native key never reaches the CLI, and the run names it once", (
 
     assert.equal(result.status, 0, f.err.join("\n"));
     assert.deepEqual(f.adds(), [["--scope", "user", "acme", "--", "acme"]]);
-    const warnings = warningLines(f.out);
+    const warnings = warningLines(linesWithoutPlaceholderWarnings(f.out));
     assert.equal(warnings.length, 1, f.out.join("\n"));
     assert.ok(warnings[0]?.includes(SOURCE) && warnings[0].includes("includeTools, trust, x-note"));
     assert.ok(!everything(f).includes("SENTINEL-VALUE"));
@@ -85,7 +86,7 @@ describe("R34: a native key never reaches the CLI, and the run names it once", (
 
     assert.equal(f.run(GEMINI, "mcp-servers").status, 0);
 
-    assert.equal(warningLines(f.out).length, 1, f.out.join("\n"));
+    assert.equal(warningLines(linesWithoutPlaceholderWarnings(f.out)).length, 1, f.out.join("\n"));
     assert.deepEqual(Object.keys(config(f, ".gemini/settings.json")["mcpServers"] ?? {}).sort(), [
       "acme",
       "other",
@@ -108,7 +109,7 @@ describe("R34: a native key never reaches the CLI, and the run names it once", (
 
     assert.equal(f.run(COPILOT, "mcp-servers").status, 0);
 
-    assert.deepEqual(warningLines(f.out), []);
+    assert.deepEqual(warningLines(linesWithoutPlaceholderWarnings(f.out)), []);
   });
 });
 
@@ -126,8 +127,8 @@ describe("R33: the type themes stays verbatim", () => {
       JSON.stringify(config(f, ".gemini/settings.json")["themes"]?.["acme"]),
       '{"name":"acme","type":"custom"}',
     );
-    assert.deepEqual(warningLines(f.out), []);
-    assert.deepEqual(f.err, []);
+    assert.deepEqual(warningLines(linesWithoutPlaceholderWarnings(f.out)), []);
+    assert.deepEqual(linesWithoutPlaceholderWarnings(f.err), []);
   });
 });
 

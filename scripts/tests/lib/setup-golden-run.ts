@@ -17,6 +17,7 @@ import {
 } from "./setup-golden-common.ts";
 import { DEFAULT_MCP_PORT, startGoldenDaemon } from "./setup-golden-daemon.ts";
 import type { DaemonRequest } from "./setup-golden-daemon.ts";
+import { withoutPlaceholderWarnings } from "./placeholder-warning-lines.ts";
 import { translateAnswers } from "./setup-golden-answers.ts";
 import { createSetupSandbox } from "./setup-sandbox.ts";
 import type { Leg } from "./setup-sandbox.ts";
@@ -114,11 +115,13 @@ const UNUSED_ANSWER_WARNING = /^Warning: --answer given for a question that was 
  * translated `--answer` arguments (setup-golden-answers.ts); the translation answers every question
  * the setup can ask, so a run that stops early reports the unused answers on stderr: that one warning
  * is dropped (tag (f), the `--answer` flag is new) and the setup runs ONCE, so its daemon probes and
- * its time are those of one run.
+ * its time are those of one run. The placeholder warnings of requirement 47 are dropped too (deviation (v)): the goldens
+ * run on the real config/, which a fork fills in, so whether a run prints them depends on the checkout, not on the setup.
  */
 export function runCase(c: GoldenCase, leg: Leg, mcpPort?: McpPortMap): CaseResult {
   const only = runOnce(c, leg, translateAnswers(c), mcpPort);
-  return { ...only, stderr: only.stderr.replace(UNUSED_ANSWER_WARNING, "") };
+  const stderr = withoutPlaceholderWarnings(only.stderr.replace(UNUSED_ANSWER_WARNING, ""));
+  return { ...only, stderr };
 }
 
 /** The port the ts leg's daemon stand-in really listens on, and the one the shell fixtures record for it. */

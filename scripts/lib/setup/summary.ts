@@ -40,6 +40,7 @@ import { escapeControl } from "../escape-control.ts";
 import { installSpec, readMempalacePin } from "../mempalace-pin.ts";
 import type { SetupCtx, Spawner } from "./context.ts";
 import type { SetupDescriptor, StepFn, StepRegistry, SummarySpec } from "./descriptor.ts";
+import { warnPlaceholders } from "./placeholder-warning.ts";
 import { printStoreAccessGuidance } from "./store-guidance.ts";
 import { failClosed } from "./steps.ts";
 
@@ -173,6 +174,7 @@ const summary: StepFn = async ({ ctx, descriptor, state, spawn }) => {
     if (descriptor.storeGuidance) io.out("");
     io.out(spec.restartLine);
   }
+  warnPlaceholders(ctx, descriptor);
 };
 
 export const summarySteps: StepRegistry = { summary };

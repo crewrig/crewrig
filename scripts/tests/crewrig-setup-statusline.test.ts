@@ -17,6 +17,7 @@ import { describe, test } from "node:test";
 import { trackRigs, trackServers, treeList } from "./lib/launcher-rig.ts";
 import { CLI_NAMES, IGNORE_TEXT, answerArgs, type CliName, type World } from "./lib/org-rig.ts";
 import { isolatedWorld, NODE_INVOCATION, namedScripts } from "./lib/mode-b-stubs.ts";
+import { withoutPlaceholderWarnings } from "./lib/placeholder-warning-lines.ts";
 
 const rigs = trackRigs();
 const servers = trackServers();
@@ -185,7 +186,10 @@ describe("R9: an organization with no overlay, no extension and no hook", () => 
     const run = await world.setup(dir, "antigravity");
 
     assert.equal(run.code, 0, run.out);
-    assert.doesNotMatch(run.out, /FAILED|^Error:|\bERROR\b|\bWARNING\b|NOT enabled/m);
+    assert.doesNotMatch(
+      withoutPlaceholderWarnings(run.out),
+      /FAILED|^Error:|\bERROR\b|\bWARNING\b|NOT enabled/m,
+    );
     assert.match(run.out, new RegExp(`Usage capture wired to ${NODE_INVOCATION}`));
   });
 });
