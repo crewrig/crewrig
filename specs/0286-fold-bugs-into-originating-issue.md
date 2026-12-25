@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 1252
-version: 2.0.0
+version: 2.1.0
 ---
 
 # Fold newly discovered bugs into the originating bug issue
@@ -33,7 +33,7 @@ A maintainer who closes a bug issue no longer finds several new open issues spaw
 9. **R9 (anti-unbounded-growth caps).** An issue SHALL hold at most **5** folded items, and the lines added by all folded fixes together SHALL NOT exceed the larger of **200 lines** and the lines added by the fix of the originating bug. Crossing either cap makes the next candidate non-foldable. For a fold raised by a non-blocking review finding, test 3(c) of spec 0005 R10 replaces the line cap; past the item cap, that finding follows spec 0005 R10 without being folded.
 10. **R10 (escape hatch).** A bug that fails R2, or that would cross a cap of R9, and that no non-blocking review finding raised (spec 0005 R10 decides the exit of those), SHALL be filed as a new issue, labelled and assigned under the normal rules, with a `Discovered while fixing #<originating>` back-reference; the originating logbook records one bullet naming the new issue and the failed test or cap. A folded item MAY be moved out at any time under the same rule when it turns out larger than judged, in which case it is struck through in the checklist with the link to its new issue. Filing under R10 is never a process violation; folding a bug that fails R2 is.
 11. **R11 (pull request scope).** The folded fixes SHALL ship in the same pull request as the originating fix, in one pull request, by default. A split into several pull requests is allowed only when the combined diff would make the pull request unreviewable at the declared complexity tier, and then every resulting pull request SHALL still cite the originating issue as its logbook (Rule A) and the last SHALL carry the closing keyword. The pull request body SHALL list the folded items in a `Folded bugs` entry of its detailed description.
-12. **R12 (spec interaction).** If the originating issue has a spec, folded fixes SHALL NOT widen what the spec obliges; a candidate that would require it is `spec`-class and goes to a delta-spec per R2(c). Folded items are not added to the spec, which remains the statement of the originating bug's contract.
+12. **R12 (spec interaction).** If the originating issue has a spec, folded fixes SHALL NOT widen what the spec obliges; a candidate that would require it is `spec`-class and goes to an amendment of the spec per R2(c). Folded items are not added to the spec, which remains the statement of the originating bug's contract.
 13. **R13 (closure).** On merge the originating issue SHALL be closed immediately (Rule C), with the closure comment listing each folded item and its resolution. A reviewer auditing the issue SHALL be able to reconstruct, from the issue alone, which bugs were folded, why each qualified, and which were filed elsewhere.
 14. **R14 (documents updated).** The change SHALL be realized by amending the files listed below and no others; no script, linter or tool is introduced by this spec (consistent with the doc-only engine posture of `docs/retroactive-loop.md`).
     - `docs/logbook-issues.md`: a new rule, *Rule D — Fold newly discovered related bugs*, restating R1 to R5, R9 and R10, with the `Folded bugs` checklist shape.
@@ -68,7 +68,7 @@ Then it fails R2(a) and R2(b), a new issue is filed with the `Discovered while f
 
 Given issue 900 has a spec and a candidate bug is really an undecided behaviour of the spec
 When the candidate is classed
-Then it is `spec`-class, fails R2(c), and is routed to a delta-spec under the existing loop rather than folded.
+Then it is `spec`-class, fails R2(c), and is routed to an amendment of the spec under the existing loop rather than folded.
 
 **Scenario:** The cap forces a split
 

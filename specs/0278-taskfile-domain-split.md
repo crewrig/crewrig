@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1764
-version: 1.2.2
+version: 1.3.0
 ---
 
 # Taskfile domain split
@@ -37,13 +37,13 @@ Today the root `Taskfile.yml` is an 802-line file holding all 129 tasks of every
    | `taskfiles/ci.yml` | namespace `ci` | none (0), see R4 |
 
    Refinements of the issue's proposed layout, each forced by the real task list: the unprefixed `test-*` suites of a namespaced domain (`test-derive-spec-status`, and `test-spec-view` until issue #2321 retired it) cannot sit in that domain's file, because a namespaced include would rename them (R5), so they go to `governance.yml` beside the other CI-mirror suites; `ticket-pickup`, `test-ticket-pickup`, `timing-budget`, `test-runtime-foundations`, `test-windows-hook-probe` and `skill:check` are repository controls, not setup or lint, and go to `governance.yml`; `install-mempalace` is unprefixed and an installer, so it goes to `setup.yml`, not `mempalace.yml`; `usage:backfill` is `usage`-prefixed and goes to `usage.yml` although it sits among the history imports today; `package*` and the `build-*-plugin` / `build-antigravity-extension` tasks go to `extensions.yml` because they produce the installable extension of one CLI each; `test-playwright-mcp` follows `setup:playwright-mcp`; `prune-transcripts` follows `harness-curate`.
-4. **R4 (reserved CI file).** `taskfiles/ci.yml` SHALL be included under the namespace `ci` and hold the four control tasks and the `includes` of the six flattened group files of `taskfiles/ci/` (R23); every `ci:<id>` task is defined in exactly one of those files. It SHALL load without error. Acceptance: verified on Task 3.39.0 and 3.54.0, and the guard of R13 accepts it as reachable.
+4. **R4 (reserved CI file).** `taskfiles/ci.yml` SHALL be included under the namespace `ci` and hold the four control tasks and the `includes` of the six flattened group files of `taskfiles/ci/` (R23); every `ci:<id>` task is defined in exactly one of those files. It SHALL load without error. Acceptance: verified on Task 3.54.0, and the guard of R13 accepts it as reachable.
 
 5. **R5 (no rename).** Every task name, description, alias and summary SHALL be unchanged. Groups already carrying a prefix (`mempalace:`, `usage:`, `e2e:`, `spec:`, `cli-matrix:`) SHALL be included as namespaces of the same name; unprefixed tasks SHALL be included with `flatten: true`. Literal-colon names inside unprefixed groups (`setup:playwright-mcp`, `skill:check`, `format-ts:fix`) SHALL remain literal names in a flattened file, and nested names inside a namespace (`e2e:auth:claude`, `usage:dashboard:report`) SHALL be preserved. No task SHALL gain or lose an alias.
 6. **R6 (name-set invariant).** The set of `(name, desc)` pairs reported by `task --list-all --json` after the split SHALL equal the baseline set (129 names), compared as sorted sets, because Task's display order depends on how a task is included and raw ordering is not part of the contract. Acceptance: a committed test compares the sorted pairs with a committed baseline fixture generated from the pre-split tree.
 7. **R7 (uniqueness).** Two included files declaring the same task name MUST remain a hard Task error; the split SHALL NOT work around it with `excludes:` or `aliases:`. Acceptance: the PLAN records the "Found multiple tasks" error as the enforcement and the guard of R13 does not duplicate it.
 
-8. **R8 (floor in the files).** Every Taskfile, root and included, SHALL declare the same `version: '3.54'` (R21). A Task older than 3.54 fails loudly with `Schema version (3.54.0) is greater than the current version of Task`; the reasoning about `flatten:` introduced in 3.39 stays true and is subsumed. Task 3.39.0 (2024-09-07) is the first release that ships `flatten:` (and fixes a panic on a flattened file declaring `default`); Task 3.38.0 silently ignores `flatten:` and silently renames every flattened task to `<include-key>:<name>` with exit 0, so a floor stated only in prose is not enough. With this declaration, a Task older than the floor fails loudly (message above), and an included file whose version string differs from the root fails with `Taskfiles versions should match`. CI keeps installing Task unpinned and needs no change. The floor SHALL be documented in the README prerequisites table row for Task and in `DEVELOPMENT.md`. Acceptance: the guard of R13 asserts the uniform string; a manual check on Task 3.38.0 fails loudly and on 3.39.0 and 3.54.0 lists the 129 names.
+8. **R8 (floor in the files).** Every Taskfile, root and included, SHALL declare the same `version: '3.54'` (R21). A Task older than 3.54 fails loudly with `Schema version (3.54.0) is greater than the current version of Task`; the reasoning about `flatten:` introduced in 3.39 stays true and is subsumed. Task 3.39.0 (2024-09-07) is the first release that ships `flatten:` (and fixes a panic on a flattened file declaring `default`); Task 3.38.0 silently ignores `flatten:` and silently renames every flattened task to `<include-key>:<name>` with exit 0, so a floor stated only in prose is not enough. With this declaration, a Task older than the floor fails loudly (message above), and an included file whose version string differs from the root fails with `Taskfiles versions should match`. CI installs the version that `ci/task-pin.json` pins, which is not below the floor (spec 0282 R2). The floor SHALL be documented in the README prerequisites table row for Task and in `DEVELOPMENT.md`. Acceptance: the guard of R13 asserts the uniform string; a manual check on Task 3.38.0 fails loudly and on 3.54.0 lists every name.
 
 9. **R9 (working directory and variables).** An included task SHALL run with the repository root as its working directory, including when `task` is invoked from a subdirectory. This holds by default for every include of the root and of the `taskfiles/*.yml` files, so no `dir:` is added on them; a flattened include nested one level deeper (`taskfiles/ci/*.yml`, included by `taskfiles/ci.yml`) runs from `taskfiles/` by default on Task 3.54.0, and SHALL carry `dir: ..` on its include (R31). Root `vars` SHALL be visible in every included file. `REPO_DIR` SHALL keep its current definition (`{{.PWD}}`) and therefore its current value. `{{.TASKFILE_DIR}}` becomes the `taskfiles/` directory inside an included file while `{{.ROOT_DIR}}` stays the repository root, so an included file SHALL NOT use `TASKFILE_DIR` to build a repository path; it SHALL keep using `REPO_DIR` or relative paths. Acceptance: one task from every domain file, including one from a flattened file and one from a namespaced file, runs from the repository root and from a subdirectory with the same effective `REPO_DIR` as before the split; one task from every file of `taskfiles/ci/` SHALL also run from the repository root, from the root and from a subdirectory (R33).
 
@@ -142,7 +142,7 @@ Then the dependency is written `build:base` inside the file and resolves, and a 
 
 Given Task 3.38.0 and the split tree
 When any `task` command runs
-Then it exits non-zero with `Schema version (3.39.0) is greater than the current version of Task`, and no task is silently renamed
+Then it exits non-zero with `Schema version (3.54.0) is greater than the current version of Task`, and no task is silently renamed
 
 **Scenario:** two flattened files define the same name
 
@@ -213,7 +213,7 @@ Then it fails naming the include
 | Risk | Mitigation |
 |---|---|
 | A consumer still reads the root and passes vacuously | R11 migrates all 22 files; R13(b) fails on any new direct reader; R14 proves the loader sees every task Task sees |
-| An old Task silently renames flattened tasks | R8: uniform `version: '3.39'` makes it fail loudly; R13(d) guards the string |
+| An old Task silently renames flattened tasks | R8: uniform `version: '3.54'` makes it fail loudly; R13(d) guards the string |
 | A name collision between two flattened files | Task's own hard error (R7); R6 catches any lost or duplicated name |
 | Display order of `--list-all` changes and a test compares raw order | R6 compares sorted sets; no test may rely on raw order |
 | The Windows rule (spec 0266 R13) stops covering moved tasks | R11 reads every included task; R15 plants `jq` in a flattened and a namespaced file |

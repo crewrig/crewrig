@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 292
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Technical documentation: information architecture and publication contract
@@ -51,8 +51,8 @@ flow back upstream.
    and the generated index — SHALL be documented so that a separate site
    repository can consume it without coupling to CrewRig's internal directory
    layout.
-10. Reclassifying, adding, or removing a top-level section SHALL require a
-    delta-spec amendment to this spec.
+10. Reclassifying, adding, or removing a top-level section SHALL require an
+    in-place amendment of this spec.
 11. Every documentation file that predates this spec SHALL, as part of
     realizing this spec, be assigned to a section with the required metadata
     or be explicitly marked unpublished; the implementation pull request that

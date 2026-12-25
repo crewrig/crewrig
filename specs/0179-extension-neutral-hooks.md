@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1005
-version: 1.0.1
+version: 1.1.0
 ---
 
 # Neutral extension hook declaration and four-CLI translation
@@ -145,8 +145,8 @@ pipeline can actually render.
     requirements that admit a per-CLI `hooks` key in the extension manifest and
     oblige a build script to render a hook file from it — requirements 1 and 13
     of `specs/0063-antigravity-extension-formalism.md` and requirements 1 and 3
-    of `specs/0065-copilot-plugin-build.md` — SHALL be retired by their own
-    delta-specs in the same wave as this spec, so no merged requirement obliges
+    of `specs/0065-copilot-plugin-build.md` — SHALL stay retired in
+    those specs, so no merged requirement obliges
     a manifest shape this spec forbids.
 20. **(Documentation co-maintenance)** The change that realizes requirements 1
     through 19 SHALL update, in the same change, the extension format

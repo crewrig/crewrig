@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1329
-version: 2.1.0
+version: 2.2.0
 ---
 
 # MemPalace transcript hook in TypeScript
@@ -837,7 +837,7 @@ touching any hook the user or another part of the framework owns.
     rows, two are negative witnesses classed `no`: a command carrying syntax
     whose script name is followed by `.bak`, and one naming the script with no
     `/` before it. A later change MAY add rows. It SHALL NOT change the class of
-    any of these rows without a delta of this spec. The
+    any of these rows without an amendment of this spec. The
     Bash twin of the transcript predicate SHALL be exercised on the new
     corpus by an added block in `scripts/tests/test-setup-usage-capture-optin.sh`,
     which leaves that suite's existing assertions unchanged. Some existing

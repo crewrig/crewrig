@@ -5,7 +5,7 @@ status: approved
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1119
-version: 1.0.1
+version: 1.1.0
 ---
 
 # Organization-level override channel for model mappings
@@ -54,10 +54,9 @@ edit, and `scripts/sync-from-upstream.sh` cannot tell the two apart without
 running the build. Requirement 3's *parity* clause — Antigravity treated
 exactly as the other three — is honoured: all four agent trees move together.
 Its *halt* clause is contradicted for those four trees alone; the compiled
-skill and command trees keep it. **Disposition:** a delta-spec of spec 0121
-narrowing requirement 3 to the built outputs that remain `strict`, mandated by
-requirement 44 below. Named and repaired by delta, not by editing the merged
-body.
+skill and command trees keep it. **Disposition:** requirement 3
+of spec 0121 is narrowed to the built outputs that remain `strict`, as
+requirement 44 below obliges.
 
 **Premise 2 — spec 0121 requirement 2: the same guarantee for every built-output
 directory.** That requirement reads "Every directory that the component build
@@ -417,8 +416,8 @@ surfaces.
     `.github/agents`, `.agents/agents` — SHALL carry the policy of requirement
     42, and SHALL all carry it, so that no supported target's agent outputs are
     treated differently from another's.
-44. The change set SHALL land a delta-spec of spec 0121 narrowing its
-    requirement 3 to the built outputs that remain **strict**, so that no merged
+44. Requirement 3 of spec 0121 SHALL oblige a halt only for the built
+    outputs that remain **strict**, so that no merged
     requirement obliges a halt the shipped synchronization no longer performs.
 45. The compiled skill and command output trees SHALL remain **strict**, and a
     local modification to one SHALL continue to halt an upstream synchronization

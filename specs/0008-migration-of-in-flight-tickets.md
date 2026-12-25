@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 175
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Migration of in-flight tickets to the SPECS → PLAN → DEV → REVIEW lifecycle
@@ -48,7 +48,7 @@ under.
    comment on the logbook issue (#175) by the implementation team
    at DEV time. The audit table is normative content of this spec;
    the implementation team SHALL NOT reclassify a ticket without
-   producing a delta-spec amendment first.
+   amending this spec in place first.
 5. For each ticket classified `keep-legacy`, the implementation
    team SHALL post a single logbook pin comment on that ticket
    (one comment per ticket) whose header is
@@ -92,7 +92,7 @@ under.
 
 The following table is the normative audit of every issue open at
 the time of this spec's authoring (2026-06-01). Re-classification
-requires a delta-spec amendment per R4.
+requires an in-place amendment per R4.
 
 | Issue | Title (truncated) | Verdict | Retrofit tier | Rationale |
 |---|---|---|---|---|
@@ -134,8 +134,8 @@ And the architect SHALL decompose the retrofit work into one or more
 And no implementation work SHALL start on `#144` until each child
   ticket has its own merged spec-PR
 And the migration audit in this spec SHALL NOT be re-edited to
-  reflect the decomposition (R4 forbids reclassification without a
-  delta-spec); the audit captured a snapshot at migration time, and
+  reflect the decomposition (R4 forbids reclassification without an
+  amendment of this spec); the audit captured a snapshot at migration time, and
   the child tickets are the live SPECS-stage records.
 
 ## Out of scope

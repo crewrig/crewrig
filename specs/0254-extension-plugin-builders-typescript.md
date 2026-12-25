@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1333
-version: 3.0.1
+version: 3.1.0
 ---
 
 # Extension and plugin builders in TypeScript
@@ -305,7 +305,9 @@ how to restore it.
 14. **Gemini render.** For a Gemini render `build-extension` SHALL replace
     `build/extensions/<name>/` with a complete installable tree: a verbatim copy of
     the extension source (dotfiles included, symbolic links reproduced as links,
-    the executable bit of a file kept where the system has one) from which every
+    the executable bit of a file kept where the system has one), except that a
+    directory or a symbolic link named `node_modules`, at any depth, is not
+    copied (spec 0257 requirement 33; a regular file of that name is), from which every
     member of the generated-output class of
     `scripts/lib/extension-generated-class.json` and any `.releaserc.json` have
     been removed; then `gemini-extension.json` (`name`, `version`, `description`,
