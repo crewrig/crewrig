@@ -107,6 +107,7 @@ capabilities:
       - "scripts/usage-prune.ts" # gap
       - "scripts/usage-query.ts" # gap
       - "scripts/usage-task.ts" # gap
+      - "scripts/tests/lib/production-ports.ts" # gap
     portability: portable
     changeset-gated: true
     select: {mode: shadow, reads: ["artifacts/core/system-context/**", "artifacts/core/rules/60-memory.md", "artifacts/core/rules/60-tools.md", "artifacts/core/fragments/subagent-conventions.md", "config/gemini/settings.json", "hooks/claude-transcript-hooks.json", "hooks/copilot-transcript-hooks.json", "hooks/antigravity-transcript-hooks.json", "hooks/gemini-transcript-hooks.json", "hooks/antigravity-statusline-shim.ts", "ci/capabilities/integration-mempalace.yml"]}
@@ -256,6 +257,7 @@ capabilities:
       - "scripts/tests/lib/capability.ts" # gap
       - "scripts/tests/lib/guard-wiring-fixtures.ts" # gap
       - "scripts/tests/lib/mutation-copy.ts" # gap
+      - "scripts/tests/lib/production-ports.ts" # gap
     portability: portable
     requires:
       runtime: node@24

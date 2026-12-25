@@ -22,6 +22,7 @@ import type { AddressInfo, Socket } from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { DEFAULT_DAEMON_PORTS, drawPortOutside } from "./production-ports.ts";
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 export const CHECK_TS = path.join(REPO, "scripts", "mempalace-session-check.ts");
@@ -303,11 +304,13 @@ export async function startFakeServer(mode: ServerMode): Promise<FakeServer> {
 
 /** A loopback port with nothing listening (connection refused). */
 export async function refusedPort(): Promise<number> {
-  const server = http.createServer();
-  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const port = (server.address() as AddressInfo).port;
-  await new Promise<void>((resolve) => server.close(() => resolve()));
-  return port;
+  return drawPortOutside(async () => {
+    const server = http.createServer();
+    await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+    const port = (server.address() as AddressInfo).port;
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+    return port;
+  }, DEFAULT_DAEMON_PORTS);
 }
 
 // --- fixture machine state ----------------------------------------------------

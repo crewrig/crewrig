@@ -38,6 +38,13 @@ test("freePort: a port already handed out is skipped when the OS issues it again
   assert.deepEqual([await freePort(), await freePort()], [45000, 45001]);
 });
 
+test("freePort: a default daemon port is skipped when the OS issues it", async (t) => {
+  const issued = [41893, 8021, 45010];
+  let n = 0;
+  t.mock.method(net, "createServer", () => osIssuing(() => issued[n++] ?? 45011));
+  assert.equal(await freePort(), 45010);
+});
+
 test("freePort: gives up rather than repeat a port when the OS keeps issuing it", async (t) => {
   t.mock.method(net, "createServer", () => osIssuing(() => 46000));
   assert.equal(await freePort(), 46000);

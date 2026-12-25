@@ -312,6 +312,7 @@ capabilities:
       - "scripts/lib/usage-store/prune.js" # gap
       - "scripts/lib/worktree-claim/launch-windows.ts" # gap
       - "scripts/lib/worktree-claim/types.ts" # gap
+      - "scripts/tests/lib/production-ports.ts" # gap
     portability: portable
     requires:
       runtime: node@24

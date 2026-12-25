@@ -4,6 +4,7 @@
 
 import http, { type Server as HttpServer } from "node:http";
 import type { AddressInfo } from "node:net";
+import { DEFAULT_DAEMON_PORTS, drawPortOutside } from "./production-ports.ts";
 
 export interface Reply {
   readonly status: number;
@@ -77,8 +78,15 @@ export function countOf(reply: Reply): Responder {
   return (seen) => (seen.path === COUNT_PATH ? reply : { status: 404, text: "" });
 }
 
-/** A loopback port that nothing listens on: a connection to it is refused. */
-export async function closedPort(): Promise<number> {
+/**
+ * A loopback port that nothing listens on: a connection to it is refused. Never a default daemon port,
+ * which the account's own daemon may answer (production-ports.ts `DEFAULT_DAEMON_PORTS`).
+ */
+export function closedPort(): Promise<number> {
+  return drawPortOutside(releasedPort, DEFAULT_DAEMON_PORTS);
+}
+
+async function releasedPort(): Promise<number> {
   const srv = http.createServer();
   const port = await new Promise<number>((resolve, reject) => {
     srv.once("error", reject);

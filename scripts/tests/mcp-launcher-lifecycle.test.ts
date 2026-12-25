@@ -17,6 +17,7 @@ import {
   until,
   type Installed,
 } from "./lib/supervisor-stand-in.ts";
+import { DEFAULT_DAEMON_PORTS, drawPortOutside } from "./lib/production-ports.ts";
 
 const skip = process.platform === "win32" ? "POSIX only" : false;
 const root = fs.mkdtempSync(path.join(os.tmpdir(), "launcher-lifecycle-"));
@@ -44,7 +45,7 @@ before(async () => {
   installed = renderPrograms(path.join(root, "installed"), {
     repoDir: path.join(root, "repo"),
     host: "127.0.0.1",
-    port: String(await freePort()),
+    port: String(await drawPortOutside(freePort, DEFAULT_DAEMON_PORTS)),
     chromaHost: "127.0.0.1",
     chromaPort: String((chroma.address() as net.AddressInfo).port),
     python: process.execPath,

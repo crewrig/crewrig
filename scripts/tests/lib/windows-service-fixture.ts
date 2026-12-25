@@ -26,6 +26,7 @@ import {
   uninstallPrograms,
   type InstalledPaths,
 } from "../../lib/service/program-install.ts";
+import { DEFAULT_DAEMON_PORTS } from "./production-ports.ts";
 import {
   chromaChain,
   currentUserId,
@@ -83,16 +84,21 @@ function listenOnFreePort(): Promise<number> {
   });
 }
 
-/** A loopback port that is free right now (checked by binding it) and that this process has not handed out. */
+/**
+ * A loopback port that is free right now (checked by binding it), that this process has not handed out and
+ * that is not a default daemon port (production-ports.ts): a stand-in on the account's daemon port would reach it.
+ */
 export async function freePort(): Promise<number> {
   for (let i = 0; i < PORT_TRIES; i += 1) {
     const port = await listenOnFreePort();
-    if (!handedOut.has(port)) {
+    if (!handedOut.has(port) && !DEFAULT_DAEMON_PORTS.includes(String(port))) {
       handedOut.add(port);
       return port;
     }
   }
-  throw new Error(`no loopback port this process has not handed out (${PORT_TRIES} tries)`);
+  throw new Error(
+    `no loopback port this process has not handed out and that is not a default daemon port (${PORT_TRIES} tries)`,
+  );
 }
 
 function startStub(port: number): Promise<http.Server> {

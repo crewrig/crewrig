@@ -2,7 +2,7 @@
 // mirror path (spec 0260, port of scripts/tests/test-usage-storage-mirror.sh).
 //
 // One rig = one fake MemPalace daemon (fixtures/usage-storage/fake-mempalace-mcp.js,
-// kept as JavaScript) on an ephemeral port (never 41893), one USAGE_ROOT, one palace
+// kept as JavaScript) on an ephemeral port (never a default daemon port), one USAGE_ROOT, one palace
 // path (hence one token hash) and one scratch HOME/USERPROFILE: the Bash suite wrote
 // its token file under the REAL home, this rig never does. The rig sets the
 // process environment of the test process itself (journal.js is driven in-process),
@@ -16,6 +16,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import net from "node:net";
 import path from "node:path";
+import { DEFAULT_DAEMON_PORTS, drawPortOutside } from "./production-ports.ts";
 import { REPO, realTmp, WINDOWS } from "./worktree-fixtures.ts";
 import { type RecordOpts, makeRecord } from "./usage-mirror-records.ts";
 
@@ -122,8 +123,7 @@ export function createRig(prefix: string): Rig {
 /** Pick the port and install the token file at the derived (scratch-home) path. */
 export async function openRig(rig: Rig): Promise<Rig> {
   const open = rig;
-  open.port = await freePort();
-  if (open.port === 41893) throw new Error("refusing the real daemon's port");
+  open.port = await drawPortOutside(freePort, DEFAULT_DAEMON_PORTS);
   process.env.MEMPALACE_MCP_PORT = String(open.port);
   // test-select: loads scripts/lib/usage-store/mcp.js
   const mcp = require(path.join(REPO, "scripts/lib/usage-store/mcp.js")) as { tokenPath(): string };

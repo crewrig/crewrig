@@ -1849,6 +1849,7 @@ mempalace-session-check:
         - "scripts/lib/usage-store/prune.js"
         - "scripts/lib/worktree-claim/launch-windows.ts"
         - "scripts/lib/worktree-claim/types.ts"
+        - "scripts/tests/lib/production-ports.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 derive-spec-status:
@@ -3567,6 +3568,7 @@ mempalace:
         - "scripts/usage-prune.ts"
         - "scripts/usage-query.ts"
         - "scripts/usage-task.ts"
+        - "scripts/tests/lib/production-ports.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 mempalace-transcript:
@@ -3660,6 +3662,7 @@ mempalace-transcript:
         - "scripts/tests/lib/capability.ts"
         - "scripts/tests/lib/guard-wiring-fixtures.ts"
         - "scripts/tests/lib/mutation-copy.ts"
+        - "scripts/tests/lib/production-ports.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 setup-oracle:

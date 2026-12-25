@@ -7,7 +7,8 @@
 // to run when one resolves to its production value (`assertIsolated`).
 //
 // API (keep stable, other suites import it):
-//   makeRig(): Promise<Rig>      scratch rig; call `rig.cleanup()` in `after`.
+//   makeRig(draw?): Promise<Rig> scratch rig; call `rig.cleanup()` in `after`. `draw` is the seam of the
+//     port draw (default freePort); a port that assertIsolated refuses is redrawn.
 //   Rig fields: home (real path), claudeConfigDir, label, unit, port (a free
 //     loopback port), launcherPath, stubDir, realHome, realPort, and `env`, the
 //     full child environment (HOME and USERPROFILE = home, CLAUDE_CONFIG_DIR,
@@ -35,7 +36,7 @@ import path from "node:path";
 
 import { derivedTokenPath } from "../../lib/service/launcher/launcher-token.ts";
 import { installedPaths, installLauncherProgram } from "../../lib/service/program-install.ts";
-import { PROD_PORTS } from "./production-ports.ts";
+import { drawPortOutside, PROD_PORTS } from "./production-ports.ts";
 import { cleanEnv, realTmp, REPO, which } from "./worktree-fixtures.ts";
 
 export const PROD_LABEL = "com.mempalace.mcp-server";
@@ -177,15 +178,17 @@ export function plantToken(home: string, token: string): string {
   return file;
 }
 
-export async function makeRig(): Promise<Rig> {
+export async function makeRig(draw: () => Promise<number> = freePort): Promise<Rig> {
   const realHome = process.env["HOME"] ?? "";
   const realPort = process.env["MEMPALACE_MCP_PORT"] ?? "";
+  // The ports assertIsolated refuses: a draw that lands on one is redrawn, never handed to the rig.
+  const refused = realPort === "" ? PROD_PORTS : [...PROD_PORTS, realPort];
+  const port = await drawPortOutside(draw, refused);
   const home = realTmp("crewrig-mcp-daemon-");
   const stubDir = path.join(home, "stub-bin");
   const claudeConfigDir = path.join(home, ".claude-config");
   fs.mkdirSync(claudeConfigDir, { recursive: true });
   stubBin(stubDir);
-  const port = await freePort();
   const suffix = `${process.pid}-${Math.floor(Math.random() * 1e6)}`;
   const label = `${PROD_LABEL}-test-${suffix}`;
   const unit = `${PROD_UNIT}-test-${suffix}`;

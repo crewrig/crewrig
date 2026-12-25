@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { describe, test } from "node:test";
+import { afterEach, describe, test } from "node:test";
 import { bakedString, judgeToken, oneLine, tokenSource } from "../lib/service/call-probe.ts";
 import type { TokenSource } from "../lib/service/call-probe.ts";
 import { derivedTokenPath } from "../lib/service/launcher/launcher-token.ts";
@@ -254,6 +254,43 @@ describe("launcher repair texts: PROGRAM MISSING and BUNDLE INCOMPLETE (spec 025
         assert.match(text, /lacks: mempalace_pin\.py/);
         assertRepair(text, platform);
       }
+    } finally {
+      rig.cleanup();
+    }
+  });
+});
+
+// makeRig redraws a port that assertIsolated refuses: a production port, or the real daemon's (#2501).
+describe("makeRig: the port draw", () => {
+  const realPort = process.env["MEMPALACE_MCP_PORT"];
+  afterEach(() => {
+    if (realPort === undefined) delete process.env["MEMPALACE_MCP_PORT"];
+    else process.env["MEMPALACE_MCP_PORT"] = realPort;
+  });
+
+  test("redraws past the production ports, so assertIsolated accepts the rig", async () => {
+    delete process.env["MEMPALACE_MCP_PORT"];
+    const drawn = [41893, 8021, 52000];
+    let calls = 0;
+    const rig = await makeRig(async () => drawn[calls++] as number);
+    try {
+      assert.equal(rig.port, 52000);
+      assert.equal(calls, 3, "each refused port is redrawn, none is kept");
+      rig.assertIsolated();
+    } finally {
+      rig.cleanup();
+    }
+  });
+
+  test("redraws past the real daemon's port when MEMPALACE_MCP_PORT names one", async () => {
+    process.env["MEMPALACE_MCP_PORT"] = "52020";
+    const drawn = [52020, 52021];
+    let calls = 0;
+    const rig = await makeRig(async () => drawn[calls++] as number);
+    try {
+      assert.equal(rig.port, 52021);
+      assert.equal(calls, 2, "the real daemon's port is redrawn");
+      rig.assertIsolated();
     } finally {
       rig.cleanup();
     }
