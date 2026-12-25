@@ -241,7 +241,7 @@ describe("spec linter size warning (spec 0273)", () => {
   test("the size check reads the base copy at the merge-base, not at the base tip", T, () => {
     // The merge-base copy is 41000 bytes; the branch grows it to 41100, and main grows it again to
     // 41200. 41100 is above the merge-base copy but not above the tip copy, so only a reading at the
-    // merge-base warns, and it names the merge-base size (spec 0009 R15, spec 0273 R9).
+    // merge-base warns, and it names the merge-base size (spec 0009 R15, spec 0273 R8).
     const fx = divergedBase(
       { [SPEC]: specOfSize(41000) },
       (f) => f.put(SPEC, specOfSize(41100, { version: "1.0.1" })),
