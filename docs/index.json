@@ -421,6 +421,11 @@
           "title": "ADR 0031 — Ship a subagent only for model routing, a boundary or independence",
           "path": "docs/adr/0031-ship-a-subagent-only-for-model-routing-a-boundary.md",
           "nav_order": 310
+        },
+        {
+          "title": "ADR 0032 — Keep agent tool allowlists by tool class, without command patterns",
+          "path": "docs/adr/0032-keep-agent-tool-allowlists-by-tool-class-without.md",
+          "nav_order": 320
         }
       ]
     }
