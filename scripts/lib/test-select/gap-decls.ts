@@ -1,8 +1,7 @@
-// gap-decls.ts — the declarations of the glob gap plan (#2431): the thresholds, the planner version, and the tables the
-// planner reads from docs/test-selection/gap-declarations.json (the reads the audit marks over-declared, the inputs of the
-// checks, the own tests of the gap listing, the pattern scans of suites, the pattern-scan exemptions and the scan-cover
-// waivers of spec 0325 R15). The whole-tree reads of R16 (b)(iii) are read by the gap listing (gap-whole.ts), not here. A change to any of them changes the fingerprint of every unit (declarationsOf), so the record
-// is re-planned (gap-record.ts).
+// gap-decls.ts — the declarations of the glob gap plan (#2431, spec 0325 R21): the thresholds and the tables the planner
+// reads from docs/test-selection/gap-declarations.json (the reads the audit marks over-declared, the inputs of the checks,
+// the own tests of the gap listing, the pattern scans of suites, the pattern-scan exemptions and the scan-cover waivers of
+// spec 0325 R15). The whole-tree reads of R16 (b)(iii) are read by the gap listing (gap-whole.ts), not here.
 //
 // The tables live in JSON, not here, on purpose: a wildcard or test-path literal in a .ts file is read by the closure scan
 // (gap-wild.ts, gap-classes.ts), so a declaration written here would add paths to every capability whose tests load this
@@ -11,28 +10,10 @@
 
 import declarations from "../../../docs/test-selection/gap-declarations.json" with { type: "json" };
 
-import { digestOf } from "./gap-digest.ts";
 import { parseScanTables, validateScanTables } from "./gap-tables.ts";
 import { ROOT_RE } from "./gap-wild.ts";
-import { R17_COMPANIONS, R17_NOTE, ROOT_TASKFILE, SHARD_GROUPS } from "./gap-units.ts";
 
-/**
- * The version of the planning rules: gap-classes.ts (the edge rule), gap-collapse.ts (the collapse), gap-globs.ts and
- * gap-unit.ts (the classes, the units and the provenance texts), gap-wild.ts (the wildcard classes). Bump it with any change
- * to one of them that changes a plan or a provenance text: the fingerprint of every unit includes it, so the record is
- * re-planned and `--check` turns stale until `--write` records the new decisions. A change that keeps every plan and every
- * text the same needs no bump. Version 2: class B is added to the paths (directory covers), and the record keeps no count.
- * Version 3: the code-edge provenance drops its count of gap files (a tracked-file count the record must not hold).
- * Version 4: a wildcard select.reads glob is never copied into the paths as class R. It is added only when
- * PENDING_WILDCARD_READS names it or PATTERN_SCANS declares it (class S); any other one is a finding (gap-run.ts).
- * Version 5: class S is also derived from the `scans` directives of the closure files, by file coverage, minus the waived
- * pairs (gap-scans.ts, spec 0325 R15); the fingerprint of a capability holds its derived scans and the tables.
- * Version 6: the pending list is drained (spec 0325 R16, #2477): a wildcard select.reads glob is never class R; it is class
- * S when PATTERN_SCANS or a `scans` directive declares it, and a finding otherwise.
- * Version 7: a declared wide template site (spec 0325 R3) contributes its declared `loads` globs as expanding edges and
- * no wildcard value (#2506); an undeclared one, and a template under 50 files, stay wildcard values.
- */
-export const PLANNER_VERSION = 7;
+export { ROOT_RE };
 
 /** A capability whose lossless collapse has more lines than this is class B (D2). */
 export const A_MAX_LINES = 50;
@@ -62,14 +43,14 @@ export const OVER_DECLARED: Readonly<Record<string, readonly string[]>> = DATA.o
 
 /**
  * The inputs a governance check reads that its own `paths:` must cover (class H): the glob and why the check reads it.
- * The plan adds each one, and the proof records it; a glob the paths already name is recorded once.
+ * The plan adds each one the paths do not hold.
  */
 export const CHECK_INPUTS: Readonly<Record<string, readonly { glob: string; why: string }[]>> =
   DATA.checkInputs;
 
 /**
- * The test files a job lists for the gap listing itself (class T): the PR wires them, and the proof records them so that
- * the paths of the job account for them. The plan lists each one whether or not the paths name it already.
+ * The test files a job lists for the gap listing itself (class T): the PR wires them, so the paths of the job must name
+ * them. The plan lists each one the paths do not hold.
  */
 export const OWN_TEST_WIRING: Readonly<Record<string, readonly string[]>> = DATA.ownTestWiring;
 
@@ -82,16 +63,14 @@ export const S_RUN = "merge_group run 50385136465, PR #2452";
 
 /**
  * The directories and file patterns a suite scans through `git ls-files` by pattern (class S): the suite's covered set is a
- * function of the tracked files, so the job's paths must reach each one. A glob the paths already name literally is skipped.
- * Each entry names the suite that scans the glob; the provenance cites it and the run that showed the gap, or the source
- * line that reads the tracked files when the entry has one (#2473).
+ * function of the tracked files, so the job's paths must reach each one. Each entry names the suite that scans the glob;
+ * the provenance cites it and the run that showed the gap, or the source line that reads the tracked files (#2473).
  */
 export const PATTERN_SCANS: Readonly<Record<string, readonly PatternScan[]>> = DATA.patternScans;
 
 /**
  * The pattern-scan exemptions of spec 0325 R15 (c): a file or a glob whose enumerator no `scans` glob expresses, with its kind
- * and reason. Validated at load (gap-tables.ts). The gap listing reads the repository's own copy of the declarations file
- * (gap-run.ts); this copy is the one the fingerprint of every unit holds.
+ * and reason. Validated at load (gap-tables.ts).
  */
 const SCAN_TABLES = validateScanTables(parseScanTables(DATA));
 export const PATTERN_SCAN_EXEMPTIONS = SCAN_TABLES.patternScanExemptions;
@@ -101,25 +80,3 @@ export const PATTERN_SCAN_EXEMPTIONS = SCAN_TABLES.patternScanExemptions;
  * over its maximum. A waiver only shrinks: the gap listing and `task ci:ci-budget` report it stale once it is not needed.
  */
 export const SCAN_COVER_WAIVERS = SCAN_TABLES.scanCoverWaivers;
-
-/** The fingerprint of the declarations above and of the planner version: a change to either changes every unit. */
-export function declarationsOf(version: number): string {
-  return digestOf({
-    version,
-    A_MAX_LINES,
-    B_FRACTION,
-    OVER_DECLARED,
-    CHECK_INPUTS,
-    OWN_TEST_WIRING,
-    PATTERN_SCANS,
-    PATTERN_SCAN_EXEMPTIONS,
-    ROOT_RE: ROOT_RE.source,
-    ROOT_TASKFILE,
-    R17_COMPANIONS,
-    R17_NOTE,
-    SCAN_COVER_WAIVERS,
-    SHARD_GROUPS,
-    S_RUN,
-    T_NOTE,
-  });
-}

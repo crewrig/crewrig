@@ -18,6 +18,13 @@ export const PROBE = path.join(ROOT, "scripts", "tests", "fixtures", "org-hooks"
 export const CLIS: readonly Cli[] = ["claude", "gemini", "copilot", "antigravity"];
 export const DENY_REASON = "org-hook probe: denied by mode deny";
 
+/**
+ * The manifest timeout, in seconds, of a case that must reach its timeout AND needs its script to have started (a marker
+ * line or a pid): a loaded machine can take more than 1 s to start Node.js. It stays well under the 15 s life of the child
+ * of the `escape` mode, so a runner that waits for that child is still told apart.
+ */
+export const HANG_TIMEOUT = 5;
+
 /** The scratch directory of the test file that imports this module; the file removes it after its tests. */
 export const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "crewrig-org-hook-smoke-"));
 

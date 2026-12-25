@@ -47,29 +47,29 @@ capabilities:
       - "scripts/tests/lib/release-main-fixture.ts"
       - "scripts/tests/fixtures/release/**"
       - "scripts/monorepo-release.ts"
-      - "scripts/release-package-extension.ts"
-      - "scripts/release-pr.ts"
-      - "scripts/release-sync-manifests.ts"
-      - "scripts/lib/git-env.ts"
-      - "scripts/lib/line-endings.ts"
-      - "scripts/lib/release-pr.ts"
-      - "scripts/lib/release-rehearse.mjs"
-      - "scripts/lib/render-command.ts"
-      - "scripts/lib/tmp-file.ts"
-      - "scripts/lib/yaml-text.ts"
-      - "scripts/lib/extension/descriptors.ts"
-      - "scripts/lib/extension/json-ordered.ts"
-      - "scripts/lib/extension/json-write.ts"
-      - "scripts/lib/install/spawn.ts"
-      - "scripts/lib/rules-split-ab/scratch.ts"
-      - "scripts/lib/usage-capture/index.js"
-      - "scripts/tests/lib/ack-sequenced-child.ts"
-      - "scripts/lib/framework-release/**"
-      - "scripts/tests/monorepo-release-*.test.ts"
-      - "scripts/tests/lib/release-*.ts"
-      - "scripts/framework-release-*.ts"
-      - "scripts/tests/framework-release-*.test.ts"
-      - "scripts/tests/lib/framework-release-*.ts"
+      - "scripts/release-package-extension.ts" # gap
+      - "scripts/release-pr.ts" # gap
+      - "scripts/release-sync-manifests.ts" # gap
+      - "scripts/lib/git-env.ts" # gap
+      - "scripts/lib/line-endings.ts" # gap
+      - "scripts/lib/release-pr.ts" # gap
+      - "scripts/lib/release-rehearse.mjs" # gap
+      - "scripts/lib/render-command.ts" # gap
+      - "scripts/lib/tmp-file.ts" # gap
+      - "scripts/lib/yaml-text.ts" # gap
+      - "scripts/lib/extension/descriptors.ts" # gap
+      - "scripts/lib/extension/json-ordered.ts" # gap
+      - "scripts/lib/extension/json-write.ts" # gap
+      - "scripts/lib/install/spawn.ts" # gap
+      - "scripts/lib/rules-split-ab/scratch.ts" # gap
+      - "scripts/lib/usage-capture/index.js" # gap
+      - "scripts/tests/lib/ack-sequenced-child.ts" # gap
+      - "scripts/lib/framework-release/**" # gap
+      - "scripts/tests/monorepo-release-*.test.ts" # gap
+      - "scripts/tests/lib/release-*.ts" # gap
+      - "scripts/framework-release-*.ts" # gap
+      - "scripts/tests/framework-release-*.test.ts" # gap
+      - "scripts/tests/lib/framework-release-*.ts" # gap
     portability: portable
     requires:
       runtime: node@24
@@ -114,55 +114,55 @@ capabilities:
       - ".gemini/commands/init-*"
       - ".github/skills/init-*/**"
       - ".agents/skills/init-*/**"
-      - "scripts/lib/build-components/**"
-      - "scripts/lib/model-resolve/**"
-      - "scripts/lib/skill-citations/**"
-      - "package-lock.json"
-      - "scripts/build-components.ts"
-      - "scripts/crewrig-cli.ts"
-      - "scripts/usage-task.ts"
-      - "scripts/lib/component-resolve.ts"
-      - "scripts/lib/escape-control.ts"
-      - "scripts/lib/line-endings.ts"
-      - "scripts/lib/model-resolve.ts"
-      - "scripts/lib/paths.ts"
-      - "scripts/lib/provenance-carrying.ts"
-      - "scripts/lib/provenance-marker.ts"
-      - "scripts/lib/render-command.ts"
-      - "scripts/lib/require-dependency.ts"
-      - "scripts/lib/tmp-file.ts"
-      - "scripts/lib/yaml-text.ts"
-      - "scripts/lib/build-cli-matrix/run.ts"
-      - "scripts/lib/ci-budget/data.ts"
-      - "scripts/lib/ci-pre-push/run.ts"
-      - "scripts/lib/crewrig-cli/build.ts"
-      - "scripts/lib/crewrig-cli/extension/index.ts"
-      - "scripts/lib/crewrig-cli/runtime/run.ts"
-      - "scripts/lib/format-reference/generate.ts"
-      - "scripts/lib/format-reference/markers.ts"
-      - "scripts/lib/format-reference/self-contained.ts"
-      - "scripts/lib/mempalace-transcript/run.ts"
-      - "scripts/lib/probe-antigravity/run.ts"
-      - "scripts/lib/probe-extension-hooks/run.ts"
-      - "scripts/lib/probe-extension-mcp-token/run.ts"
-      - "scripts/lib/rules-split-ab/exec.ts"
-      - "scripts/lib/service/exec.ts"
-      - "scripts/lib/service/schedule-backend.ts"
-      - "scripts/lib/service/schedule-names.ts"
-      - "scripts/lib/skill-evals/run.ts"
-      - "scripts/lib/skill-quality/run.ts"
-      - "scripts/lib/sync-from-upstream/run.ts"
-      - "scripts/lib/task-provisioning/index.ts"
-      - "scripts/lib/tls-exec/run.ts"
-      - "scripts/lib/usage-capture/index.js"
-      - "scripts/lib/usage-dashboard/server.js"
-      - "scripts/lib/worktree-claim/run.ts"
-      - "scripts/lib/yq-accessors/index.ts"
-      - "scripts/tests/lib/build-fixture-tree.ts"
-      - "scripts/tests/lib/fast-clock.ts"
-      - "scripts/tests/lib/hostile-tar.ts"
-      - "scripts/tests/lib/launcher-rig.ts"
-      - "scripts/tests/lib/production-ports.ts"
+      - "scripts/lib/build-components/**" # gap
+      - "scripts/lib/model-resolve/**" # gap
+      - "scripts/lib/skill-citations/**" # gap
+      - "package-lock.json" # gap
+      - "scripts/build-components.ts" # gap
+      - "scripts/crewrig-cli.ts" # gap
+      - "scripts/usage-task.ts" # gap
+      - "scripts/lib/component-resolve.ts" # gap
+      - "scripts/lib/escape-control.ts" # gap
+      - "scripts/lib/line-endings.ts" # gap
+      - "scripts/lib/model-resolve.ts" # gap
+      - "scripts/lib/paths.ts" # gap
+      - "scripts/lib/provenance-carrying.ts" # gap
+      - "scripts/lib/provenance-marker.ts" # gap
+      - "scripts/lib/render-command.ts" # gap
+      - "scripts/lib/require-dependency.ts" # gap
+      - "scripts/lib/tmp-file.ts" # gap
+      - "scripts/lib/yaml-text.ts" # gap
+      - "scripts/lib/build-cli-matrix/run.ts" # gap
+      - "scripts/lib/ci-budget/data.ts" # gap
+      - "scripts/lib/ci-pre-push/run.ts" # gap
+      - "scripts/lib/crewrig-cli/build.ts" # gap
+      - "scripts/lib/crewrig-cli/extension/index.ts" # gap
+      - "scripts/lib/crewrig-cli/runtime/run.ts" # gap
+      - "scripts/lib/format-reference/generate.ts" # gap
+      - "scripts/lib/format-reference/markers.ts" # gap
+      - "scripts/lib/format-reference/self-contained.ts" # gap
+      - "scripts/lib/mempalace-transcript/run.ts" # gap
+      - "scripts/lib/probe-antigravity/run.ts" # gap
+      - "scripts/lib/probe-extension-hooks/run.ts" # gap
+      - "scripts/lib/probe-extension-mcp-token/run.ts" # gap
+      - "scripts/lib/rules-split-ab/exec.ts" # gap
+      - "scripts/lib/service/exec.ts" # gap
+      - "scripts/lib/service/schedule-backend.ts" # gap
+      - "scripts/lib/service/schedule-names.ts" # gap
+      - "scripts/lib/skill-evals/run.ts" # gap
+      - "scripts/lib/skill-quality/run.ts" # gap
+      - "scripts/lib/sync-from-upstream/run.ts" # gap
+      - "scripts/lib/task-provisioning/index.ts" # gap
+      - "scripts/lib/tls-exec/run.ts" # gap
+      - "scripts/lib/usage-capture/index.js" # gap
+      - "scripts/lib/usage-dashboard/server.js" # gap
+      - "scripts/lib/worktree-claim/run.ts" # gap
+      - "scripts/lib/yq-accessors/index.ts" # gap
+      - "scripts/tests/lib/build-fixture-tree.ts" # gap
+      - "scripts/tests/lib/fast-clock.ts" # gap
+      - "scripts/tests/lib/hostile-tar.ts" # gap
+      - "scripts/tests/lib/launcher-rig.ts" # gap
+      - "scripts/tests/lib/production-ports.ts" # gap
     portability: portable
     requires:
       runtime: node@24
@@ -232,25 +232,25 @@ capabilities:
       - "scripts/tests/windows-packaging-entries.test.ts"
       - "scripts/tests/lib/windows-packaging-*.ts"
       - "scripts/monorepo-release.ts"
-      - "scripts/lib/build-components/**"
-      - "scripts/lib/model-resolve/**"
-      - "scripts/lib/skill-citations/**"
-      - "hooks/worktree-git-guard.ts"
-      - "scripts/build-components.ts"
-      - "scripts/worktree-claim.ts"
-      - "scripts/lib/component-resolve.ts"
-      - "scripts/lib/escape-control.ts"
-      - "scripts/lib/git-env.ts"
-      - "scripts/lib/model-resolve.ts"
-      - "scripts/lib/provenance-carrying.ts"
-      - "scripts/lib/provenance-marker.ts"
-      - "scripts/lib/format-reference/generate.ts"
-      - "scripts/lib/format-reference/markers.ts"
-      - "scripts/lib/format-reference/self-contained.ts"
-      - "scripts/lib/monorepo-release/releaserc-legs.ts"
-      - "scripts/lib/monorepo-release/releaserc-types.ts"
-      - "scripts/lib/usage-capture/index.js"
-      - "scripts/tests/lib/worktree-fixtures.ts"
+      - "scripts/lib/build-components/**" # gap
+      - "scripts/lib/model-resolve/**" # gap
+      - "scripts/lib/skill-citations/**" # gap
+      - "hooks/worktree-git-guard.ts" # gap
+      - "scripts/build-components.ts" # gap
+      - "scripts/worktree-claim.ts" # gap
+      - "scripts/lib/component-resolve.ts" # gap
+      - "scripts/lib/escape-control.ts" # gap
+      - "scripts/lib/git-env.ts" # gap
+      - "scripts/lib/model-resolve.ts" # gap
+      - "scripts/lib/provenance-carrying.ts" # gap
+      - "scripts/lib/provenance-marker.ts" # gap
+      - "scripts/lib/format-reference/generate.ts" # gap
+      - "scripts/lib/format-reference/markers.ts" # gap
+      - "scripts/lib/format-reference/self-contained.ts" # gap
+      - "scripts/lib/monorepo-release/releaserc-legs.ts" # gap
+      - "scripts/lib/monorepo-release/releaserc-types.ts" # gap
+      - "scripts/lib/usage-capture/index.js" # gap
+      - "scripts/tests/lib/worktree-fixtures.ts" # gap
     portability: portable
     requires:
       runtime: node@24

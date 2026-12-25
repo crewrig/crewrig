@@ -71,6 +71,9 @@ export interface ScanFinding {
   file: string;
   line: number;
   detail: string;
+  /** The capability and the glob of an uncovered-scan finding: the path finding of the same glob is not repeated. */
+  capability?: string;
+  glob?: string;
 }
 
 export interface ScanAccount {
@@ -78,8 +81,6 @@ export interface ScanAccount {
   derived: ReadonlyMap<string, readonly DerivedScan[]>;
   /** True when a (capability, glob) pair is waived: it adds no path and is no uncovered-scan (R15 (d)). */
   waived(capability: string, glob: string): boolean;
-  /** Each closure file that declares scans, with its globs and the capabilities whose closure holds it. */
-  declared: readonly { file: string; globs: readonly string[]; capabilities: readonly string[] }[];
   /** Each exemption with its kind, reason and the capabilities whose closure holds an enumerator it covers. */
   exemptions: readonly {
     key: string;
@@ -100,7 +101,6 @@ export function emptyScanAccount(): ScanAccount {
   return {
     derived: new Map(),
     waived: () => false,
-    declared: [],
     exemptions: [],
     waivers: [],
     findings: [],
@@ -152,12 +152,6 @@ export function accountScans(input: ScanInput): ScanAccount {
     for (const f of c.closure)
       if (factsOf(f).enums.length > 0) holders.set(f, [...(holders.get(f) ?? []), c.id]);
   const enumFiles = [...holders.keys()].sort();
-  const declaredFiles = caps.flatMap((c) => c.closure).filter((f) => factsOf(f).scans.length > 0);
-  const declared = [...new Set(declaredFiles)].sort().map((file) => ({
-    file,
-    globs: factsOf(file).scans,
-    capabilities: caps.filter((c) => c.closure.includes(file)).map((c) => c.id),
-  }));
   const derived = new Map<string, DerivedScan[]>();
   for (const c of caps) {
     const seen = new Set<string>();
@@ -258,7 +252,9 @@ export function accountScans(input: ScanInput): ScanAccount {
           kind: "uncovered-scan",
           file: d.file,
           line: 0,
-          detail: `capability ${c.id}: its paths do not match ${d.glob}, which the // test-select: scans directive of this file reads (run --write to record class S)`,
+          detail: `capability ${c.id}: its paths do not match ${d.glob}, which the // test-select: scans directive of this file reads (run --write to add class S)`,
+          capability: c.id,
+          glob: d.glob,
         });
   }
   // The hand entries too: a glob the paths do not match is uncovered, unless a waiver excludes it.
@@ -270,13 +266,14 @@ export function accountScans(input: ScanInput): ScanAccount {
           kind: "uncovered-scan",
           file: e.source?.replace(/:\d+$/, "") ?? e.suite,
           line: 0,
-          detail: `capability ${c.id}: its paths do not match ${e.glob}, which its patternScans entry (suite ${e.suite}) reads (run --write to record class S)`,
+          detail: `capability ${c.id}: its paths do not match ${e.glob}, which its patternScans entry (suite ${e.suite}) reads (run --write to add class S)`,
+          capability: c.id,
+          glob: e.glob,
         });
   }
   return {
     derived,
     waived,
-    declared,
     exemptions,
     waivers: tables.scanCoverWaivers,
     findings: findings.sort(order),

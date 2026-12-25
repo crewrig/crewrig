@@ -1,13 +1,13 @@
 // waivers.ts — the budget side of the scan-cover waivers (spec 0325 R15 (d), #2453). A waiver keeps a `scans` cover out of
 // the paths while its budget class is at its maximum. A waiver is stale once the class has headroom: then the cover can be
 // added, and the waiver must go. For each waiver the glob is added to the pull-request paths of its capability in a copy of
-// the reference text (editPaths, gap-paths.ts), and checkClasses (classes.ts, spec 0147 R47) counts the jobs of the waived
+// the reference text (addMarked, gap-paths.ts), and checkClasses (classes.ts, spec 0147 R47) counts the jobs of the waived
 // class on that copy. Stale when the count stays within its maximum at both tiers. A waiver whose class is not in
 // per_class_jobs, or whose capability is not in the reference, is stale as well: it applies to nothing.
 // Usage: imported by scripts/ci-budget-check.ts (never run directly). Finding format: one line, returned to the caller,
 // which prints it as FAIL, the same as the other budget findings.
 
-import { editPaths } from "../test-select/gap-paths.ts";
+import { addMarked } from "../test-select/gap-paths.ts";
 import { parseScanTables, type ScanWaiver } from "../test-select/gap-tables.ts";
 import { type ClassDeps, checkClasses } from "./classes.ts";
 import type { ClassBudget } from "./data.ts";
@@ -37,7 +37,7 @@ export async function staleWaivers(
     }
     let refText: string | undefined;
     try {
-      refText = editPaths(deps.refText, w.capability, { add: [w.glob], remove: [] });
+      refText = addMarked(deps.refText, w.capability, w.glob);
     } catch (e) {
       out.push(stale(w, `the glob cannot be added to its paths (${(e as Error).message})`));
       continue;

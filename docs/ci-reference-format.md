@@ -338,6 +338,10 @@ A capability entry MAY declare a capability-level `paths:` list, next to
   else none, and a trigger with none is an unfiltered event. Every
   reader of the reference uses this one rule (the parity harness, the pre-push
   selection, the path-ownership check and the GitLab generator).
+- **Generated paths.** A pull-request path that ends with the comment `# gap` was added by the glob gap listing
+  (`scripts/test-select-replay.ts --gap-globs --write`), which may remove it again; a path without it is written by hand and
+  no tool changes it. The comment is not part of the value, so no reader of the reference sees it. Do not add or remove it
+  by hand ([`test-selection.md`](test-selection.md#generated-paths-spec-0325-r21), spec 0325 R21).
 - **`cache.files` default.** When `cache:` is declared without `files:`, the
   capability-level `paths:` is the key file list. An explicit `cache.files:`
   wins.

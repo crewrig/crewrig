@@ -3,6 +3,7 @@
   "check-taskfile-tree-selftest": 12,
   "check-taskfile-commands": 1,
   "check-taskfile-commands-selftest": 1,
+  "check-test-select": 11,
   "lint-specs": 4,
   "lint-specs-selftest": 22,
   "lint-markdown": 5,

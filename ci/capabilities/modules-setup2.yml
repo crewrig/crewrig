@@ -210,203 +210,203 @@ capabilities:
       - "scripts/tests/setup-rules-refresh-policy.test.ts"
       - "scripts/tests/setup-rules-refresh-safety.test.ts"
       - "scripts/tests/setup-rules-refresh.test.ts"
-      - "scripts/lib/build-components/**"
-      - "scripts/lib/crewrig-cli/**"
-      - "scripts/lib/extension/**"
-      - "scripts/lib/format-reference/**"
-      - "scripts/lib/history-import/**"
-      - "scripts/lib/install/**"
-      - "scripts/lib/manage/**"
-      - "scripts/lib/model-mappings/**"
-      - "scripts/lib/model-resolve/**"
-      - "scripts/lib/service/**"
-      - "scripts/lib/skill-citations/**"
-      - "scripts/lib/tls-exec/**"
-      - "scripts/lib/usage-capture/**"
-      - "scripts/lib/usage-inventory/**"
-      - "scripts/lib/yq-accessors/**"
-      - "package-lock.json"
-      - "scripts/build-antigravity-extension.ts"
-      - "scripts/build-ci.ts"
-      - "scripts/build-claude-plugin.ts"
-      - "scripts/build-components.ts"
-      - "scripts/build-copilot-plugin.ts"
-      - "scripts/crewrig-cli.ts"
-      - "scripts/doctor-mempalace.ts"
-      - "scripts/hook-wiring.ts"
-      - "scripts/install-antigravity-extension.ts"
-      - "scripts/install-claude-plugin.ts"
-      - "scripts/install-copilot-plugin.ts"
-      - "scripts/install-extension.ts"
-      - "scripts/manage-antigravity-component.ts"
-      - "scripts/manage-claude-component.ts"
-      - "scripts/manage-copilot-component.ts"
-      - "scripts/manage-workspace-component.ts"
-      - "scripts/mempalace-session-check.ts"
-      - "scripts/prune-transcripts.ts"
-      - "scripts/repair-mempalace-http.ts"
-      - "scripts/session-check-hooks.ts"
-      - "scripts/start-chroma-server.ts"
-      - "scripts/status-mcp-server.ts"
-      - "scripts/stop-mcp-server.ts"
-      - "scripts/switch-mempalace-http.ts"
-      - "scripts/tls-exec.ts"
-      - "scripts/uninstall-mcp-daemon.ts"
-      - "scripts/usage-attribute.ts"
-      - "scripts/usage-backfill.ts"
-      - "scripts/usage-dashboard.ts"
-      - "scripts/usage-drain.ts"
-      - "scripts/usage-inventory.ts"
-      - "scripts/usage-mirror.ts"
-      - "scripts/usage-price.ts"
-      - "scripts/usage-prune.ts"
-      - "scripts/usage-query.ts"
-      - "scripts/usage-task.ts"
-      - "scripts/worktree-claim.ts"
-      - "scripts/lib/antigravity-migrate.ts"
-      - "scripts/lib/component-install.ts"
-      - "scripts/lib/component-overlay.ts"
-      - "scripts/lib/component-resolve.ts"
-      - "scripts/lib/component-roots.ts"
-      - "scripts/lib/doctor-shell.ts"
-      - "scripts/lib/escape-control.ts"
-      - "scripts/lib/git-env.ts"
-      - "scripts/lib/glob-engine.ts"
-      - "scripts/lib/hook-antigravity-transcript.ts"
-      - "scripts/lib/hook-antigravity-write.ts"
-      - "scripts/lib/hook-antigravity.ts"
-      - "scripts/lib/hook-command.ts"
-      - "scripts/lib/hook-config.ts"
-      - "scripts/lib/hook-descriptor.ts"
-      - "scripts/lib/hook-guard-manifest.ts"
-      - "scripts/lib/hook-recognition.ts"
-      - "scripts/lib/hook-rewrite.ts"
-      - "scripts/lib/hook-statusline.ts"
-      - "scripts/lib/hook-transcript-cli.ts"
-      - "scripts/lib/hook-transcript-manifest.ts"
-      - "scripts/lib/jsonc.ts"
-      - "scripts/lib/line-endings.ts"
-      - "scripts/lib/mempalace-http-wrapper.py"
-      - "scripts/lib/mempalace-pin.ts"
-      - "scripts/lib/mempalace-python.ts"
-      - "scripts/lib/mempalace-registration.ts"
-      - "scripts/lib/mempalace_pin.py"
-      - "scripts/lib/model-resolve.ts"
-      - "scripts/lib/org-mcp.ts"
-      - "scripts/lib/paths.ts"
-      - "scripts/lib/playwright-mcp-claude.ts"
-      - "scripts/lib/playwright-mcp-contract.ts"
-      - "scripts/lib/playwright-mcp-shape.ts"
-      - "scripts/lib/playwright-mcp.ts"
-      - "scripts/lib/provenance-authored.ts"
-      - "scripts/lib/provenance-carrying.ts"
-      - "scripts/lib/provenance-marker.ts"
-      - "scripts/lib/render-command.ts"
-      - "scripts/lib/require-dependency.ts"
-      - "scripts/lib/runtime-command.ts"
-      - "scripts/lib/session-check-config.ts"
-      - "scripts/lib/session-check-throttle.ts"
-      - "scripts/lib/taskfile-tree-parse.ts"
-      - "scripts/lib/taskfile-tree.ts"
-      - "scripts/lib/tmp-file.ts"
-      - "scripts/lib/transcript-hook-rewrite.ts"
-      - "scripts/lib/transcript-recognition.ts"
-      - "scripts/lib/ts-scope.ts"
-      - "scripts/lib/version-root.ts"
-      - "scripts/lib/yaml-text.ts"
-      - "scripts/lib/build-ci/entry.ts"
-      - "scripts/lib/build-cli-matrix/run.ts"
-      - "scripts/lib/ci-cache-guard/entry.ts"
-      - "scripts/lib/ci-changeset-coverage/entry.ts"
-      - "scripts/lib/ci-parity/entry.ts"
-      - "scripts/lib/ci-parity/reference-read.ts"
-      - "scripts/lib/ci-parity/select-field.ts"
-      - "scripts/lib/ci-parity/state.ts"
-      - "scripts/lib/ci-pre-push/run.ts"
-      - "scripts/lib/framework-release/archive.ts"
-      - "scripts/lib/framework-release/extensions.ts"
-      - "scripts/lib/framework-release/git.ts"
-      - "scripts/lib/framework-release/manifest.ts"
-      - "scripts/lib/framework-release/self-contained-types.ts"
-      - "scripts/lib/framework-release/vendor.ts"
-      - "scripts/lib/governance/walk.ts"
-      - "scripts/lib/org-hooks/key.ts"
-      - "scripts/lib/org-hooks/manifest-files.ts"
-      - "scripts/lib/org-hooks/manifest.ts"
-      - "scripts/lib/org-hooks/preview.ts"
-      - "scripts/lib/org-hooks/verdict.ts"
-      - "scripts/lib/org-hooks/wiring.ts"
-      - "scripts/lib/packaging/digest.ts"
-      - "scripts/lib/packaging/tar-header.ts"
-      - "scripts/lib/packaging/tar-writer.ts"
-      - "scripts/lib/packaging/tree-walk.ts"
-      - "scripts/lib/probe-antigravity/run.ts"
-      - "scripts/lib/probe-extension-hooks/run.ts"
-      - "scripts/lib/probe-extension-mcp-token/run.ts"
-      - "scripts/lib/sync-from-upstream/run.ts"
-      - "scripts/lib/usage-dashboard/cli.js"
-      - "scripts/lib/usage-price/cli.js"
-      - "scripts/lib/usage-store/declaration.js"
-      - "scripts/lib/usage-store/journal.js"
-      - "scripts/lib/usage-store/layout.js"
-      - "scripts/lib/usage-store/ledger.js"
-      - "scripts/lib/usage-store/mcp.js"
-      - "scripts/lib/usage-store/mirror.js"
-      - "scripts/lib/usage-store/prune.js"
-      - "scripts/lib/usage-store/query.js"
-      - "scripts/lib/worktree-claim/launch-windows.ts"
-      - "scripts/lib/worktree-claim/run.ts"
-      - "scripts/lib/worktree-claim/types.ts"
-      - "scripts/tests/setup-chroma-install-reload.test.ts"
-      - "scripts/tests/setup-cli-claude-gemini-fixtures.ts"
-      - "scripts/tests/setup-cli-copilot-antigravity-fixtures.ts"
-      - "scripts/tests/setup-cli-shape-fixtures.ts"
-      - "scripts/tests/setup-flow-fixtures.ts"
-      - "scripts/tests/setup-golden-readers.ts"
-      - "scripts/tests/setup-home-link-fixtures.ts"
-      - "scripts/tests/setup-mcp-claude-gemini-fixtures.ts"
-      - "scripts/tests/setup-org-mapping-safety.test.ts"
-      - "scripts/tests/setup-org-mcp-channel-parity.test.ts"
-      - "scripts/tests/setup-org-mcp-server-check.test.ts"
-      - "scripts/tests/setup-org-mcp-shape-steps.test.ts"
-      - "scripts/tests/setup-org-mcp-shape.test.ts"
-      - "scripts/tests/setup-org-mcp-two-root.test.ts"
-      - "scripts/tests/setup-steps-agy-fixtures.ts"
-      - "scripts/tests/setup-steps-hooks-fixtures.ts"
-      - "scripts/tests/setup-steps-rules-fixtures.ts"
-      - "scripts/tests/setup-writer-stage-export.test.ts"
-      - "scripts/tests/lib/build-fixture-tree.ts"
-      - "scripts/tests/lib/capability-path-scan.ts"
-      - "scripts/tests/lib/chroma-install-harness.ts"
-      - "scripts/tests/lib/ci-reference-fixtures.ts"
-      - "scripts/tests/lib/fake-schtasks.ts"
-      - "scripts/tests/lib/fast-clock.ts"
-      - "scripts/tests/lib/gemini-settings-rig.ts"
-      - "scripts/tests/lib/golden-port-guard.ts"
-      - "scripts/tests/lib/governance-sandbox.ts"
-      - "scripts/tests/lib/guard-wiring-fixtures.ts"
-      - "scripts/tests/lib/hermetic-env.ts"
-      - "scripts/tests/lib/hostile-tar.ts"
-      - "scripts/tests/lib/launcher-rig.ts"
-      - "scripts/tests/lib/mcp-member-rows.ts"
-      - "scripts/tests/lib/mcp-neutral-rig.ts"
-      - "scripts/tests/lib/org-checkout-steps.ts"
-      - "scripts/tests/lib/org-rig.ts"
-      - "scripts/tests/lib/org-toolchain.ts"
-      - "scripts/tests/lib/production-ports.ts"
-      - "scripts/tests/lib/service-bin-stub.ts"
-      - "scripts/tests/lib/shim-env.ts"
-      - "scripts/tests/lib/tier-authored-security-rig.ts"
-      - "scripts/tests/lib/tools-rule-version.ts"
-      - "scripts/tests/lib/transcript-fixtures.ts"
-      - "scripts/tests/lib/worktree-fixtures.ts"
-      - "scripts/tests/lib/yaml-lib.ts"
-      - "ci/task-pin.json"
-      - ".gitlab-ci.yml"
-      - "Taskfile.yml"
-      - "ci/capabilities/**"
-      - "taskfiles/**"
-      - "scripts/lib/governance/taskfile-tree-guard.ts"
+      - "scripts/lib/build-components/**" # gap
+      - "scripts/lib/crewrig-cli/**" # gap
+      - "scripts/lib/extension/**" # gap
+      - "scripts/lib/format-reference/**" # gap
+      - "scripts/lib/history-import/**" # gap
+      - "scripts/lib/install/**" # gap
+      - "scripts/lib/manage/**" # gap
+      - "scripts/lib/model-mappings/**" # gap
+      - "scripts/lib/model-resolve/**" # gap
+      - "scripts/lib/service/**" # gap
+      - "scripts/lib/skill-citations/**" # gap
+      - "scripts/lib/tls-exec/**" # gap
+      - "scripts/lib/usage-capture/**" # gap
+      - "scripts/lib/usage-inventory/**" # gap
+      - "scripts/lib/yq-accessors/**" # gap
+      - "package-lock.json" # gap
+      - "scripts/build-antigravity-extension.ts" # gap
+      - "scripts/build-ci.ts" # gap
+      - "scripts/build-claude-plugin.ts" # gap
+      - "scripts/build-components.ts" # gap
+      - "scripts/build-copilot-plugin.ts" # gap
+      - "scripts/crewrig-cli.ts" # gap
+      - "scripts/doctor-mempalace.ts" # gap
+      - "scripts/hook-wiring.ts" # gap
+      - "scripts/install-antigravity-extension.ts" # gap
+      - "scripts/install-claude-plugin.ts" # gap
+      - "scripts/install-copilot-plugin.ts" # gap
+      - "scripts/install-extension.ts" # gap
+      - "scripts/manage-antigravity-component.ts" # gap
+      - "scripts/manage-claude-component.ts" # gap
+      - "scripts/manage-copilot-component.ts" # gap
+      - "scripts/manage-workspace-component.ts" # gap
+      - "scripts/mempalace-session-check.ts" # gap
+      - "scripts/prune-transcripts.ts" # gap
+      - "scripts/repair-mempalace-http.ts" # gap
+      - "scripts/session-check-hooks.ts" # gap
+      - "scripts/start-chroma-server.ts" # gap
+      - "scripts/status-mcp-server.ts" # gap
+      - "scripts/stop-mcp-server.ts" # gap
+      - "scripts/switch-mempalace-http.ts" # gap
+      - "scripts/tls-exec.ts" # gap
+      - "scripts/uninstall-mcp-daemon.ts" # gap
+      - "scripts/usage-attribute.ts" # gap
+      - "scripts/usage-backfill.ts" # gap
+      - "scripts/usage-dashboard.ts" # gap
+      - "scripts/usage-drain.ts" # gap
+      - "scripts/usage-inventory.ts" # gap
+      - "scripts/usage-mirror.ts" # gap
+      - "scripts/usage-price.ts" # gap
+      - "scripts/usage-prune.ts" # gap
+      - "scripts/usage-query.ts" # gap
+      - "scripts/usage-task.ts" # gap
+      - "scripts/worktree-claim.ts" # gap
+      - "scripts/lib/antigravity-migrate.ts" # gap
+      - "scripts/lib/component-install.ts" # gap
+      - "scripts/lib/component-overlay.ts" # gap
+      - "scripts/lib/component-resolve.ts" # gap
+      - "scripts/lib/component-roots.ts" # gap
+      - "scripts/lib/doctor-shell.ts" # gap
+      - "scripts/lib/escape-control.ts" # gap
+      - "scripts/lib/git-env.ts" # gap
+      - "scripts/lib/glob-engine.ts" # gap
+      - "scripts/lib/hook-antigravity-transcript.ts" # gap
+      - "scripts/lib/hook-antigravity-write.ts" # gap
+      - "scripts/lib/hook-antigravity.ts" # gap
+      - "scripts/lib/hook-command.ts" # gap
+      - "scripts/lib/hook-config.ts" # gap
+      - "scripts/lib/hook-descriptor.ts" # gap
+      - "scripts/lib/hook-guard-manifest.ts" # gap
+      - "scripts/lib/hook-recognition.ts" # gap
+      - "scripts/lib/hook-rewrite.ts" # gap
+      - "scripts/lib/hook-statusline.ts" # gap
+      - "scripts/lib/hook-transcript-cli.ts" # gap
+      - "scripts/lib/hook-transcript-manifest.ts" # gap
+      - "scripts/lib/jsonc.ts" # gap
+      - "scripts/lib/line-endings.ts" # gap
+      - "scripts/lib/mempalace-http-wrapper.py" # gap
+      - "scripts/lib/mempalace-pin.ts" # gap
+      - "scripts/lib/mempalace-python.ts" # gap
+      - "scripts/lib/mempalace-registration.ts" # gap
+      - "scripts/lib/mempalace_pin.py" # gap
+      - "scripts/lib/model-resolve.ts" # gap
+      - "scripts/lib/org-mcp.ts" # gap
+      - "scripts/lib/paths.ts" # gap
+      - "scripts/lib/playwright-mcp-claude.ts" # gap
+      - "scripts/lib/playwright-mcp-contract.ts" # gap
+      - "scripts/lib/playwright-mcp-shape.ts" # gap
+      - "scripts/lib/playwright-mcp.ts" # gap
+      - "scripts/lib/provenance-authored.ts" # gap
+      - "scripts/lib/provenance-carrying.ts" # gap
+      - "scripts/lib/provenance-marker.ts" # gap
+      - "scripts/lib/render-command.ts" # gap
+      - "scripts/lib/require-dependency.ts" # gap
+      - "scripts/lib/runtime-command.ts" # gap
+      - "scripts/lib/session-check-config.ts" # gap
+      - "scripts/lib/session-check-throttle.ts" # gap
+      - "scripts/lib/taskfile-tree-parse.ts" # gap
+      - "scripts/lib/taskfile-tree.ts" # gap
+      - "scripts/lib/tmp-file.ts" # gap
+      - "scripts/lib/transcript-hook-rewrite.ts" # gap
+      - "scripts/lib/transcript-recognition.ts" # gap
+      - "scripts/lib/ts-scope.ts" # gap
+      - "scripts/lib/version-root.ts" # gap
+      - "scripts/lib/yaml-text.ts" # gap
+      - "scripts/lib/build-ci/entry.ts" # gap
+      - "scripts/lib/build-cli-matrix/run.ts" # gap
+      - "scripts/lib/ci-cache-guard/entry.ts" # gap
+      - "scripts/lib/ci-changeset-coverage/entry.ts" # gap
+      - "scripts/lib/ci-parity/entry.ts" # gap
+      - "scripts/lib/ci-parity/reference-read.ts" # gap
+      - "scripts/lib/ci-parity/select-field.ts" # gap
+      - "scripts/lib/ci-parity/state.ts" # gap
+      - "scripts/lib/ci-pre-push/run.ts" # gap
+      - "scripts/lib/framework-release/archive.ts" # gap
+      - "scripts/lib/framework-release/extensions.ts" # gap
+      - "scripts/lib/framework-release/git.ts" # gap
+      - "scripts/lib/framework-release/manifest.ts" # gap
+      - "scripts/lib/framework-release/self-contained-types.ts" # gap
+      - "scripts/lib/framework-release/vendor.ts" # gap
+      - "scripts/lib/governance/walk.ts" # gap
+      - "scripts/lib/org-hooks/key.ts" # gap
+      - "scripts/lib/org-hooks/manifest-files.ts" # gap
+      - "scripts/lib/org-hooks/manifest.ts" # gap
+      - "scripts/lib/org-hooks/preview.ts" # gap
+      - "scripts/lib/org-hooks/verdict.ts" # gap
+      - "scripts/lib/org-hooks/wiring.ts" # gap
+      - "scripts/lib/packaging/digest.ts" # gap
+      - "scripts/lib/packaging/tar-header.ts" # gap
+      - "scripts/lib/packaging/tar-writer.ts" # gap
+      - "scripts/lib/packaging/tree-walk.ts" # gap
+      - "scripts/lib/probe-antigravity/run.ts" # gap
+      - "scripts/lib/probe-extension-hooks/run.ts" # gap
+      - "scripts/lib/probe-extension-mcp-token/run.ts" # gap
+      - "scripts/lib/sync-from-upstream/run.ts" # gap
+      - "scripts/lib/usage-dashboard/cli.js" # gap
+      - "scripts/lib/usage-price/cli.js" # gap
+      - "scripts/lib/usage-store/declaration.js" # gap
+      - "scripts/lib/usage-store/journal.js" # gap
+      - "scripts/lib/usage-store/layout.js" # gap
+      - "scripts/lib/usage-store/ledger.js" # gap
+      - "scripts/lib/usage-store/mcp.js" # gap
+      - "scripts/lib/usage-store/mirror.js" # gap
+      - "scripts/lib/usage-store/prune.js" # gap
+      - "scripts/lib/usage-store/query.js" # gap
+      - "scripts/lib/worktree-claim/launch-windows.ts" # gap
+      - "scripts/lib/worktree-claim/run.ts" # gap
+      - "scripts/lib/worktree-claim/types.ts" # gap
+      - "scripts/tests/setup-chroma-install-reload.test.ts" # gap
+      - "scripts/tests/setup-cli-claude-gemini-fixtures.ts" # gap
+      - "scripts/tests/setup-cli-copilot-antigravity-fixtures.ts" # gap
+      - "scripts/tests/setup-cli-shape-fixtures.ts" # gap
+      - "scripts/tests/setup-flow-fixtures.ts" # gap
+      - "scripts/tests/setup-golden-readers.ts" # gap
+      - "scripts/tests/setup-home-link-fixtures.ts" # gap
+      - "scripts/tests/setup-mcp-claude-gemini-fixtures.ts" # gap
+      - "scripts/tests/setup-org-mapping-safety.test.ts" # gap
+      - "scripts/tests/setup-org-mcp-channel-parity.test.ts" # gap
+      - "scripts/tests/setup-org-mcp-server-check.test.ts" # gap
+      - "scripts/tests/setup-org-mcp-shape-steps.test.ts" # gap
+      - "scripts/tests/setup-org-mcp-shape.test.ts" # gap
+      - "scripts/tests/setup-org-mcp-two-root.test.ts" # gap
+      - "scripts/tests/setup-steps-agy-fixtures.ts" # gap
+      - "scripts/tests/setup-steps-hooks-fixtures.ts" # gap
+      - "scripts/tests/setup-steps-rules-fixtures.ts" # gap
+      - "scripts/tests/setup-writer-stage-export.test.ts" # gap
+      - "scripts/tests/lib/build-fixture-tree.ts" # gap
+      - "scripts/tests/lib/capability-path-scan.ts" # gap
+      - "scripts/tests/lib/chroma-install-harness.ts" # gap
+      - "scripts/tests/lib/ci-reference-fixtures.ts" # gap
+      - "scripts/tests/lib/fake-schtasks.ts" # gap
+      - "scripts/tests/lib/fast-clock.ts" # gap
+      - "scripts/tests/lib/gemini-settings-rig.ts" # gap
+      - "scripts/tests/lib/golden-port-guard.ts" # gap
+      - "scripts/tests/lib/governance-sandbox.ts" # gap
+      - "scripts/tests/lib/guard-wiring-fixtures.ts" # gap
+      - "scripts/tests/lib/hermetic-env.ts" # gap
+      - "scripts/tests/lib/hostile-tar.ts" # gap
+      - "scripts/tests/lib/launcher-rig.ts" # gap
+      - "scripts/tests/lib/mcp-member-rows.ts" # gap
+      - "scripts/tests/lib/mcp-neutral-rig.ts" # gap
+      - "scripts/tests/lib/org-checkout-steps.ts" # gap
+      - "scripts/tests/lib/org-rig.ts" # gap
+      - "scripts/tests/lib/org-toolchain.ts" # gap
+      - "scripts/tests/lib/production-ports.ts" # gap
+      - "scripts/tests/lib/service-bin-stub.ts" # gap
+      - "scripts/tests/lib/shim-env.ts" # gap
+      - "scripts/tests/lib/tier-authored-security-rig.ts" # gap
+      - "scripts/tests/lib/tools-rule-version.ts" # gap
+      - "scripts/tests/lib/transcript-fixtures.ts" # gap
+      - "scripts/tests/lib/worktree-fixtures.ts" # gap
+      - "scripts/tests/lib/yaml-lib.ts" # gap
+      - "ci/task-pin.json" # gap
+      - ".gitlab-ci.yml" # gap
+      - "Taskfile.yml" # gap
+      - "ci/capabilities/**" # gap
+      - "taskfiles/**" # gap
+      - "scripts/lib/governance/taskfile-tree-guard.ts" # gap
     portability: portable
     select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/community/**", "artifacts/org/**", "config/**", "model-mappings/**", "hooks/**", "ci/capabilities/**", "ci/task-pin.json", ".gitlab-ci.yml", "Taskfile.yml"]}
     requires:

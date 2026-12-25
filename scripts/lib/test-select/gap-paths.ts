@@ -1,23 +1,50 @@
-// gap-paths.ts — edits the pull-request `paths:` of one capability in the reference text (#2431). Pure: the text,
-// the capability id and the globs to add and to remove go in; the new text comes out, or undefined when the text holds
-// no such capability. The layouts are the generated ones: the capability's `paths:` at 4 spaces, or a pull-request
-// trigger's own `paths:` at 8 spaces. A list runs on past its comments and blank lines (the generated lists carry
-// comments), and ends at the first key line. Added items are double-quoted; an existing item is matched with or without
-// quotes, and the comments of the list stay where they are.
+// gap-paths.ts — the pull-request `paths:` of one capability in the reference text (spec 0325 R21, #2431, #2599). Pure:
+// the text, the capability id and an edit go in; the new text comes out, or undefined when the text holds no such
+// capability. A path the glob gap listing generated carries the trailing comment `# gap` on its own line; a path without
+// it is hand-declared, and no edit here ever adds, removes, marks or unmarks one. The layouts are the generated ones: the
+// capability's `paths:` at 4 spaces, or a pull-request trigger's own `paths:` at 8 spaces. A list runs on past its comments
+// and blank lines, and ends at the first key line; the comments of a list stay where they are.
 
-export interface PathEdit {
-  add: readonly string[];
-  remove: readonly string[];
+/** The trailing comment that marks a generated path. */
+export const GAP_MARK = "# gap";
+
+/** One item of the list: its line index, its glob and whether it carries the mark. */
+export interface PathItem {
+  line: number;
+  glob: string;
+  marked: boolean;
+}
+
+/** The effective pull-request list of a capability: its key line, its items in file order, and the last item's line. */
+export interface PathList {
+  key: number;
+  items: PathItem[];
+  /** The index of the last line of the list (its last item, or the key when it has none). */
+  last: number;
+}
+
+/** An edit of a list: the marked items to remove (by line index) and the marked globs to insert before a line. */
+export interface ListEdit {
+  drop: readonly number[];
+  insert: readonly { before: number; glob: string }[];
 }
 
 const indentOf = (line: string): number => line.length - line.trimStart().length;
 const isItem = (line: string): boolean => /^\s*- /.test(line);
 const isBlankOrComment = (line: string): boolean => /^\s*(#.*)?$/.test(line);
 
-/**
- * The index of the last item of the list under the key line `key`, or `key` when it has none. Items are the lines
- * indented deeper than the key that start with a dash; comments and blank lines inside the list do not end it.
- */
+/** The glob of an item line: its quoted or bare value, without the dash and the trailing comment. */
+export function globOf(line: string): string {
+  const raw = line.trim().slice(2).trim();
+  const quoted = /^(["'])(.*?)\1/.exec(raw);
+  if (quoted) return quoted[2] as string;
+  return raw.replace(/\s+#.*$/, "").trim();
+}
+
+/** True when the item line carries the `# gap` mark at its end. */
+export const isMarkedLine = (line: string): boolean => /\s#\s*gap\s*$/.test(line);
+
+/** The index of the last line of the list under the key line `key` (its last item, or `key` when it has none). */
 function listEnd(lines: readonly string[], key: number): number {
   const keyIndent = indentOf(lines[key] ?? "");
   let last = key;
@@ -28,14 +55,6 @@ function listEnd(lines: readonly string[], key: number): number {
     last = i;
   }
   return last;
-}
-
-/** The number of items of the list under the key line `key`. */
-function itemCount(lines: readonly string[], key: number): number {
-  const end = listEnd(lines, key);
-  let n = 0;
-  for (let i = key + 1; i <= end; i++) if (isItem(lines[i] ?? "")) n += 1;
-  return n;
 }
 
 /**
@@ -55,38 +74,70 @@ function effectiveKey(lines: readonly string[], start: number, end: number): num
     let own: number | undefined;
     for (let k = i + 1; k < stop; k++) if (/^ {8}paths:\s*$/.test(lines[k] ?? "")) own = k;
     const key = own ?? capKey;
-    if (key !== undefined && itemCount(lines, key) > 0) chosen = key;
+    const hasItems = key !== undefined && listEnd(lines, key) > key;
+    if (key !== undefined && hasItems) chosen = key;
   }
   return chosen;
 }
 
-/** The text of a list item without its dash and quotes. */
-function valueOf(line: string): string {
-  const raw = line.trim().slice(2).trim();
-  const quoted = /^(["'])(.*)\1$/.exec(raw);
-  return quoted ? (quoted[2] as string) : raw;
-}
-
-/** The new text of capability `id` with `edit` applied to its pull-request `paths:`, or undefined when `id` is absent. */
-export function editPaths(text: string, id: string, edit: PathEdit): string | undefined {
+/** The effective pull-request list of capability `id` in `text`, or undefined when the text has no such list. */
+export function pathListOf(text: string, id: string): PathList | undefined {
   const lines = text.split("\n");
   const start = lines.findIndex((l) => l === `  - id: ${id}`);
   if (start < 0) return undefined;
   let end = start + 1;
   while (end < lines.length && !/^ {2}- id: /.test(lines[end] ?? "")) end += 1;
   const key = effectiveKey(lines, start, end);
-  if (key === undefined) throw new Error(`${id}: no pull-request paths: to edit`);
-  for (const g of edit.add)
-    if (/["'\n]/.test(g)) throw new Error(`${id}: the glob ${g} holds a quote`);
+  if (key === undefined) return undefined;
   const last = listEnd(lines, key);
-  const body = lines.slice(key + 1, last + 1);
-  const removing = new Set(edit.remove);
-  const kept = body.filter((l) => !(isItem(l) && removing.has(valueOf(l))));
-  const firstItem = body.find(isItem);
+  const items: PathItem[] = [];
+  for (let i = key + 1; i <= last; i++) {
+    const line = lines[i] ?? "";
+    if (isItem(line)) items.push({ line: i, glob: globOf(line), marked: isMarkedLine(line) });
+  }
+  return { key, items, last };
+}
+
+/**
+ * The text with `edit` applied to the effective pull-request list of `id`, or undefined when `id` has none. A dropped
+ * line is one of the list's marked items; an inserted glob is written as a marked item, at the indentation of the list's
+ * first item. Lines are placed by their original index, so the inserts of one line keep the order they were given in.
+ */
+export function editList(text: string, id: string, edit: ListEdit): string | undefined {
+  const lines = text.split("\n");
+  const list = pathListOf(text, id);
+  if (list === undefined) return undefined;
+  for (const d of edit.drop) {
+    const item = list.items.find((it) => it.line === d);
+    if (item === undefined || !item.marked)
+      throw new Error(`${id}: line ${d + 1} is not a marked path of the list`);
+  }
+  for (const ins of edit.insert)
+    if (/["'\n]/.test(ins.glob)) throw new Error(`${id}: the glob ${ins.glob} holds a quote`);
+  const first = list.items[0];
   const indent =
-    firstItem !== undefined
-      ? " ".repeat(indentOf(firstItem))
-      : " ".repeat(indentOf(lines[key] ?? "") + 2);
-  const added = edit.add.map((g) => `${indent}- "${g}"`);
-  return [...lines.slice(0, key + 1), ...kept, ...added, ...lines.slice(last + 1)].join("\n");
+    first !== undefined ? indentOf(lines[first.line] ?? "") : indentOf(lines[list.key] ?? "") + 2;
+  const drop = new Set(edit.drop);
+  const out: string[] = [];
+  const bucket = (at: number): void => {
+    for (const ins of edit.insert)
+      if (ins.before === at) out.push(`${" ".repeat(indent)}- "${ins.glob}" ${GAP_MARK}`);
+  };
+  for (let i = 0; i < lines.length; i++) {
+    bucket(i);
+    if (!drop.has(i)) out.push(lines[i] as string);
+  }
+  bucket(lines.length);
+  return out.join("\n");
+}
+
+/**
+ * The text with `glob` added to the end of the effective pull-request list of `id` as a generated path (the mark
+ * included), or undefined when the text holds no such capability. A list with no pull-request paths throws.
+ */
+export function addMarked(text: string, id: string, glob: string): string | undefined {
+  if (!text.split("\n").includes(`  - id: ${id}`)) return undefined;
+  const list = pathListOf(text, id);
+  if (list === undefined) throw new Error(`${id}: no pull-request paths to add to`);
+  return editList(text, id, { drop: [], insert: [{ before: list.last + 1, glob }] });
 }

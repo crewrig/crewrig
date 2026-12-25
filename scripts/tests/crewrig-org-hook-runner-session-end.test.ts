@@ -10,6 +10,7 @@ import { after, describe, test } from "node:test";
 import {
   CLIS,
   digestOf,
+  HANG_TIMEOUT,
   makeCopy,
   markerOf,
   probeEnv,
@@ -22,15 +23,28 @@ after(() => removeTmp(tmp));
 
 const payload = (): string => JSON.stringify({ session_id: "s9", sessionId: "s9", cwd: tmp });
 
-const FAILURES = [
+interface Failure {
+  readonly name: string;
+  readonly mode: string;
+  readonly cause: string;
+  /** The manifest timeout of the case; the fixture default when absent. */
+  readonly timeout?: number;
+}
+
+const FAILURES: readonly Failure[] = [
   { name: "exits with a status", mode: "throw", cause: "it exited with status 3" },
-  { name: "times out", mode: "hang", cause: "timed out after 1 s" },
+  {
+    name: "times out",
+    mode: "hang",
+    timeout: HANG_TIMEOUT,
+    cause: `timed out after ${HANG_TIMEOUT} s`,
+  },
   {
     name: "has an altered copy",
     mode: "allow",
     cause: "the installed copy does not match its digest",
   },
-] as const;
+];
 
 const IGNORED = ["garbage", "deny"] as const;
 
@@ -38,7 +52,9 @@ describe("session-end: the session is never changed", { concurrency: 8 }, () => 
   for (const cli of CLIS) {
     for (const failure of FAILURES) {
       test(`${cli}: a script that ${failure.name} is one line, exit 0, and no output`, async () => {
-        const copy = makeCopy(path.join(tmp, `end-${failure.mode}`), cli, { timeout: 1 });
+        const copy = makeCopy(path.join(tmp, `end-${failure.mode}`), cli, {
+          timeout: failure.timeout ?? 10,
+        });
         const marker = path.join(tmp, `end-${failure.mode}-${cli}.log`);
         const digest = digestOf(copy);
         if (failure.mode === "allow") {

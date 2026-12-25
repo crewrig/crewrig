@@ -132,7 +132,7 @@ function manyDirs(n: number): { files: string[]; text: Record<string, string>; c
   return {
     files: Object.keys(text),
     text,
-    cap: { id: "cap", paths: [entry], reads: [], entries: [entry] },
+    cap: { id: "cap", paths: [entry], marked: [], reads: [], entries: [entry] },
   };
 }
 
@@ -193,6 +193,7 @@ function twoEntries(): { files: string[]; text: Record<string, string>; members:
   const member = (id: string, entry: string): CapInput => ({
     id,
     paths: ["scripts/tests/base.test.ts"],
+    marked: [],
     reads: [],
     entries: [entry],
   });
@@ -244,7 +245,7 @@ test("a shard group with one class B member is class B for every member, and add
     return {
       files: Object.keys(text),
       text,
-      cap: { id: "", paths: [entry], reads: [], entries: [entry] },
+      cap: { id: "", paths: [entry], marked: [], reads: [], entries: [entry] },
     };
   };
   const big = dirsOf("scripts/tests/big.test.ts", "b", A_MAX_LINES + 1);
@@ -288,6 +289,7 @@ test("R17 companions: a list that names the root Taskfile gets the companions it
     id: "reader",
     // taskfiles/** is named literally; scripts/lib/** covers taskfile-tree.ts by glob only (the R17 test reads literals).
     paths: ["scripts/tests/base.test.ts", "taskfiles/**", "scripts/lib/**"],
+    marked: [],
     reads: [ROOT_TASKFILE],
     entries: [],
   };
@@ -333,6 +335,7 @@ test("class S: a scans directive of a closure file is added unless the paths cov
   const cap: CapInput = {
     id: "scan-cap",
     paths: [suite, "scripts/lib/monorepo-release/y.ts"],
+    marked: [],
     reads: [],
     entries: [suite],
   };
@@ -368,7 +371,7 @@ test("class S: a waived (capability, glob) pair adds no path, and a plan without
   };
   const files = Object.keys(text);
   const ctx = createEdgeContext(files, (f) => text[f], []);
-  const cap: CapInput = { id: "c", paths: [suite], reads: [], entries: [suite] };
+  const cap: CapInput = { id: "c", paths: [suite], marked: [], reads: [], entries: [suite] };
   const account = (waivers: ScanWaiver[]) =>
     accountScans({
       files,
@@ -410,6 +413,7 @@ test("class B: a directory whose cover reaches 75% becomes `dir/**`; one below i
   const cap: CapInput = {
     id: "cls-b",
     paths: [entry, "t/m1.ts", "t/m2.ts", "t/m3.ts"],
+    marked: [],
     reads: [],
     entries: [entry],
   };

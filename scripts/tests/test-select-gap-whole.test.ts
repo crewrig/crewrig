@@ -1,8 +1,9 @@
 // Spec 0325 R16, #2477, acceptance (i) to (v): `test-select-replay.ts --gap-globs --check` over mkdtemp git repositories
 // (CLI, REPO_DIR) fails while `pendingWildcardReads` holds a pair and on a stale `wholeTreeReads` entry, and passes on a
 // valid one; a walk asserted on a hard-coded count keeps its glob in the paths; on the real tree every narrowed row of the
-// audit cites file:line. The globs of the fixtures are built from parts, never as a rooted wildcard literal of this file
-// (gap-wild.ts reads those as class W).
+// audit cites file:line, and the closure files that check-test-select does not select are exactly two named hooks under
+// `extensions/` (spec 0325 R21 (e)). The globs of the fixtures are built from parts, never as a rooted wildcard literal of
+// this file (gap-wild.ts reads those as class W).
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -10,6 +11,9 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
+import { pathListOf } from "../lib/test-select/gap-paths.ts";
+import { closuresOf } from "../lib/test-select/gap-run.ts";
+import { globToRegExp } from "../lib/glob-engine.ts";
 import { checkWholeTreeReads, parseWholeTreeReads } from "../lib/test-select/gap-whole.ts";
 import { baseFiles, capEntry, makeRepo, plainEnv, reference } from "./lib/test-select-fixtures.ts";
 
@@ -190,4 +194,37 @@ test("(v) on the real tree, every row of the narrowed-reads audit cites file:lin
 
   assert.ok(rows.length > 0, "the audit has rows");
   for (const row of rows) assert.match(row, /[\w./-]+\.(ts|js|mjs|sh|py|yml):\d+/, row);
+});
+
+// The two exceptions to spec 0325 R21 (e): the hook loggers under `extensions/` are not selected by check-test-select. The
+// `extension` class of ci/ci-budget.yml is at its maximum, which R21 (e) does not raise, so the glob that would select them is
+// not added to the paths. The list is exact and sorted: a third unselected file fails the test, and so does a name that is no
+// longer an unselected closure file.
+const UNSELECTED_EXCEPTIONS = [
+  "extensions/core/hello-world/hooks/prompt-logger.ts",
+  "extensions/core/hello-world/hooks/shell-logger.ts",
+];
+
+// Spec 0325 R21 (e): a change to any closure file of any capability selects check-test-select, so the check that reads the
+// closures runs whenever they move. The paths are read as the pull-request list of the capability.
+test("(real tree) the closure files that check-test-select does not select are exactly the two named exceptions (spec 0325 R21 (e))", () => {
+  const text = fs.readFileSync(
+    path.join(ROOT, "ci", "capabilities", "governance-former-gate.yml"),
+    "utf8",
+  );
+  const list = pathListOf(text, "check-test-select");
+  assert.ok(
+    list !== undefined && list.items.length > 0,
+    "check-test-select has pull-request paths",
+  );
+  const selectors = list.items.map((it) => globToRegExp(it.glob));
+  const unselected = new Set<string>();
+  for (const [, files] of closuresOf(ROOT))
+    for (const f of files) if (!selectors.some((re) => re.test(f))) unselected.add(f);
+  const found = [...unselected].sort();
+  assert.deepEqual(
+    found,
+    UNSELECTED_EXCEPTIONS,
+    `closure files that check-test-select leaves out: ${found.join(", ") || "none"} (the named exceptions: ${UNSELECTED_EXCEPTIONS.join(", ")}); add the file to the paths, or take a decision on spec 0325 R21 (e)`,
+  );
 });

@@ -31,8 +31,8 @@ capabilities:
       - "scripts/lib/glob-engine.ts"
       - "scripts/lib/ci-parity/**"
       - "scripts/lib/yq-accessors/**"
-      - "package-lock.json"
-      - "scripts/lib/framework-release/vendor.ts"
+      - "package-lock.json" # gap
+      - "scripts/lib/framework-release/vendor.ts" # gap
     portability: portable
     changeset-gated: true
     # node@24: the guard oracle below runs through the shim, which execs the TypeScript guard; on a Node.js below 24 the
@@ -65,11 +65,11 @@ capabilities:
       - "scripts/tests/**"
       - "hooks/mempalace-transcript.ts"
       - "hooks/usage-capture.ts"
-      - "scripts/**"
-      - "package-lock.json"
-      - "hooks/antigravity-statusline-shim.ts"
-      - "hooks/org-hook-runner.cjs"
-      - "hooks/worktree-git-guard.ts"
+      - "scripts/**" # gap
+      - "package-lock.json" # gap
+      - "hooks/antigravity-statusline-shim.ts" # gap
+      - "hooks/org-hook-runner.cjs" # gap
+      - "hooks/worktree-git-guard.ts" # gap
     portability: portable
     changeset-gated: true
     requires:
@@ -180,41 +180,41 @@ capabilities:
       - ".github/workflows/_ci-governance.yml"
       - "ci/capabilities/**"
       - "scripts/lib/governance/**"
-      - "scripts/lib/build-components/**"
-      - "scripts/lib/model-resolve/**"
-      - "scripts/lib/skill-citations/**"
-      - "scripts/build-ci.ts"
-      - "scripts/build-components.ts"
-      - "scripts/lib/component-resolve.ts"
-      - "scripts/lib/escape-control.ts"
-      - "scripts/lib/git-env.ts"
-      - "scripts/lib/line-endings.ts"
-      - "scripts/lib/model-resolve.ts"
-      - "scripts/lib/paths.ts"
-      - "scripts/lib/provenance-carrying.ts"
-      - "scripts/lib/provenance-marker.ts"
-      - "scripts/lib/render-command.ts"
-      - "scripts/lib/require-dependency.ts"
-      - "scripts/lib/tmp-file.ts"
-      - "scripts/lib/yaml-text.ts"
-      - "scripts/lib/build-ci/check.ts"
-      - "scripts/lib/ci-parity/reference-read.ts"
-      - "scripts/lib/ci-parity/select-field.ts"
-      - "scripts/lib/ci-parity/state.ts"
-      - "scripts/lib/ci-paths-gate/reference.ts"
-      - "scripts/lib/crewrig-cli/author/check.ts"
-      - "scripts/lib/docs-index/check.ts"
-      - "scripts/lib/format-reference/generate.ts"
-      - "scripts/lib/format-reference/markers.ts"
-      - "scripts/lib/format-reference/self-contained.ts"
-      - "scripts/lib/framework-release/vendor.ts"
-      - "scripts/lib/yq-accessors/index.ts"
-      - "scripts/lib/yq-accessors/load.ts"
-      - "scripts/lib/yq-accessors/render.ts"
-      - "scripts/tests/lib/build-fixture-tree.ts"
-      - "scripts/tests/lib/ci-reference-fixtures.ts"
-      - "scripts/tests/lib/governance-sandbox.ts"
-      - "scripts/tests/lib/yaml-lib.ts"
+      - "scripts/lib/build-components/**" # gap
+      - "scripts/lib/model-resolve/**" # gap
+      - "scripts/lib/skill-citations/**" # gap
+      - "scripts/build-ci.ts" # gap
+      - "scripts/build-components.ts" # gap
+      - "scripts/lib/component-resolve.ts" # gap
+      - "scripts/lib/escape-control.ts" # gap
+      - "scripts/lib/git-env.ts" # gap
+      - "scripts/lib/line-endings.ts" # gap
+      - "scripts/lib/model-resolve.ts" # gap
+      - "scripts/lib/paths.ts" # gap
+      - "scripts/lib/provenance-carrying.ts" # gap
+      - "scripts/lib/provenance-marker.ts" # gap
+      - "scripts/lib/render-command.ts" # gap
+      - "scripts/lib/require-dependency.ts" # gap
+      - "scripts/lib/tmp-file.ts" # gap
+      - "scripts/lib/yaml-text.ts" # gap
+      - "scripts/lib/build-ci/check.ts" # gap
+      - "scripts/lib/ci-parity/reference-read.ts" # gap
+      - "scripts/lib/ci-parity/select-field.ts" # gap
+      - "scripts/lib/ci-parity/state.ts" # gap
+      - "scripts/lib/ci-paths-gate/reference.ts" # gap
+      - "scripts/lib/crewrig-cli/author/check.ts" # gap
+      - "scripts/lib/docs-index/check.ts" # gap
+      - "scripts/lib/format-reference/generate.ts" # gap
+      - "scripts/lib/format-reference/markers.ts" # gap
+      - "scripts/lib/format-reference/self-contained.ts" # gap
+      - "scripts/lib/framework-release/vendor.ts" # gap
+      - "scripts/lib/yq-accessors/index.ts" # gap
+      - "scripts/lib/yq-accessors/load.ts" # gap
+      - "scripts/lib/yq-accessors/render.ts" # gap
+      - "scripts/tests/lib/build-fixture-tree.ts" # gap
+      - "scripts/tests/lib/ci-reference-fixtures.ts" # gap
+      - "scripts/tests/lib/governance-sandbox.ts" # gap
+      - "scripts/tests/lib/yaml-lib.ts" # gap
     portability: portable
     changeset-gated: true
     requires:
@@ -275,11 +275,11 @@ capabilities:
       - ".github/workflows/build.yml"
       - ".github/workflows/_ci-governance.yml"
       - "ci/capabilities/governance-ci2.yml"
-      - "scripts/lib/git-env.ts"
-      - "scripts/lib/framework-release/publish.ts"
-      - "scripts/lib/monorepo-release/scratch.ts"
-      - "scripts/lib/rules-split-ab/scratch.ts"
-      - "scripts/tests/lib/differential-guard.ts"
+      - "scripts/lib/git-env.ts" # gap
+      - "scripts/lib/framework-release/publish.ts" # gap
+      - "scripts/lib/monorepo-release/scratch.ts" # gap
+      - "scripts/lib/rules-split-ab/scratch.ts" # gap
+      - "scripts/tests/lib/differential-guard.ts" # gap
     portability: portable
     changeset-gated: true
     requires:
@@ -335,7 +335,7 @@ capabilities:
       - "scripts/lib/governance/taskfile-tree-guard.ts"
       - "scripts/build-ci.ts"
       - "scripts/lib/**"
-      - "package-lock.json"
+      - "package-lock.json" # gap
     portability: portable
     requires:
       runtime: node@24
@@ -370,7 +370,7 @@ capabilities:
       - "scripts/build-ci.ts"
       - "scripts/lib/**"
       - "scripts/check-ci-parity.ts"
-      - "package-lock.json"
+      - "package-lock.json" # gap
     portability: portable
     requires:
       runtime: node@24
@@ -400,23 +400,23 @@ capabilities:
       - ".github/workflows/build.yml"
       - ".github/workflows/_ci-governance.yml"
       - "ci/capabilities/governance-ci2.yml"
-      - "scripts/lib/ci-cache-guard/**"
-      - "package-lock.json"
-      - "scripts/ci-cache-guard.ts"
-      - "scripts/lib/glob-engine.ts"
-      - "scripts/lib/node-floor-guard.js"
-      - "scripts/lib/taskfile-tree-parse.ts"
-      - "scripts/lib/taskfile-tree.ts"
-      - "scripts/lib/ci-parity/reference-read.ts"
-      - "scripts/lib/ci-parity/select-field.ts"
-      - "scripts/lib/ci-parity/state.ts"
-      - "scripts/lib/ci-paths-gate/reference.ts"
-      - "scripts/lib/framework-release/vendor.ts"
-      - "scripts/lib/governance/report.ts"
-      - "scripts/lib/yq-accessors/index.ts"
-      - "scripts/lib/yq-accessors/load.ts"
-      - "scripts/lib/yq-accessors/render.ts"
-      - "scripts/tests/lib/fast-clock.ts"
+      - "scripts/lib/ci-cache-guard/**" # gap
+      - "package-lock.json" # gap
+      - "scripts/ci-cache-guard.ts" # gap
+      - "scripts/lib/glob-engine.ts" # gap
+      - "scripts/lib/node-floor-guard.js" # gap
+      - "scripts/lib/taskfile-tree-parse.ts" # gap
+      - "scripts/lib/taskfile-tree.ts" # gap
+      - "scripts/lib/ci-parity/reference-read.ts" # gap
+      - "scripts/lib/ci-parity/select-field.ts" # gap
+      - "scripts/lib/ci-parity/state.ts" # gap
+      - "scripts/lib/ci-paths-gate/reference.ts" # gap
+      - "scripts/lib/framework-release/vendor.ts" # gap
+      - "scripts/lib/governance/report.ts" # gap
+      - "scripts/lib/yq-accessors/index.ts" # gap
+      - "scripts/lib/yq-accessors/load.ts" # gap
+      - "scripts/lib/yq-accessors/render.ts" # gap
+      - "scripts/tests/lib/fast-clock.ts" # gap
     portability: portable
     changeset-gated: true
     requires:
@@ -444,14 +444,14 @@ capabilities:
       - ".github/workflows/build.yml"
       - ".github/workflows/_ci-governance.yml"
       - "ci/capabilities/governance-ci2.yml"
-      - "package-lock.json"
-      - "scripts/lib/node-floor-guard.js"
-      - "scripts/lib/taskfile-tree-parse.ts"
-      - "scripts/lib/taskfile-tree.ts"
-      - "scripts/lib/framework-release/vendor.ts"
-      - "scripts/lib/yq-accessors/index.ts"
-      - "scripts/lib/yq-accessors/load.ts"
-      - "scripts/lib/yq-accessors/render.ts"
+      - "package-lock.json" # gap
+      - "scripts/lib/node-floor-guard.js" # gap
+      - "scripts/lib/taskfile-tree-parse.ts" # gap
+      - "scripts/lib/taskfile-tree.ts" # gap
+      - "scripts/lib/framework-release/vendor.ts" # gap
+      - "scripts/lib/yq-accessors/index.ts" # gap
+      - "scripts/lib/yq-accessors/load.ts" # gap
+      - "scripts/lib/yq-accessors/render.ts" # gap
     portability: portable
     changeset-gated: true
     requires:

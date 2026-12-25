@@ -214,11 +214,11 @@ capabilities:
       - ".github/skills/**"
       - "tests/e2e/lib/llm_judge_drivers/**"
       - "tests/e2e/lib/llm_judge.ts"
-      - "docs/cli-matrix.md"
-      - "ci/task-pin.json"
-      - "ci/capabilities/**"
-      - "docs/cli-matrix/**"
-      - ".claude/skills/**"
+      - "docs/cli-matrix.md" # gap
+      - "ci/task-pin.json" # gap
+      - "ci/capabilities/**" # gap
+      - "docs/cli-matrix/**" # gap
+      - ".claude/skills/**" # gap
     portability: specific
     exception:
       engine: github-actions

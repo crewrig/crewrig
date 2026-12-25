@@ -145,14 +145,14 @@ capabilities:
       - "config/**"
       - "model-mappings/**"
       - "templates/**"
-      - "tests/e2e/lib/assert.ts"
-      - "tests/e2e/lib/ere.ts"
-      - "tests/e2e/lib/exec.ts"
-      - "tests/e2e/lib/mask_command.ts"
-      - "tests/e2e/lib/probe_a_resolve.ts"
-      - "tests/e2e/lib/probe_b_resolve.ts"
-      - "tests/e2e/lib/probe_c_resolve.ts"
-      - "tests/e2e/lib/toml_subset.ts"
+      - "tests/e2e/lib/assert.ts" # gap
+      - "tests/e2e/lib/ere.ts" # gap
+      - "tests/e2e/lib/exec.ts" # gap
+      - "tests/e2e/lib/mask_command.ts" # gap
+      - "tests/e2e/lib/probe_a_resolve.ts" # gap
+      - "tests/e2e/lib/probe_b_resolve.ts" # gap
+      - "tests/e2e/lib/probe_c_resolve.ts" # gap
+      - "tests/e2e/lib/toml_subset.ts" # gap
     portability: specific
     exception:
       engine: github-actions
@@ -210,9 +210,9 @@ capabilities:
       - "artifacts/**"
       - "tests/e2e/lib/llm_judge_drivers/**"
       - "tests/e2e/lib/llm_judge.ts"
-      - "ci/task-pin.json"
-      - ".gitlab-ci.yml"
-      - "ci/capabilities/**"
+      - "ci/task-pin.json" # gap
+      - ".gitlab-ci.yml" # gap
+      - "ci/capabilities/**" # gap
     portability: specific
     exception:
       engine: github-actions

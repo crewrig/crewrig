@@ -73,7 +73,6 @@ test("a file that declares scans is accounted for, whatever its paths", () => {
 
   assert.deepEqual(out.findings, []);
   assert.deepEqual(out.derived.get("cap"), [{ glob: DOCS, file: SUITE }]);
-  assert.deepEqual(out.declared, [{ file: SUITE, globs: [DOCS], capabilities: ["cap"] }]);
 });
 
 test("a token in a comment only is not an enumerator, so the file needs no declaration", () => {
@@ -296,7 +295,7 @@ test("c3-a: a waiver of a hand entry is live; the same pair without a waiver is 
 test("the account of a plan that reads no scans is empty", () => {
   const out = emptyScanAccount();
 
-  assert.deepEqual([out.findings, out.uncovered, out.declared], [[], [], []]);
+  assert.deepEqual([out.findings, out.uncovered], [[], []]);
   assert.equal(out.waived("c", "g"), false);
 });
 

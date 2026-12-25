@@ -119,7 +119,7 @@ function planOf(hand: { id: string; file: string }, reads: string[]) {
   const suite = "scripts/tests/hand.test.ts";
   const text: Record<string, string> = { [suite]: "export {};\n", [hand.file]: "x\n" };
   const files = Object.keys(text);
-  const cap: CapInput = { id: hand.id, paths: [suite], reads, entries: [suite] };
+  const cap: CapInput = { id: hand.id, paths: [suite], marked: [], reads, entries: [suite] };
   const plan = planGapGlobs({
     files,
     ctx: createEdgeContext(files, (f) => text[f], []),

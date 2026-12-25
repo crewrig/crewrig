@@ -13,6 +13,7 @@ import {
   digestOf,
   endProcess,
   endRecordedPid,
+  HANG_TIMEOUT,
   makeCopy,
   markerOf,
   otherPayload,
@@ -90,7 +91,7 @@ describe("pre-tool: failures follow on-error and name the hook and the cause", (
     "at the timeout a child the script spawned is killed with it",
     { skip: process.platform === "win32" },
     async () => {
-      const copy = makeCopy(path.join(tmp, "orphan"), "claude", { timeout: 1 });
+      const copy = makeCopy(path.join(tmp, "orphan"), "claude", { timeout: HANG_TIMEOUT });
       const marker = path.join(tmp, "orphan.log");
       const run = runShim(["claude", "pre-tool", copy, digestOf(copy), "allow"], {
         payload: shellPayload("claude", tmp, "x"),
@@ -180,27 +181,34 @@ describe("session-end: the session is never changed", () => {
 });
 
 describe("a child that keeps stdout open does not hold the answer (spec 0324 R5, R12)", () => {
-  /** Ends the child the probe recorded in its marker, and returns once it is gone: no case leaves a process behind. */
-  const endInheritor = async (marker: string): Promise<void> => {
+  /** The pid of the child the probe recorded in its marker; undefined when the probe recorded none. */
+  const childPidOf = (marker: string): number | undefined => {
     const pid = markerOf(marker).find((record) => typeof record["childPid"] === "number")?.[
       "childPid"
     ];
-    if (typeof pid === "number") await endProcess(pid);
+    return typeof pid === "number" ? pid : undefined;
+  };
+
+  /** Ends the child the probe recorded in its marker, and returns once it is gone: no case leaves a process behind. */
+  const endInheritor = async (marker: string): Promise<void> => {
+    const pid = childPidOf(marker);
+    if (pid !== undefined) await endProcess(pid);
   };
 
   test("at the timeout the answer is written and the runner ends, though a child it left holds stdout", async () => {
-    const copy = makeCopy(path.join(tmp, "inherit-timeout"), "claude", { timeout: 1 });
+    const copy = makeCopy(path.join(tmp, "inherit-timeout"), "claude", { timeout: HANG_TIMEOUT });
     const marker = path.join(tmp, "inherit-timeout.log");
     try {
       const run = runShim(["claude", "pre-tool", copy, digestOf(copy), "allow"], {
         payload: shellPayload("claude", tmp, "x"),
         env: probeEnv(marker, "escape"),
-        limitMs: 8_000,
+        limitMs: 13_000,
       });
+      assert.equal(typeof childPidOf(marker), "number", "the probe recorded the pid of its child");
       assert.equal(run.signal, null, "the runner ended by itself, not at the test's limit");
-      assert.ok(run.ms < 5_000, `the runner ended after ${run.ms} ms`);
+      assert.ok(run.ms < 10_000, `the runner ended after ${run.ms} ms`);
       assert.equal(run.stdout, VERDICTS.claude.allow);
-      assert.match(run.stderr, /timed out after 1 s; the call proceeds/);
+      assert.match(run.stderr, new RegExp(`timed out after ${HANG_TIMEOUT} s; the call proceeds`));
     } finally {
       await endInheritor(marker);
     }

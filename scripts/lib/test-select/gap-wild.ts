@@ -40,7 +40,7 @@ const cmp = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 
 /**
  * The wildcard literals of the files, aggregated by file, kind and value, sorted. No line number is kept: a comment inserted
- * above a literal moves it, and the record must not change for that (gap-record.ts). Two equal literals in one file are one
+ * above a literal moves it, and the plan must not change for that (test-select-gap-reads.test.ts). Two equal literals in one file are one
  * site with a count.
  */
 export function wildSitesOf(

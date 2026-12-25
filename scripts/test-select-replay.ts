@@ -9,9 +9,12 @@
 //   --write        write the table into the R11(b) section of docs/test-selection.md, and the R14 acceptance proof into
 //                  docs/test-selection/r14-proof.txt
 //   --gaps         print the R14 gap listing of the four capabilities (gaps.ts gapListing, for #2431); not written
-//   --gap-globs    the #2431 glob gap listing (gap-run.ts): with --write, the proof docs/test-selection/glob-gap-proof.txt and
-//                  the glob gap ledger of docs/test-selection.md; with --check, exit 1 when either is stale or an override
-//                  of docs/test-selection/edge-overrides.txt meets no call window; no git fetch, no replay rows
+//   --gap-globs    the glob gap listing (gap-run.ts, spec 0325 R21): the paths of each capability are checked against what its
+//                  closure, reads, scans and checks need; a generated path carries `# gap` in its capability file. --check
+//                  exits 1 on uncovered-path, unneeded-path or any other finding; --write edits only the units with a finding
+//                  (and the glob gap ledger of docs/test-selection.md); --write --replan [<capability>] makes the generated
+//                  paths equal to the full plan; --explain [<capability>] prints the class and provenance of each path. No
+//                  git fetch, no replay rows
 // REPO_DIR overrides the repository root. Run `git fetch origin` first: the history must hold origin/main at least as
 // new as the newest row, and the base branches of the pull_request rows; the base tip of a pull_request row is read from
 // its base branch at the run's creation time.
@@ -60,6 +63,7 @@ import {
   type RowResult,
 } from "./lib/test-select/replay-table.ts";
 import { loadTaskfileTree } from "./lib/taskfile-tree.ts";
+import { parseGapArgs } from "./lib/test-select/gap-args.ts";
 import { runGapGlobs } from "./lib/test-select/gap-run.ts";
 
 const repo = process.env["REPO_DIR"] || path.resolve(import.meta.dirname, "..");
@@ -191,11 +195,14 @@ function writeSection(md: string): void {
 
 function main(): number {
   const args = process.argv.slice(2);
-  if (args.includes("--gap-globs"))
-    return runGapGlobs(
-      repo,
-      args.includes("--write") ? "write" : args.includes("--check") ? "check" : "print",
-    );
+  if (args.includes("--gap-globs")) {
+    const req = parseGapArgs(args);
+    if ("error" in req) {
+      process.stderr.write(`test-select-replay --gap-globs: ${req.error}\n`);
+      return 2;
+    }
+    return runGapGlobs(repo, req);
+  }
   const check = args.includes("--check");
   const write = args.includes("--write");
   const gaps = args.includes("--gaps");

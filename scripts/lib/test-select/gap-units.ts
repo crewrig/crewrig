@@ -43,10 +43,10 @@ export function uniqueBy<T>(items: readonly T[], key: (item: T) => string): T[] 
 }
 
 /**
- * The companions a list adds when it names the root Taskfile: each one the capability's own `paths:` does not name
- * literally (the R17 test reads the literal strings), and the list does not already add. Empty without the root.
+ * The companions that a list naming the root Taskfile needs: each one its `paths:` do not name literally (the R17 test
+ * reads the literal strings). Empty when the list does not name the root (`rootNamed` is false).
  */
-export function companionsFor(names: readonly string[], ownPaths: readonly string[]): string[] {
-  if (!names.includes(ROOT_TASKFILE)) return [];
-  return R17_COMPANIONS.filter((c) => !ownPaths.includes(c) && !names.includes(c));
+export function companionsFor(rootNamed: boolean, paths: readonly string[]): string[] {
+  if (!rootNamed) return [];
+  return R17_COMPANIONS.filter((c) => !paths.includes(c));
 }

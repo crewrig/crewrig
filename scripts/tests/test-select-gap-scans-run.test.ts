@@ -67,18 +67,19 @@ test("(i) a scans glob the paths miss fails --check, --write records class S, th
   assert.match(read(repo, CAPS), /- "docs\/\*\*"/);
 });
 
-test("(i) the class S entry names the declaring file, with no line number and no file count", () => {
+test("(i) the class S path is marked, and --explain names the declaring file, with no line number and no file count", () => {
   const repo = fixture({ [SUITE]: suite(directive(DOCS)) });
 
-  run(repo, "--write");
-  const line = read(repo, PROOF)
-    .split("\n")
-    .find((l) => l.includes("class S, scan declared by"));
+  assert.equal(run(repo, "--write").status, 0);
+  assert.match(read(repo, CAPS), new RegExp(`- "${DOCS.replace("**", "\\*\\*")}" # gap`));
+  const ex = run(repo, "--explain", "lin-a");
+  const line = ex.out.split("\n").find((l) => l.startsWith(`S ${DOCS} | `));
 
-  assert.ok(line !== undefined, read(repo, PROOF));
-  assert.ok(line.includes(`class S, scan declared by ${SUITE} (spec 0325 R15)`), line);
-  assert.ok(!line.includes(`${SUITE}:`), "no line number");
+  assert.ok(line !== undefined, ex.out);
+  assert.equal(line, `S ${DOCS} | class S, scan declared by ${SUITE} (spec 0325 R15)`);
   assert.ok(!/\d+ (files?|literal)/.test(line), "no file count");
+  assert.ok(!line.includes(`${SUITE}:`), "no line number");
+  assert.ok(!fs.existsSync(path.join(repo, PROOF)), "no proof file");
 });
 
 test("(i) a glob the paths already match by file adds nothing and is no uncovered-scan", () => {
@@ -198,7 +199,7 @@ test("(iii) a live waiver adds no path and is excluded from uncovered-scan", () 
   );
 });
 
-test("a change to a closure file's scans re-plans its capability: the recorded proof goes stale", () => {
+test("a change to a closure file's scans moves the class S need: --check fails, and --write re-plans the unit", () => {
   const repo = fixture({ [SUITE]: suite(directive(DOCS)) });
   assert.equal(run(repo, "--write").status, 0);
   assert.equal(run(repo, "--check").status, 0);
@@ -208,12 +209,18 @@ test("a change to a closure file's scans re-plans its capability: the recorded p
   git(repo, ["commit", "-q", "-m", "edit"]);
 
   const c = run(repo, "--check");
-
   assert.equal(c.status, 1);
+  assert.ok(findings(c.err, "uncovered-scan").length > 0, c.err);
   assert.ok(
-    c.err.includes("glob-gap-proof.txt is stale") || findings(c.err, "uncovered-scan").length > 0,
+    findings(c.err, "unneeded-path").some((l) => l.includes(`${DOCS} is marked # gap`)),
     c.err,
   );
+
+  assert.equal(run(repo, "--write").status, 0);
+  const yaml = read(repo, CAPS);
+  assert.ok(yaml.includes(`- "${glob("scripts", "lib", "**")}" # gap`), "the scan glob is marked");
+  assert.ok(!yaml.includes(`"${DOCS}" # gap`), "the path that serves nothing is removed");
+  assert.equal(run(repo, "--check").status, 0);
 });
 
 // --- (vi) the replay of run 50385136465 -------------------------------------------------------------------

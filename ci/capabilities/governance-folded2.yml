@@ -40,20 +40,20 @@ capabilities:
       - "scripts/tests/fixtures/usage-records/**"
       - "package.json"
       - "package-lock.json"
-      - "scripts/lib/ci-cache-guard/**"
-      - "scripts/ci-cache-guard.ts"
-      - "scripts/lib/glob-engine.ts"
-      - "scripts/lib/ci-parity/reference-read.ts"
-      - "scripts/lib/ci-parity/select-field.ts"
-      - "scripts/lib/ci-parity/state.ts"
-      - "scripts/lib/ci-paths-gate/reference.ts"
-      - "scripts/lib/framework-release/vendor.ts"
-      - "scripts/lib/governance/report.ts"
-      - "scripts/lib/yq-accessors/index.ts"
-      - "scripts/lib/yq-accessors/load.ts"
-      - "scripts/lib/yq-accessors/render.ts"
-      - "scripts/tests/lib/capability.ts"
-      - "scripts/tests/lib/mutation-copy.ts"
+      - "scripts/lib/ci-cache-guard/**" # gap
+      - "scripts/ci-cache-guard.ts" # gap
+      - "scripts/lib/glob-engine.ts" # gap
+      - "scripts/lib/ci-parity/reference-read.ts" # gap
+      - "scripts/lib/ci-parity/select-field.ts" # gap
+      - "scripts/lib/ci-parity/state.ts" # gap
+      - "scripts/lib/ci-paths-gate/reference.ts" # gap
+      - "scripts/lib/framework-release/vendor.ts" # gap
+      - "scripts/lib/governance/report.ts" # gap
+      - "scripts/lib/yq-accessors/index.ts" # gap
+      - "scripts/lib/yq-accessors/load.ts" # gap
+      - "scripts/lib/yq-accessors/render.ts" # gap
+      - "scripts/tests/lib/capability.ts" # gap
+      - "scripts/tests/lib/mutation-copy.ts" # gap
     portability: portable
     requires:
       runtime: node@24
@@ -98,30 +98,30 @@ capabilities:
       - "schemas/**"
       - "package.json"
       - "package-lock.json"
-      - "scripts/lib/ci-cache-guard/**"
-      - "hooks/worktree-git-guard.ts"
-      - "scripts/ci-cache-guard.ts"
-      - "scripts/usage-prune.ts"
-      - "scripts/usage-query.ts"
-      - "scripts/worktree-claim.ts"
-      - "scripts/lib/git-env.ts"
-      - "scripts/lib/glob-engine.ts"
-      - "scripts/lib/node-floor-guard.js"
-      - "scripts/lib/usage-record-validator.js"
-      - "scripts/lib/usage-wrapper.ts"
-      - "scripts/lib/ci-parity/reference-read.ts"
-      - "scripts/lib/ci-parity/select-field.ts"
-      - "scripts/lib/ci-parity/state.ts"
-      - "scripts/lib/ci-paths-gate/reference.ts"
-      - "scripts/lib/framework-release/vendor.ts"
-      - "scripts/lib/governance/report.ts"
-      - "scripts/lib/yq-accessors/index.ts"
-      - "scripts/lib/yq-accessors/load.ts"
-      - "scripts/lib/yq-accessors/render.ts"
-      - "scripts/tests/lib/materialize-copilot-db.js"
-      - "scripts/tests/lib/usage-capture-derive.js"
-      - "scripts/tests/lib/usage-capture-fixtures.ts"
-      - "scripts/tests/lib/worktree-fixtures.ts"
+      - "scripts/lib/ci-cache-guard/**" # gap
+      - "hooks/worktree-git-guard.ts" # gap
+      - "scripts/ci-cache-guard.ts" # gap
+      - "scripts/usage-prune.ts" # gap
+      - "scripts/usage-query.ts" # gap
+      - "scripts/worktree-claim.ts" # gap
+      - "scripts/lib/git-env.ts" # gap
+      - "scripts/lib/glob-engine.ts" # gap
+      - "scripts/lib/node-floor-guard.js" # gap
+      - "scripts/lib/usage-record-validator.js" # gap
+      - "scripts/lib/usage-wrapper.ts" # gap
+      - "scripts/lib/ci-parity/reference-read.ts" # gap
+      - "scripts/lib/ci-parity/select-field.ts" # gap
+      - "scripts/lib/ci-parity/state.ts" # gap
+      - "scripts/lib/ci-paths-gate/reference.ts" # gap
+      - "scripts/lib/framework-release/vendor.ts" # gap
+      - "scripts/lib/governance/report.ts" # gap
+      - "scripts/lib/yq-accessors/index.ts" # gap
+      - "scripts/lib/yq-accessors/load.ts" # gap
+      - "scripts/lib/yq-accessors/render.ts" # gap
+      - "scripts/tests/lib/materialize-copilot-db.js" # gap
+      - "scripts/tests/lib/usage-capture-derive.js" # gap
+      - "scripts/tests/lib/usage-capture-fixtures.ts" # gap
+      - "scripts/tests/lib/worktree-fixtures.ts" # gap
     portability: portable
     requires:
       runtime: node@24
@@ -178,24 +178,24 @@ capabilities:
       - "schemas/usage-record/**"
       - "package.json"
       - "package-lock.json"
-      - "scripts/lib/ci-cache-guard/**"
-      - "hooks/worktree-git-guard.ts"
-      - "scripts/ci-cache-guard.ts"
-      - "scripts/worktree-claim.ts"
-      - "scripts/lib/git-env.ts"
-      - "scripts/lib/glob-engine.ts"
-      - "scripts/lib/node-floor-guard.js"
-      - "scripts/lib/usage-wrapper.ts"
-      - "scripts/lib/ci-parity/reference-read.ts"
-      - "scripts/lib/ci-parity/select-field.ts"
-      - "scripts/lib/ci-parity/state.ts"
-      - "scripts/lib/ci-paths-gate/reference.ts"
-      - "scripts/lib/framework-release/vendor.ts"
-      - "scripts/lib/governance/report.ts"
-      - "scripts/lib/yq-accessors/index.ts"
-      - "scripts/lib/yq-accessors/load.ts"
-      - "scripts/lib/yq-accessors/render.ts"
-      - "scripts/tests/lib/worktree-fixtures.ts"
+      - "scripts/lib/ci-cache-guard/**" # gap
+      - "hooks/worktree-git-guard.ts" # gap
+      - "scripts/ci-cache-guard.ts" # gap
+      - "scripts/worktree-claim.ts" # gap
+      - "scripts/lib/git-env.ts" # gap
+      - "scripts/lib/glob-engine.ts" # gap
+      - "scripts/lib/node-floor-guard.js" # gap
+      - "scripts/lib/usage-wrapper.ts" # gap
+      - "scripts/lib/ci-parity/reference-read.ts" # gap
+      - "scripts/lib/ci-parity/select-field.ts" # gap
+      - "scripts/lib/ci-parity/state.ts" # gap
+      - "scripts/lib/ci-paths-gate/reference.ts" # gap
+      - "scripts/lib/framework-release/vendor.ts" # gap
+      - "scripts/lib/governance/report.ts" # gap
+      - "scripts/lib/yq-accessors/index.ts" # gap
+      - "scripts/lib/yq-accessors/load.ts" # gap
+      - "scripts/lib/yq-accessors/render.ts" # gap
+      - "scripts/tests/lib/worktree-fixtures.ts" # gap
     portability: portable
     requires:
       runtime: node@24

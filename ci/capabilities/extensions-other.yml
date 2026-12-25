@@ -62,47 +62,47 @@ capabilities:
       - "scripts/lib/governance/**"
       - "scripts/check-extension-hook-map.ts"
       - "scripts/check-extension-hook-tokens.ts"
-      - "scripts/lib/build-components/**"
-      - "scripts/lib/ci-cache-guard/**"
-      - "scripts/lib/model-resolve/**"
-      - "scripts/lib/skill-citations/**"
-      - "package-lock.json"
-      - "scripts/build-components.ts"
-      - "scripts/ci-cache-guard.ts"
-      - "scripts/create-extension.ts"
-      - "scripts/lib/component-resolve.ts"
-      - "scripts/lib/escape-control.ts"
-      - "scripts/lib/git-env.ts"
-      - "scripts/lib/glob-engine.ts"
-      - "scripts/lib/hook-command.ts"
-      - "scripts/lib/hook-descriptor.ts"
-      - "scripts/lib/line-endings.ts"
-      - "scripts/lib/model-resolve.ts"
-      - "scripts/lib/paths.ts"
-      - "scripts/lib/provenance-carrying.ts"
-      - "scripts/lib/provenance-marker.ts"
-      - "scripts/lib/render-command.ts"
-      - "scripts/lib/require-dependency.ts"
-      - "scripts/lib/tmp-file.ts"
-      - "scripts/lib/yaml-text.ts"
-      - "scripts/lib/ci-parity/reference-read.ts"
-      - "scripts/lib/ci-parity/select-field.ts"
-      - "scripts/lib/ci-parity/state.ts"
-      - "scripts/lib/ci-paths-gate/reference.ts"
-      - "scripts/lib/crewrig-cli/extension/index.ts"
-      - "scripts/lib/format-reference/generate.ts"
-      - "scripts/lib/format-reference/markers.ts"
-      - "scripts/lib/format-reference/self-contained.ts"
-      - "scripts/lib/framework-release/vendor.ts"
-      - "scripts/lib/task-provisioning/index.ts"
-      - "scripts/lib/usage-capture/index.js"
-      - "scripts/lib/yq-accessors/index.ts"
-      - "scripts/lib/yq-accessors/load.ts"
-      - "scripts/lib/yq-accessors/render.ts"
-      - "scripts/tests/lib/build-fixture-tree.ts"
-      - "scripts/tests/lib/create-extension-sandbox.ts"
-      - "scripts/tests/lib/yaml-lib.ts"
-      - "hooks/*.ts"
+      - "scripts/lib/build-components/**" # gap
+      - "scripts/lib/ci-cache-guard/**" # gap
+      - "scripts/lib/model-resolve/**" # gap
+      - "scripts/lib/skill-citations/**" # gap
+      - "package-lock.json" # gap
+      - "scripts/build-components.ts" # gap
+      - "scripts/ci-cache-guard.ts" # gap
+      - "scripts/create-extension.ts" # gap
+      - "scripts/lib/component-resolve.ts" # gap
+      - "scripts/lib/escape-control.ts" # gap
+      - "scripts/lib/git-env.ts" # gap
+      - "scripts/lib/glob-engine.ts" # gap
+      - "scripts/lib/hook-command.ts" # gap
+      - "scripts/lib/hook-descriptor.ts" # gap
+      - "scripts/lib/line-endings.ts" # gap
+      - "scripts/lib/model-resolve.ts" # gap
+      - "scripts/lib/paths.ts" # gap
+      - "scripts/lib/provenance-carrying.ts" # gap
+      - "scripts/lib/provenance-marker.ts" # gap
+      - "scripts/lib/render-command.ts" # gap
+      - "scripts/lib/require-dependency.ts" # gap
+      - "scripts/lib/tmp-file.ts" # gap
+      - "scripts/lib/yaml-text.ts" # gap
+      - "scripts/lib/ci-parity/reference-read.ts" # gap
+      - "scripts/lib/ci-parity/select-field.ts" # gap
+      - "scripts/lib/ci-parity/state.ts" # gap
+      - "scripts/lib/ci-paths-gate/reference.ts" # gap
+      - "scripts/lib/crewrig-cli/extension/index.ts" # gap
+      - "scripts/lib/format-reference/generate.ts" # gap
+      - "scripts/lib/format-reference/markers.ts" # gap
+      - "scripts/lib/format-reference/self-contained.ts" # gap
+      - "scripts/lib/framework-release/vendor.ts" # gap
+      - "scripts/lib/task-provisioning/index.ts" # gap
+      - "scripts/lib/usage-capture/index.js" # gap
+      - "scripts/lib/yq-accessors/index.ts" # gap
+      - "scripts/lib/yq-accessors/load.ts" # gap
+      - "scripts/lib/yq-accessors/render.ts" # gap
+      - "scripts/tests/lib/build-fixture-tree.ts" # gap
+      - "scripts/tests/lib/create-extension-sandbox.ts" # gap
+      - "scripts/tests/lib/yaml-lib.ts" # gap
+      - "hooks/*.ts" # gap
     portability: portable
     changeset-gated: true
     requires:
@@ -127,10 +127,10 @@ capabilities:
       - "scripts/lib/governance/**"
       - "scripts/check-extension-manifest-version.ts"
       - "scripts/lib/extension/**"
-      - "scripts/lib/line-endings.ts"
-      - "scripts/lib/render-command.ts"
-      - "scripts/lib/tmp-file.ts"
-      - "scripts/lib/yaml-text.ts"
+      - "scripts/lib/line-endings.ts" # gap
+      - "scripts/lib/render-command.ts" # gap
+      - "scripts/lib/tmp-file.ts" # gap
+      - "scripts/lib/yaml-text.ts" # gap
     portability: portable
     changeset-gated: true
     requires:
@@ -192,52 +192,52 @@ capabilities:
       - "scripts/crewrig-cli.ts"
       - "scripts/lib/hook-command.ts"
       - "scripts/lib/hook-descriptor.ts"
-      - "scripts/lib/build-components/**"
-      - "scripts/lib/ci-cache-guard/**"
-      - "scripts/lib/model-resolve/**"
-      - "scripts/lib/skill-citations/**"
-      - "package-lock.json"
-      - "hooks/worktree-git-guard.ts"
-      - "scripts/build-antigravity-extension.ts"
-      - "scripts/build-components.ts"
-      - "scripts/build-copilot-plugin.ts"
-      - "scripts/ci-cache-guard.ts"
-      - "scripts/worktree-claim.ts"
-      - "scripts/lib/component-resolve.ts"
-      - "scripts/lib/escape-control.ts"
-      - "scripts/lib/git-env.ts"
-      - "scripts/lib/glob-engine.ts"
-      - "scripts/lib/line-endings.ts"
-      - "scripts/lib/mempalace-python.ts"
-      - "scripts/lib/model-resolve.ts"
-      - "scripts/lib/paths.ts"
-      - "scripts/lib/provenance-carrying.ts"
-      - "scripts/lib/provenance-marker.ts"
-      - "scripts/lib/render-command.ts"
-      - "scripts/lib/require-dependency.ts"
-      - "scripts/lib/taskfile-tree-parse.ts"
-      - "scripts/lib/taskfile-tree.ts"
-      - "scripts/lib/tmp-file.ts"
-      - "scripts/lib/yaml-text.ts"
-      - "scripts/lib/ci-parity/reference-read.ts"
-      - "scripts/lib/ci-parity/select-field.ts"
-      - "scripts/lib/ci-parity/state.ts"
-      - "scripts/lib/ci-paths-gate/reference.ts"
-      - "scripts/lib/format-reference/generate.ts"
-      - "scripts/lib/format-reference/markers.ts"
-      - "scripts/lib/format-reference/self-contained.ts"
-      - "scripts/lib/framework-release/vendor.ts"
-      - "scripts/lib/governance/report.ts"
-      - "scripts/lib/setup/context.ts"
-      - "scripts/lib/setup/home-link-guard.ts"
-      - "scripts/lib/setup/install-record.ts"
-      - "scripts/lib/setup/org-mcp-claude-argv.ts"
-      - "scripts/lib/setup/org-mcp-members.ts"
-      - "scripts/lib/worktree-claim/launch-windows.ts"
-      - "scripts/lib/worktree-claim/types.ts"
-      - "scripts/lib/yq-accessors/index.ts"
-      - "scripts/lib/yq-accessors/load.ts"
-      - "scripts/lib/yq-accessors/render.ts"
+      - "scripts/lib/build-components/**" # gap
+      - "scripts/lib/ci-cache-guard/**" # gap
+      - "scripts/lib/model-resolve/**" # gap
+      - "scripts/lib/skill-citations/**" # gap
+      - "package-lock.json" # gap
+      - "hooks/worktree-git-guard.ts" # gap
+      - "scripts/build-antigravity-extension.ts" # gap
+      - "scripts/build-components.ts" # gap
+      - "scripts/build-copilot-plugin.ts" # gap
+      - "scripts/ci-cache-guard.ts" # gap
+      - "scripts/worktree-claim.ts" # gap
+      - "scripts/lib/component-resolve.ts" # gap
+      - "scripts/lib/escape-control.ts" # gap
+      - "scripts/lib/git-env.ts" # gap
+      - "scripts/lib/glob-engine.ts" # gap
+      - "scripts/lib/line-endings.ts" # gap
+      - "scripts/lib/mempalace-python.ts" # gap
+      - "scripts/lib/model-resolve.ts" # gap
+      - "scripts/lib/paths.ts" # gap
+      - "scripts/lib/provenance-carrying.ts" # gap
+      - "scripts/lib/provenance-marker.ts" # gap
+      - "scripts/lib/render-command.ts" # gap
+      - "scripts/lib/require-dependency.ts" # gap
+      - "scripts/lib/taskfile-tree-parse.ts" # gap
+      - "scripts/lib/taskfile-tree.ts" # gap
+      - "scripts/lib/tmp-file.ts" # gap
+      - "scripts/lib/yaml-text.ts" # gap
+      - "scripts/lib/ci-parity/reference-read.ts" # gap
+      - "scripts/lib/ci-parity/select-field.ts" # gap
+      - "scripts/lib/ci-parity/state.ts" # gap
+      - "scripts/lib/ci-paths-gate/reference.ts" # gap
+      - "scripts/lib/format-reference/generate.ts" # gap
+      - "scripts/lib/format-reference/markers.ts" # gap
+      - "scripts/lib/format-reference/self-contained.ts" # gap
+      - "scripts/lib/framework-release/vendor.ts" # gap
+      - "scripts/lib/governance/report.ts" # gap
+      - "scripts/lib/setup/context.ts" # gap
+      - "scripts/lib/setup/home-link-guard.ts" # gap
+      - "scripts/lib/setup/install-record.ts" # gap
+      - "scripts/lib/setup/org-mcp-claude-argv.ts" # gap
+      - "scripts/lib/setup/org-mcp-members.ts" # gap
+      - "scripts/lib/worktree-claim/launch-windows.ts" # gap
+      - "scripts/lib/worktree-claim/types.ts" # gap
+      - "scripts/lib/yq-accessors/index.ts" # gap
+      - "scripts/lib/yq-accessors/load.ts" # gap
+      - "scripts/lib/yq-accessors/render.ts" # gap
     portability: portable
     changeset-gated: true
     requires:
@@ -269,26 +269,26 @@ capabilities:
       - ".github/workflows/build.yml"
       - ".github/workflows/_ci-extensions.yml"
       - "ci/capabilities/extensions-other.yml"
-      - "scripts/lib/ci-cache-guard/**"
-      - "package-lock.json"
-      - "hooks/worktree-git-guard.ts"
-      - "scripts/ci-cache-guard.ts"
-      - "scripts/worktree-claim.ts"
-      - "scripts/lib/git-env.ts"
-      - "scripts/lib/glob-engine.ts"
-      - "scripts/lib/render-command.ts"
-      - "scripts/lib/tmp-file.ts"
-      - "scripts/lib/yaml-text.ts"
-      - "scripts/lib/ci-parity/reference-read.ts"
-      - "scripts/lib/ci-parity/select-field.ts"
-      - "scripts/lib/ci-parity/state.ts"
-      - "scripts/lib/ci-paths-gate/reference.ts"
-      - "scripts/lib/extension/types.ts"
-      - "scripts/lib/framework-release/vendor.ts"
-      - "scripts/lib/governance/report.ts"
-      - "scripts/lib/yq-accessors/index.ts"
-      - "scripts/lib/yq-accessors/load.ts"
-      - "scripts/lib/yq-accessors/render.ts"
+      - "scripts/lib/ci-cache-guard/**" # gap
+      - "package-lock.json" # gap
+      - "hooks/worktree-git-guard.ts" # gap
+      - "scripts/ci-cache-guard.ts" # gap
+      - "scripts/worktree-claim.ts" # gap
+      - "scripts/lib/git-env.ts" # gap
+      - "scripts/lib/glob-engine.ts" # gap
+      - "scripts/lib/render-command.ts" # gap
+      - "scripts/lib/tmp-file.ts" # gap
+      - "scripts/lib/yaml-text.ts" # gap
+      - "scripts/lib/ci-parity/reference-read.ts" # gap
+      - "scripts/lib/ci-parity/select-field.ts" # gap
+      - "scripts/lib/ci-parity/state.ts" # gap
+      - "scripts/lib/ci-paths-gate/reference.ts" # gap
+      - "scripts/lib/extension/types.ts" # gap
+      - "scripts/lib/framework-release/vendor.ts" # gap
+      - "scripts/lib/governance/report.ts" # gap
+      - "scripts/lib/yq-accessors/index.ts" # gap
+      - "scripts/lib/yq-accessors/load.ts" # gap
+      - "scripts/lib/yq-accessors/render.ts" # gap
     portability: portable
     changeset-gated: true
     requires:
@@ -399,10 +399,10 @@ capabilities:
       - "package.json"
       - "package-lock.json"
       - "taskfiles/**"
-      - "scripts/build-extension.ts"
-      - "scripts/create-extension.ts"
-      - "scripts/lib/git-env.ts"
-      - "scripts/tests/lib/create-extension-sandbox.ts"
+      - "scripts/build-extension.ts" # gap
+      - "scripts/create-extension.ts" # gap
+      - "scripts/lib/git-env.ts" # gap
+      - "scripts/tests/lib/create-extension-sandbox.ts" # gap
     portability: portable
     changeset-gated: true
     requires:

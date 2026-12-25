@@ -8,7 +8,6 @@ import { createEdgeContext } from "../lib/test-select/gap-classes.ts";
 import {
   classifyWildcard,
   isWildcard,
-  PLANNER_VERSION,
   planGapGlobs,
   type CapInput,
 } from "../lib/test-select/gap-globs.ts";
@@ -18,8 +17,6 @@ import {
   scanFacts,
   type ScanAccount,
 } from "../lib/test-select/gap-scans.ts";
-import { freezeDecisions, parseProof } from "../lib/test-select/gap-record.ts";
-import { renderProof } from "../lib/test-select/gap-render.ts";
 
 const ENTRY = "scripts/tests/e.test.ts";
 
@@ -30,7 +27,14 @@ function plan(
 ) {
   const files = Object.keys(text);
   const ctx = createEdgeContext(files, (f) => text[f], []);
-  const input: CapInput = { id: "cap", paths: [ENTRY], reads: [], entries: [ENTRY], ...cap };
+  const input: CapInput = {
+    id: "cap",
+    paths: [ENTRY],
+    marked: [],
+    reads: [],
+    entries: [ENTRY],
+    ...cap,
+  };
   return planGapGlobs({ files, ctx, caps: [input], scans });
 }
 
@@ -150,152 +154,6 @@ test("a rooted wildcard literal of a closure file becomes a class W glob, with i
   assert.deepEqual(p.dropped, []);
 });
 
-test("a recorded decision stands while its fingerprint holds: a tracked file no closure reaches changes no R line", () => {
-  const text = { [ENTRY]: "", "config/a.json": "{}" };
-  const input = { paths: [ENTRY, "config/a.json"], reads: ["config/b.json"] };
-  const before = plan(text, input);
-  assert.deepEqual(before.caps[0]?.added, [], "config/b.json is not tracked yet: no R line");
-
-  // config/b.json is read by declaration, no closure reaches it, and it turns the fresh R line on.
-  const after = plan({ ...text, "config/b.json": "{}" }, input);
-  assert.deepEqual(
-    after.caps[0]?.added.map((a) => a.glob),
-    ["config/b.json"],
-    "fresh planning sees the new file",
-  );
-  const record = parseProof(renderProof(before));
-  assert.equal(
-    renderProof(freezeDecisions(after, record)),
-    renderProof(before),
-    "the recorded decisions stand, so the proof text is unchanged",
-  );
-});
-
-test("a closure change re-plans its unit: the fingerprint moves and the recorded decisions do not stand", () => {
-  const text = { [ENTRY]: "", "config/a.json": "{}", "scripts/lib/x.ts": "export {};\n" };
-  const input = { paths: [ENTRY, "config/a.json"], reads: ["config/*.json"] };
-  const before = plan(text, input);
-  const after = plan({ ...text, [ENTRY]: 'import "../lib/x.ts";\n' }, input);
-  assert.deepEqual(
-    after.caps[0]?.added.map((a) => a.glob),
-    ["scripts/**"],
-    "the new import is a gap, collapsed to the shallowest directory it fills",
-  );
-  const frozen = renderProof(freezeDecisions(after, parseProof(renderProof(before))));
-  assert.equal(frozen, renderProof(after), "the unit is re-planned");
-  assert.notEqual(frozen, renderProof(before));
-});
-
-test("the proof round-trips: the parsed decisions render the same text, and every added line is read back", () => {
-  const text = {
-    [ENTRY]: 'import "../lib/x.ts";\nconst g = "hooks/*.ts";\n',
-    "scripts/lib/x.ts": "export {};\n",
-    ...TREE,
-  };
-  const p = plan(text, { paths: [ENTRY], reads: ["config/a.json"] });
-  const proof = renderProof(p);
-
-  const record = parseProof(proof);
-  const cap = record.get("cap");
-  assert.deepEqual(
-    cap?.added.map((a) => `${a.cls} ${a.glob}`),
-    p.caps[0]?.added.map((a) => `${a.cls} ${a.glob}`),
-  );
-  assert.deepEqual(
-    cap?.added.map((a) => a.cls).sort(),
-    ["A", "R", "W"],
-    "a code edge, a declared read and a pattern read",
-  );
-  assert.equal(renderProof(freezeDecisions(p, record)), proof);
-});
-
-test("a class B record stands too: an unrelated file that moves a directory across the cover changes the fresh B glob, not the record", () => {
-  // 51 gap files in 51 directories give 51 lossless lines (class B). In g0 three of four files are covered, so the cover
-  // at B_FRACTION keeps the directory as one glob; one more unrelated file in g0 drops the cover to 3 of 5.
-  const text: Record<string, string> = {};
-  const imports: string[] = [];
-  for (let i = 0; i < 51; i++) {
-    text[`scripts/lib/g${i}/x.ts`] = "export {};\n";
-    text[`scripts/lib/g${i}/y.ts`] = "export {};\n";
-    imports.push(`import "../lib/g${i}/x.ts";`);
-  }
-  text["scripts/lib/g0/m1.ts"] = "export {};\n";
-  text["scripts/lib/g0/m2.ts"] = "export {};\n";
-  text[ENTRY] = `${imports.join("\n")}\n`;
-  const paths = [ENTRY, "scripts/lib/g0/m1.ts", "scripts/lib/g0/m2.ts"];
-
-  const before = plan(text, { paths });
-  assert.equal(before.caps[0]?.cls, "B");
-  assert.ok(
-    before.caps[0]?.added.some((g) => g.cls === "B" && g.glob === "scripts/lib/g0/**"),
-    "the cover of g0 is 3 of 4",
-  );
-
-  const after = plan({ ...text, "scripts/lib/g0/z.ts": "export {};\n" }, { paths });
-  assert.equal(after.caps[0]?.cls, "B");
-  assert.ok(
-    after.caps[0]?.added.some((g) => g.cls === "B" && g.glob === "scripts/lib/g0/x.ts"),
-    "fresh planning: the cover of g0 is 3 of 5, so the file is listed exactly",
-  );
-  const record = parseProof(renderProof(before));
-  assert.equal(renderProof(freezeDecisions(after, record)), renderProof(before));
-});
-
-test("the record keeps no line number: a comment inserted above the literals changes neither the fingerprint, the dropped section nor the W provenance", () => {
-  const body = 'const g = "hooks/*.ts";\nconst d = "lib/*.ts";\nconst e = "hooks/*.ts";\n';
-  const text = {
-    [ENTRY]: `import "../lib/x.ts";\n${body}`,
-    "scripts/lib/x.ts": "export {};\n",
-    ...TREE,
-  };
-  const input = { paths: [ENTRY], reads: [] };
-
-  const before = renderProof(plan(text, input));
-  const shifted = renderProof(
-    plan({ ...text, [ENTRY]: `// a comment above the literals\n${text[ENTRY]}` }, input),
-  );
-
-  assert.equal(shifted, before, "moving the literals down a line changes no record line");
-  assert.match(
-    before,
-    /^W hooks\/\*\.ts \| pattern read, scripts\/tests\/e\.test\.ts; 2 literal\(s\)$/m,
-  );
-  assert.match(
-    before,
-    /^scripts\/tests\/e\.test\.ts \| lib\/\*\.ts \| unrooted: no repository directory at the root \| sites 1$/m,
-  );
-  assert.doesNotMatch(before, /e\.test\.ts:\d/, "no line number in the record");
-});
-
-test("changing a wildcard literal of a closure file turns the fingerprint, and so the record, stale", () => {
-  const text = { [ENTRY]: 'const g = "hooks/*.ts";\n', ...TREE };
-  const input = { paths: [ENTRY], reads: [] };
-  const before = renderProof(plan(text, input));
-
-  const changed = renderProof(plan({ ...text, [ENTRY]: 'const g = "hooks/*.js";\n' }, input));
-
-  assert.notEqual(changed, before);
-});
-
-test("a different planner version turns the record stale: the fingerprints include the planning rules", () => {
-  const text: Record<string, string> = { [ENTRY]: "", ...TREE };
-  const files = Object.keys(text);
-  const ctx = createEdgeContext(files, (f) => text[f], []);
-  const caps: CapInput[] = [{ id: "cap", paths: [ENTRY], reads: [], entries: [ENTRY] }];
-  const now = renderProof(planGapGlobs({ files, ctx, caps }));
-  const record = parseProof(now);
-
-  const same = renderProof(freezeDecisions(planGapGlobs({ files, ctx, caps }), record));
-  const bumped = planGapGlobs({ files, ctx, caps, plannerVersion: PLANNER_VERSION + 1 });
-
-  assert.equal(same, now, "the same version keeps the record");
-  assert.notEqual(
-    renderProof(freezeDecisions(bumped, record)),
-    now,
-    "a bumped version re-plans the unit",
-  );
-});
-
 test("unrooted, prose, `${` and repository-dir-template wildcard values are dropped with their ledger reason and add no path", () => {
   const src = [
     'const a = "lib/*.ts";',
@@ -327,36 +185,71 @@ test("classifyWildcard: template prefixes are resolved before the root test; rel
   assert.ok("reason" in classifyWildcard("~/x/*.ts"));
 });
 
-test("the proof gives every added path a provenance line of its class and lists the dropped values", () => {
+// The planner keeps no record: the added paths follow the tree, and the provenance names the source file, never a line.
+test("a class B glob follows the tree: an unrelated file that moves a directory across the cover changes the fresh B glob", () => {
+  // 51 gap files in 51 directories give 51 lossless lines (class B). In g0 three of four files are covered, so the cover
+  // at B_FRACTION keeps the directory as one glob; one more unrelated file in g0 drops the cover to 3 of 5.
+  const text: Record<string, string> = {};
+  const imports: string[] = [];
+  for (let i = 0; i < 51; i++) {
+    text[`scripts/lib/g${i}/x.ts`] = "export {};\n";
+    text[`scripts/lib/g${i}/y.ts`] = "export {};\n";
+    imports.push(`import "../lib/g${i}/x.ts";`);
+  }
+  text["scripts/lib/g0/m1.ts"] = "export {};\n";
+  text["scripts/lib/g0/m2.ts"] = "export {};\n";
+  text[ENTRY] = `${imports.join("\n")}\n`;
+  const paths = [ENTRY, "scripts/lib/g0/m1.ts", "scripts/lib/g0/m2.ts"];
+
+  const before = plan(text, { paths });
+  assert.equal(before.caps[0]?.cls, "B");
+  assert.ok(
+    before.caps[0]?.added.some((g) => g.cls === "B" && g.glob === "scripts/lib/g0/**"),
+    "the cover of g0 is 3 of 4",
+  );
+
+  const after = plan({ ...text, "scripts/lib/g0/z.ts": "export {};\n" }, { paths });
+  assert.equal(after.caps[0]?.cls, "B");
+  assert.ok(
+    after.caps[0]?.added.some((g) => g.cls === "B" && g.glob === "scripts/lib/g0/x.ts"),
+    "fresh planning: the cover of g0 is 3 of 5, so the file is listed exactly",
+  );
+});
+
+test("the plan keeps no line number: a comment inserted above the literals changes no added path, provenance or dropped value", () => {
+  const body = 'const g = "hooks/*.ts";\nconst d = "lib/*.ts";\nconst e = "hooks/*.ts";\n';
   const text = {
-    [ENTRY]: 'import "../lib/dep.ts";\nconst u = "lib/*.ts";\n',
-    "scripts/lib/dep.ts": "export const d = 1;\n",
-    "scripts/lib/other.ts": "export const o = 1;\n",
-    "scripts/tests/w.ts": 'const g = "hooks/*.ts";\n',
+    [ENTRY]: `import "../lib/x.ts";\n${body}`,
+    "scripts/lib/x.ts": "export {};\n",
     ...TREE,
   };
-  const p = plan(text, {
-    paths: [ENTRY, "scripts/tests/w.ts"],
-    entries: [ENTRY, "scripts/tests/w.ts"],
-    reads: ["config/a.json"],
-  });
+  const input = { paths: [ENTRY], reads: [] };
 
-  const proof = renderProof(p);
+  const before = plan(text, input);
+  const shifted = plan(
+    { ...text, [ENTRY]: `// a comment above the literals\n${text[ENTRY]}` },
+    input,
+  );
 
-  const lines = proof.split("\n");
-  assert.ok(lines.includes("## cap"));
-  assert.ok(
-    lines.some((l) =>
-      /^A scripts\/lib\/dep\.ts \| code edge: entry scripts\/tests\/e\.test\.ts, chain scripts\/tests\/e\.test\.ts -> scripts\/lib\/dep\.ts$/.test(
-        l,
-      ),
-    ),
+  assert.deepEqual(shifted, before, "moving the literals down a line changes nothing");
+  const w = before.caps[0]?.added.find((g) => g.glob === "hooks/*.ts");
+  assert.equal(w?.cls, "W");
+  assert.equal(w?.provenance, "pattern read, scripts/tests/e.test.ts; 2 literal(s)");
+  assert.deepEqual(
+    before.dropped.map((d) => [d.source, d.value, d.reason]),
+    [[ENTRY, "lib/*.ts", "unrooted: no repository directory at the root"]],
   );
-  assert.ok(lines.some((l) => l.startsWith("R config/a.json | declared read, audit row cap")));
-  assert.ok(lines.includes("W hooks/*.ts | pattern read, scripts/tests/w.ts; 1 literal(s)"));
-  assert.ok(
-    lines.includes(
-      "scripts/tests/e.test.ts | lib/*.ts | unrooted: no repository directory at the root | sites 1",
-    ),
+  assert.doesNotMatch(JSON.stringify(before), /e\.test\.ts:\d/, "no line number in the plan");
+});
+
+test("changing a wildcard literal of a closure file changes the W glob the plan adds", () => {
+  const text = { [ENTRY]: 'const g = "hooks/*.ts";\n', ...TREE };
+  const input = { paths: [ENTRY], reads: [] };
+  const before = plan(text, input).caps[0]?.added.map((g) => g.glob);
+  const changed = plan({ ...text, [ENTRY]: 'const g = "hooks/*.js";\n' }, input).caps[0]?.added.map(
+    (g) => g.glob,
   );
+
+  assert.deepEqual(before, ["hooks/*.ts"]);
+  assert.ok(!changed?.includes("hooks/*.ts"), "the literal no longer names the glob the plan adds");
 });

@@ -1154,7 +1154,6 @@ ci-parity:
         - "scripts/*.ts"
         - "hooks/*.ts"
         - ".github/**"
-        - "scripts/lib/yq-accessors/**"
         - "scripts/tests/test-select-gap-classes.test.ts"
         - "scripts/tests/test-select-gap-globs.test.ts"
         - "scripts/tests/test-select-gap-reads.test.ts"
@@ -1164,6 +1163,8 @@ ci-parity:
         - "scripts/tests/test-select-gap-scans.test.ts"
         - "scripts/tests/test-select-gap-scans-run.test.ts"
         - "scripts/tests/test-select-gap-libscans.test.ts"
+        - "scripts/tests/test-select-gap-marks.test.ts"
+        - "scripts/tests/test-select-gap-merge.test.ts"
     paths:
       - .ci-cache/
   script:
@@ -2222,6 +2223,9 @@ check-test-select:
         - "artifacts/**/*.ts"
         - "artifacts/**/*.js"
         - "artifacts/**/*.mjs"
+        - "tests/e2e/**/*.ts"
+        - "artifacts/library/**/*.py"
+        - "extension-skeleton/hook/**/*.ts"
         - "ci/capabilities/**"
         - "taskfiles/ci/governance-b.yml"
         - ".github/workflows/_ci-governance.yml"

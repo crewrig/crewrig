@@ -81,72 +81,73 @@ capabilities:
       - "scripts/lib/ci-pre-push/select.ts"
       - "scripts/*/*.ts"
       - "scripts/s*.ts"
-      - "scripts/lib/build-ci/**"
-      - "scripts/lib/build-components/**"
-      - "scripts/lib/ci-cache-guard/**"
-      - "scripts/lib/ci-push/**"
-      - "scripts/lib/format-reference/**"
-      - "scripts/lib/model-resolve/**"
-      - "scripts/lib/skill-citations/**"
-      - "scripts/lib/task-provisioning/**"
-      - "scripts/lib/yq-accessors/**"
-      - "scripts/tests/fixtures/agent-script-citations/sibling-script/scripts/**"
-      - "scripts/tests/fixtures/skill-scripts-citations/resolving/scripts/**"
-      - "package-lock.json"
-      - "docs/test-selection/gap-declarations.json"
-      - "scripts/build-components.ts"
-      - "scripts/check-ci-pre-push-parity.ts"
-      - "scripts/ci-push-dedupe.ts"
-      - "scripts/ci-result.ts"
-      - "scripts/convert-ci-paths.ts"
-      - "scripts/lib/node-floor-guard.js"
-      - "scripts/lib/build-cli-matrix/run.ts"
-      - "scripts/lib/ci-changeset-coverage/reference.ts"
-      - "scripts/lib/create-extension/main.ts"
-      - "scripts/lib/crewrig-cli/runtime/run.ts"
-      - "scripts/lib/docs-index/main.ts"
-      - "scripts/lib/extension/types.ts"
-      - "scripts/lib/governance/report.ts"
-      - "scripts/lib/governance/taskfile-tree-guard.ts"
-      - "scripts/lib/history-import/types.ts"
-      - "scripts/lib/manage/main.ts"
-      - "scripts/lib/manage/types.ts"
-      - "scripts/lib/mempalace-transcript/run.ts"
-      - "scripts/lib/model-mappings/types.ts"
-      - "scripts/lib/probe-antigravity/run.ts"
-      - "scripts/lib/probe-extension-hooks/run.ts"
-      - "scripts/lib/probe-extension-hooks/types.ts"
-      - "scripts/lib/probe-extension-mcp-token/run.ts"
-      - "scripts/lib/skill-evals/run.ts"
-      - "scripts/lib/skill-evals/executor/types.ts"
-      - "scripts/lib/skill-quality/run.ts"
-      - "scripts/lib/skill-quality/types.ts"
-      - "scripts/lib/sync-from-upstream/run.ts"
-      - "scripts/lib/sync-from-upstream/types.ts"
-      - "scripts/lib/tls-exec/run.ts"
-      - "scripts/lib/usage-capture/index.js"
-      - "scripts/lib/worktree-claim/main.ts"
-      - "scripts/lib/worktree-claim/repo.ts"
-      - "scripts/lib/worktree-claim/run.ts"
-      - "scripts/lib/worktree-claim/types.ts"
-      - "scripts/tests/lib/build-fixture-tree.ts"
-      - "scripts/tests/lib/ci-task-commands.ts"
-      - "scripts/tests/lib/governance-sandbox.ts"
-      - "scripts/tests/lib/normal-diff-apply.ts"
-      - "scripts/tests/lib/workflow-union.ts"
-      - "scripts/*.ts"
-      - "hooks/*.ts"
-      - ".github/**"
-      - "scripts/lib/yq-accessors/**"
-      - "scripts/tests/test-select-gap-classes.test.ts"
-      - "scripts/tests/test-select-gap-globs.test.ts"
-      - "scripts/tests/test-select-gap-reads.test.ts"
-      - "scripts/tests/test-select-gap-whole.test.ts"
-      - "scripts/tests/test-select-gap-run.test.ts"
-      - "scripts/tests/test-select-gap-enum.test.ts"
-      - "scripts/tests/test-select-gap-scans.test.ts"
-      - "scripts/tests/test-select-gap-scans-run.test.ts"
-      - "scripts/tests/test-select-gap-libscans.test.ts"
+      - "scripts/lib/build-ci/**" # gap
+      - "scripts/lib/build-components/**" # gap
+      - "scripts/lib/ci-cache-guard/**" # gap
+      - "scripts/lib/ci-push/**" # gap
+      - "scripts/lib/format-reference/**" # gap
+      - "scripts/lib/model-resolve/**" # gap
+      - "scripts/lib/skill-citations/**" # gap
+      - "scripts/lib/task-provisioning/**" # gap
+      - "scripts/lib/yq-accessors/**" # gap
+      - "scripts/tests/fixtures/agent-script-citations/sibling-script/scripts/**" # gap
+      - "scripts/tests/fixtures/skill-scripts-citations/resolving/scripts/**" # gap
+      - "package-lock.json" # gap
+      - "docs/test-selection/gap-declarations.json" # gap
+      - "scripts/build-components.ts" # gap
+      - "scripts/check-ci-pre-push-parity.ts" # gap
+      - "scripts/ci-push-dedupe.ts" # gap
+      - "scripts/ci-result.ts" # gap
+      - "scripts/convert-ci-paths.ts" # gap
+      - "scripts/lib/node-floor-guard.js" # gap
+      - "scripts/lib/build-cli-matrix/run.ts" # gap
+      - "scripts/lib/ci-changeset-coverage/reference.ts" # gap
+      - "scripts/lib/create-extension/main.ts" # gap
+      - "scripts/lib/crewrig-cli/runtime/run.ts" # gap
+      - "scripts/lib/docs-index/main.ts" # gap
+      - "scripts/lib/extension/types.ts" # gap
+      - "scripts/lib/governance/report.ts" # gap
+      - "scripts/lib/governance/taskfile-tree-guard.ts" # gap
+      - "scripts/lib/history-import/types.ts" # gap
+      - "scripts/lib/manage/main.ts" # gap
+      - "scripts/lib/manage/types.ts" # gap
+      - "scripts/lib/mempalace-transcript/run.ts" # gap
+      - "scripts/lib/model-mappings/types.ts" # gap
+      - "scripts/lib/probe-antigravity/run.ts" # gap
+      - "scripts/lib/probe-extension-hooks/run.ts" # gap
+      - "scripts/lib/probe-extension-hooks/types.ts" # gap
+      - "scripts/lib/probe-extension-mcp-token/run.ts" # gap
+      - "scripts/lib/skill-evals/run.ts" # gap
+      - "scripts/lib/skill-evals/executor/types.ts" # gap
+      - "scripts/lib/skill-quality/run.ts" # gap
+      - "scripts/lib/skill-quality/types.ts" # gap
+      - "scripts/lib/sync-from-upstream/run.ts" # gap
+      - "scripts/lib/sync-from-upstream/types.ts" # gap
+      - "scripts/lib/tls-exec/run.ts" # gap
+      - "scripts/lib/usage-capture/index.js" # gap
+      - "scripts/lib/worktree-claim/main.ts" # gap
+      - "scripts/lib/worktree-claim/repo.ts" # gap
+      - "scripts/lib/worktree-claim/run.ts" # gap
+      - "scripts/lib/worktree-claim/types.ts" # gap
+      - "scripts/tests/lib/build-fixture-tree.ts" # gap
+      - "scripts/tests/lib/ci-task-commands.ts" # gap
+      - "scripts/tests/lib/governance-sandbox.ts" # gap
+      - "scripts/tests/lib/normal-diff-apply.ts" # gap
+      - "scripts/tests/lib/workflow-union.ts" # gap
+      - "scripts/*.ts" # gap
+      - "hooks/*.ts" # gap
+      - ".github/**" # gap
+      - "scripts/tests/test-select-gap-classes.test.ts" # gap
+      - "scripts/tests/test-select-gap-globs.test.ts" # gap
+      - "scripts/tests/test-select-gap-reads.test.ts" # gap
+      - "scripts/tests/test-select-gap-whole.test.ts" # gap
+      - "scripts/tests/test-select-gap-run.test.ts" # gap
+      - "scripts/tests/test-select-gap-enum.test.ts" # gap
+      - "scripts/tests/test-select-gap-scans.test.ts" # gap
+      - "scripts/tests/test-select-gap-scans-run.test.ts" # gap
+      - "scripts/tests/test-select-gap-libscans.test.ts" # gap
+      - "scripts/tests/test-select-gap-marks.test.ts" # gap
+      - "scripts/tests/test-select-gap-merge.test.ts" # gap
     portability: portable
     changeset-gated: true
     requires:
