@@ -10,7 +10,7 @@
 //   - the wiring entry of an organization hook: a native event of spec 0324 R4 in the one file the CLI loads them from;
 //   - an entry: one of the `(file, key)` pairs the run merges into (`mcpServers` of the CLI's MCP configuration for
 //     R21 and the R19 MCP declarations, the key of each merged type), never a framework-reserved server name.
-//     For Antigravity alone, the pair its MCP servers were merged into before spec 0255 (`mcpServers` of
+//     For Antigravity alone, the pair its MCP servers were merged into before spec 0255 R22 (`mcpServers` of
 //     `.gemini/antigravity-cli/settings.json`) is a legacy shape (spec 0315 R47): a record written before
 //     the move is read, and its entry carried over or removed; the run never produces a new placement at that pair.
 // The tables come from the setup and manage descriptors the install reads, never restated here.
@@ -43,7 +43,7 @@ const DESCRIPTORS: Readonly<Record<Cli, SetupDescriptor>> = {
 const CLAUDE_JSON = ".claude.json";
 
 /**
- * The MCP file Antigravity's servers were merged into before spec 0255 moved them to `mcp_config.json`
+ * The MCP file Antigravity's servers were merged into before spec 0255 R22 moved them to `mcp_config.json`
  * (spec 0315 R47). Read and carried over for Antigravity only; no CLI writes a new placement at it.
  */
 const LEGACY_MCP_FILE: Readonly<Partial<Record<Cli, string>>> = {

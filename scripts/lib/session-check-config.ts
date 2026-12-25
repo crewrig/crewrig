@@ -45,7 +45,7 @@ export function unsafePath(p: string): boolean {
 
 /**
  * The path as the hook command carries it: on win32 the physical path with forward slashes, as the other hook
- * commands do (spec 0256 deviation (t)), because a backslash is the unsafe character of a POSIX shell word.
+ * commands do (spec 0256 R44, deviation (t)), because a backslash is the unsafe character of a POSIX shell word.
  */
 export function shellPath(platform: NodeJS.Platform, p: string): string {
   return platform === "win32" ? p.replaceAll("\\", "/") : p;

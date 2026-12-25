@@ -212,7 +212,7 @@ function copyDereferenced(
 
 /**
  * Copy `src` (a file or a directory) to the not-yet-existing `dst`: byte for byte, mode bits kept
- * under the mask 0o755 (no group or other write bit; spec 0255),
+ * under the mask 0o755 (no group or other write bit; spec 0255 R35),
  * mtimes not preserved, every link inside the source dereferenced. A dangling link, a link cycle,
  * a link to an ancestor of the source or the destination, or a special file is skipped and reported in the returned notices.
  */

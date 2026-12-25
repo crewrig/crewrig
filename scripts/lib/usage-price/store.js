@@ -18,7 +18,7 @@
 // gate and stamping a fresh computedAt, regardless of cache validity (R28).
 // A stored price whose conversion status names a failure is never reused,
 // whatever currency is requested (spec 0209 R52): only `ok` and
-// `not-applicable` pass, so a failure — including a pre-delta entry whose USD
+// `not-applicable` pass, so a failure — including an entry stored before the R52 rule whose USD
 // amount is labelled with the requested currency — is computed again and heals
 // once a fixing is available. readPrices() is not a pricing request and may
 // still return a stored failure, which R51 labels USD. priceSelector() threads
