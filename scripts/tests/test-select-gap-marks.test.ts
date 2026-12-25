@@ -1,7 +1,6 @@
 // #2599, spec 0325 R21 (a) to (d): the generated paths are the items of a capability's pull-request `paths:` that carry the
-// `# gap` mark. Pure: the reading and editing of a list (gap-paths.ts), the findings and the edits of a unit (gap-check.ts),
-// the placement of a new generated path (placeMarked, including the fallback of v2-F3), the explanation (gap-explain.ts)
-// and the arguments (gap-args.ts).
+// `# gap` mark. Pure: the reading and editing of a list (gap-paths.ts), the findings and the edits of a unit, each member
+// of a shard group on its own list (gap-check.ts), the explanation (gap-explain.ts) and the arguments (gap-args.ts).
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -15,9 +14,8 @@ import {
   isMarkedLine,
   addMarked,
   pathListOf,
-  placeMarked,
 } from "../lib/test-select/gap-paths.ts";
-import { replanEdit, unitCheck, writeEdit } from "../lib/test-select/gap-check.ts";
+import { type MemberList, writeEdit, replanEdit, unitCheck } from "../lib/test-select/gap-check.ts";
 import { type CapInput, type CapPlan, planGapGlobs } from "../lib/test-select/gap-globs.ts";
 
 const ENTRY = "scripts/tests/e.test.ts";
@@ -149,45 +147,86 @@ function planOf(marked: string[], hand: string[] = []): CapPlan {
   return cp;
 }
 
-const orderOf =
-  (cp: CapPlan) =>
-  (glob: string): number | undefined => {
-    const i = cp.added.findIndex((a) => a.glob === glob);
-    return i < 0 ? undefined : i;
+/** The hand paths of `TEXT`'s capability: its entry and x. */
+const HAND = [ENTRY, "scripts/lib/x.ts"];
+
+/** One member of a unit for the check: its plan's id and coverage, its hand paths, its generated paths and its skipped globs. */
+function memberOf(
+  cp: CapPlan,
+  marked: string[],
+  hand: string[] = HAND,
+  skip: string[] = [],
+): MemberList {
+  return {
+    id: cp.id,
+    file: "ci/capabilities/cap.yml",
+    hand,
+    marked,
+    covered: cp.coveredByHand,
+    skip: new Set(skip),
   };
+}
 
 test("unitCheck: an uncovered glob is a finding with its class and provenance; a generated path that serves no need is unneeded", () => {
   const cp = planOf(["scripts/lib/q.ts"]);
 
-  const check = unitCheck("cap", cp, ["scripts/lib/q.ts"], new Set());
+  const check = unitCheck(cp, [memberOf(cp, ["scripts/lib/q.ts"])]);
 
   assert.deepEqual(
-    check.findings.map((f) => [f.kind, f.glob, f.cls ?? ""]),
+    check.members[0]?.findings.map((f) => [f.kind, f.glob, f.cls ?? ""]),
     [
-      ["uncovered-path", "scripts/lib/y.ts", "A"],
       ["unneeded-path", "scripts/lib/q.ts", ""],
+      ["uncovered-path", "scripts/lib/y.ts", "A"],
     ],
   );
-  assert.deepEqual([...check.unneeded], ["scripts/lib/q.ts"]);
+  assert.equal(check.members[0]?.unneeded, 1);
+  assert.equal(check.dirty, true);
   assert.equal(check.differs, true, "the generated set differs from the full plan");
   assert.equal(
-    unitCheck("cap", cp, ["scripts/lib/q.ts"], new Set(["scripts/lib/y.ts"])).findings.length,
+    unitCheck(cp, [memberOf(cp, ["scripts/lib/q.ts"], HAND, ["scripts/lib/y.ts"])]).members[0]
+      ?.findings.length,
     1,
     "a glob a scan finding already names is not repeated",
+  );
+});
+
+test("unitCheck: a generated path listed twice is unneeded-path saying so, and a path that a hand path covers is no finding, however often it is listed", () => {
+  const cp = planOf(["scripts/lib/y.ts", "scripts/lib/y.ts"]);
+  const twice = unitCheck(cp, [memberOf(cp, ["scripts/lib/y.ts", "scripts/lib/y.ts"])]);
+  assert.deepEqual(
+    twice.members[0]?.findings.map((f) => [f.kind, f.glob, f.twice ?? false]),
+    [["unneeded-path", "scripts/lib/y.ts", true]],
+  );
+  assert.deepEqual(twice.members[0]?.seq, ["scripts/lib/y.ts"], "the write keeps one");
+
+  const hand = planOf(["scripts/lib/z.ts", "scripts/lib/z.ts"], ["scripts/lib/z.ts"]);
+  const covered = unitCheck(hand, [
+    memberOf(
+      hand,
+      ["scripts/lib/z.ts", "scripts/lib/z.ts", "scripts/lib/y.ts"],
+      [...HAND, "scripts/lib/z.ts"],
+    ),
+  ]);
+  assert.deepEqual(
+    covered.members[0]?.findings.filter((f) => f.kind === "unneeded-path"),
+    [],
+    "equal to a hand path: no finding",
   );
 });
 
 test("unitCheck: a generated path that a hand path covers is no finding, even when no closure file needs it", () => {
   const cp = planOf(["scripts/lib/z.ts"], ["scripts/lib/z*.ts"]);
 
-  const check = unitCheck("cap", cp, ["scripts/lib/z.ts", "scripts/lib/y.ts"], new Set());
+  const check = unitCheck(cp, [
+    memberOf(cp, ["scripts/lib/z.ts", "scripts/lib/y.ts"], [...HAND, "scripts/lib/z*.ts"]),
+  ]);
 
   assert.deepEqual(
-    check.findings.filter((f) => f.kind === "unneeded-path"),
+    check.members[0]?.findings.filter((f) => f.kind === "unneeded-path"),
     [],
     "covered by the hand glob: no unneeded path",
   );
-  assert.deepEqual([...check.unneeded], []);
+  assert.equal(check.members[0]?.unneeded, 0);
 });
 
 test("writeEdit keeps the generated paths that serve a need, removes the unneeded ones and adds the uncovered at their place", () => {
@@ -196,8 +235,8 @@ test("writeEdit keeps the generated paths that serve a need, removes the unneede
   const list = pathListOf(text, "cap");
   assert.ok(list !== undefined);
 
-  const check = unitCheck("cap", cp, ["scripts/lib/q.ts"], new Set());
-  const out = editList(text, "cap", writeEdit(list, check, orderOf(cp)));
+  const check = unitCheck(cp, [memberOf(cp, ["scripts/lib/q.ts"])]);
+  const out = editList(text, "cap", writeEdit(list, check.members[0]?.seq ?? []));
 
   assert.deepEqual(
     pathListOf(out ?? "", "cap")?.items.map((i) => [i.glob, i.marked]),
@@ -214,10 +253,10 @@ test("replanEdit narrows: a generated path that still serves a need goes, and th
   const text = capYaml([`"${ENTRY}"`, '"scripts/lib/x.ts"', '"scripts/lib/**" # gap']);
   const list = pathListOf(text, "cap");
   assert.ok(list !== undefined);
-  const check = unitCheck("cap", cp, ["scripts/lib/**"], new Set());
-  assert.deepEqual(check.findings, [], "the wide glob serves the need of y.ts");
+  const check = unitCheck(cp, [memberOf(cp, ["scripts/lib/**"])]);
+  assert.deepEqual(check.members[0]?.findings, [], "the wide glob serves the need of y.ts");
 
-  const kept = editList(text, "cap", writeEdit(list, check, orderOf(cp)));
+  const kept = editList(text, "cap", writeEdit(list, check.members[0]?.seq ?? []));
   const replanned = editList(text, "cap", replanEdit(list, cp));
 
   assert.equal(
@@ -235,55 +274,163 @@ test("replanEdit narrows: a generated path that still serves a need goes, and th
   );
 });
 
-test("placeMarked puts each new generated path before the next marked path of the full plan, and after the previous one", () => {
-  const order = (g: string): number | undefined =>
-    ["a", "b", "c", "d"].indexOf(g.replace("scripts/lib/", "").replace(".ts", "")) >= 0
-      ? ["a", "b", "c", "d"].indexOf(g.replace("scripts/lib/", "").replace(".ts", ""))
-      : undefined;
+test("writeEdit writes the sequence before the first generated path, and at the end of a list with none; it never writes a hand path", () => {
   const text = capYaml([`"${ENTRY}"`, '"scripts/lib/b.ts" # gap', '"scripts/lib/d.ts" # gap']);
   const list = pathListOf(text, "cap");
   assert.ok(list !== undefined);
 
-  const placed = placeMarked(list, new Set(), ["scripts/lib/a.ts", "scripts/lib/c.ts"], order);
-  const out = editList(text, "cap", { drop: [], insert: placed });
-
+  const out = editList(
+    text,
+    "cap",
+    writeEdit(list, [
+      "scripts/lib/a.ts",
+      "scripts/lib/b.ts",
+      "scripts/lib/c.ts",
+      "scripts/lib/d.ts",
+      ENTRY,
+    ]),
+  );
   assert.deepEqual(
-    pathListOf(out ?? "", "cap")?.items.map((i) => i.glob),
-    [ENTRY, "scripts/lib/a.ts", "scripts/lib/b.ts", "scripts/lib/c.ts", "scripts/lib/d.ts"],
+    pathListOf(out ?? "", "cap")?.items.map((i) => [i.glob, i.marked]),
+    [
+      [ENTRY, false],
+      ["scripts/lib/a.ts", true],
+      ["scripts/lib/b.ts", true],
+      ["scripts/lib/c.ts", true],
+      ["scripts/lib/d.ts", true],
+    ],
+  );
+
+  const plain = pathListOf(capYaml([`"${ENTRY}"`]), "cap");
+  assert.ok(plain !== undefined);
+  const added = editList(capYaml([`"${ENTRY}"`]), "cap", writeEdit(plain, ["zz/new.ts"]));
+  assert.deepEqual(
+    pathListOf(added ?? "", "cap")?.items.map((i) => [i.glob, i.marked]),
+    [
+      [ENTRY, false],
+      ["zz/new.ts", true],
+    ],
+    "no generated path: the end of the list",
   );
 });
 
-test("placeMarked fallback (v2-F3): a new generated path the full plan does not hold goes after the last kept marked path, else at the end", () => {
-  const none = (): undefined => undefined;
-  const text = capYaml([`"${ENTRY}"`, '"scripts/lib/q.ts" # gap', '"scripts/lib/y.ts" # gap']);
+/** The plans of a shard group: its members share the paths of `TEXT`'s capability, each with its own generated paths. */
+function groupPlans(marked: Record<string, string[]>): CapPlan[] {
+  const files = Object.keys(TEXT);
+  const ctx = createEdgeContext(files, (f) => TEXT[f as keyof typeof TEXT], []);
+  const caps: CapInput[] = [FIRST, SECOND].map((id) => ({
+    id,
+    paths: HAND,
+    marked: marked[id] ?? [],
+    reads: [],
+    entries: [ENTRY],
+  }));
+  return planGapGlobs({ files, ctx, caps }).caps;
+}
+
+// The members of a shard group of SHARD_GROUPS (gap-units.ts). Their lists are built from the group's full plan, so the only
+// difference between two members is the path a test names (the group's own pattern scans are in the plan of both).
+const [FIRST, SECOND] = ["crewrig-launcher-ts", "crewrig-launcher-ts-b"] as const;
+const Y = "scripts/lib/y.ts";
+
+test("unitCheck, a shard group: each member is checked on its own list; a member that misses a path fails, the other does not, and both share one sequence", () => {
+  const plans = groupPlans({});
+  const [cp, other] = plans;
+  assert.ok(cp !== undefined && other !== undefined);
+  const full = cp.added.map((a) => a.glob);
+  assert.ok(full.includes(Y), "the full plan adds y");
+  const check = unitCheck(cp, [
+    memberOf(cp, full),
+    memberOf(
+      other,
+      full.filter((g) => g !== Y),
+    ),
+  ]);
+
+  assert.deepEqual(check.members[0]?.findings, [], "the first member holds every path");
+  assert.deepEqual(
+    check.members[1]?.findings.map((f) => [f.kind, f.label, f.glob, f.cls]),
+    [["uncovered-path", SECOND, Y, "A"]],
+  );
+  assert.equal(check.dirty, true);
+  assert.deepEqual(check.members[1]?.seq, check.members[0]?.seq, "one sequence for the group");
+  assert.ok(check.members[0]?.seq.includes(Y));
+});
+
+test("unitCheck, a shard group: a generated path that serves a need and that the first member alone holds is missing from the second", () => {
+  const plans = groupPlans({});
+  const [cp, other] = plans;
+  assert.ok(cp !== undefined && other !== undefined);
+  const full = cp.added.map((a) => a.glob);
+  const wide = [...full, "scripts/lib/**"];
+  const check = unitCheck(cp, [memberOf(cp, wide), memberOf(other, full)]);
+
+  assert.deepEqual(check.members[0]?.findings, []);
+  assert.deepEqual(
+    check.members[1]?.findings.map((f) => [f.kind, f.label, f.glob]),
+    [["uncovered-path", SECOND, "scripts/lib/**"]],
+  );
+  assert.match(check.members[1]?.findings[0]?.provenance ?? "", new RegExp(`held by ${FIRST}`));
+  assert.deepEqual(check.members[1]?.seq, check.members[0]?.seq);
+});
+
+test("unitCheck, a shard group: a member listing a path twice is unneeded-path for that member alone", () => {
+  const plans = groupPlans({});
+  const [cp, other] = plans;
+  assert.ok(cp !== undefined && other !== undefined);
+  const full = cp.added.map((a) => a.glob);
+  const check = unitCheck(cp, [memberOf(cp, full), memberOf(other, [...full, Y])]);
+
+  assert.deepEqual(check.members[0]?.findings, []);
+  assert.deepEqual(
+    check.members[1]?.findings.map((f) => [f.kind, f.label, f.glob, f.twice]),
+    [["unneeded-path", SECOND, Y, true]],
+  );
+  assert.deepEqual(check.members[1]?.seq, check.members[0]?.seq);
+});
+
+test("writeEdit keeps the generated lines that follow the sequence where they are: a repeat goes, a missing path lands before the next kept one", () => {
+  const text = capYaml([
+    `"${ENTRY}"`,
+    '"scripts/lib/b.ts" # gap',
+    '"scripts/lib/x.ts"',
+    '"scripts/lib/d.ts" # gap',
+    '"scripts/lib/d.ts" # gap',
+  ]);
+  const list = pathListOf(text, "cap");
+  assert.ok(list !== undefined);
+  const seq = ["scripts/lib/a.ts", "scripts/lib/b.ts", "scripts/lib/c.ts", "scripts/lib/d.ts"];
+
+  const out = editList(text, "cap", writeEdit(list, seq));
+
+  assert.equal(
+    out,
+    capYaml([
+      `"${ENTRY}"`,
+      '"scripts/lib/a.ts" # gap',
+      '"scripts/lib/b.ts" # gap',
+      '"scripts/lib/x.ts"',
+      '"scripts/lib/c.ts" # gap',
+      '"scripts/lib/d.ts" # gap',
+    ]),
+    "the hand path x keeps its place; the kept b and d lines are not rewritten",
+  );
+});
+
+test("writeEdit rewrites every generated line when the kept ones do not follow the sequence, so the result is the sequence", () => {
+  const text = capYaml([`"${ENTRY}"`, '"scripts/lib/d.ts" # gap', '"scripts/lib/b.ts" # gap']);
   const list = pathListOf(text, "cap");
   assert.ok(list !== undefined);
 
-  const kept = editList(text, "cap", {
-    drop: [],
-    insert: placeMarked(list, new Set(), ["zz/new.ts"], none),
-  });
-  assert.deepEqual(
-    pathListOf(kept ?? "", "cap")?.items.map((i) => i.glob),
-    [ENTRY, "scripts/lib/q.ts", "scripts/lib/y.ts", "zz/new.ts"],
-  );
+  const out = editList(text, "cap", writeEdit(list, ["scripts/lib/b.ts", "scripts/lib/d.ts"]));
 
-  const q = list.items[1]?.line ?? -1;
-  const y = list.items[2]?.line ?? -1;
-  const afterDropped = placeMarked(list, new Set([y]), ["zz/new.ts"], none);
   assert.deepEqual(
-    afterDropped,
-    [{ before: q + 1, glob: "zz/new.ts" }],
-    "after the last kept marked path",
-  );
-
-  const plain = capYaml([`"${ENTRY}"`]);
-  const plainList = pathListOf(plain, "cap");
-  assert.ok(plainList !== undefined);
-  assert.deepEqual(
-    placeMarked(plainList, new Set(), ["zz/new.ts"], none),
-    [{ before: plainList.last + 1, glob: "zz/new.ts" }],
-    "no marked path: the end of the list",
+    pathListOf(out ?? "", "cap")?.items.map((i) => [i.glob, i.marked]),
+    [
+      [ENTRY, false],
+      ["scripts/lib/b.ts", true],
+      ["scripts/lib/d.ts", true],
+    ],
   );
 });
 

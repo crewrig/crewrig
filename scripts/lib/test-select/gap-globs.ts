@@ -87,7 +87,10 @@ export interface CapPlan {
   uncovered: AddedGlob[];
   /** What the paths must cover, and what a generated path serves. */
   needs: Needs;
-  /** The generated paths that a hand path already covers (literally, or by file): no finding (spec 0325 R21 (b)). */
+  /**
+   * The generated paths of this capability that its own hand paths cover (literally, or by file): no finding (spec 0325
+   * R21 (b)). Read against this capability's list, not its shard group's.
+   */
   coveredByHand: ReadonlySet<string>;
   /** The wildcard values of the closure the plan does not keep, sorted. */
   dropped: Dropped[];
@@ -127,6 +130,27 @@ function withCompanions(
     for (const f of hits(g)) files.add(f);
   }
   return { files, globs };
+}
+
+/**
+ * The generated paths of one capability that its own hand paths cover: literally, or by file (every tracked file the
+ * generated glob matches is matched by a hand path). Each member of a shard group is read against its own hand paths.
+ */
+function coveredByOwnHand(
+  c: CapInput,
+  hits: (glob: string) => readonly string[],
+): ReadonlySet<string> {
+  const own = new Set(c.paths);
+  const matched = new Set(c.paths.flatMap((g) => [...hits(g)]));
+  const covered = new Set<string>();
+  for (const g of c.marked) {
+    if (own.has(g)) covered.add(g);
+    else {
+      const files = hits(g);
+      if (files.length > 0 && files.every((f) => matched.has(f))) covered.add(g);
+    }
+  }
+  return covered;
 }
 
 /** The glob plan of every capability with paths, and the dropped wildcard values of the closures. */
@@ -175,16 +199,6 @@ export function planGapGlobs(input: PlanInput): GapPlan {
       rootNamed,
       env.hits,
     );
-    const handMatched = new Set([...handPaths].flatMap((g) => [...env.hits(g)]));
-    const coveredByHand = new Set<string>();
-    for (const m of members)
-      for (const g of m.marked) {
-        if (handPaths.has(g)) coveredByHand.add(g);
-        else {
-          const hits = env.hits(g);
-          if (hits.length > 0 && hits.every((f) => handMatched.has(f))) coveredByHand.add(g);
-        }
-      }
     for (const m of members) {
       out.set(m.id, {
         id: m.id,
@@ -193,7 +207,7 @@ export function planGapGlobs(input: PlanInput): GapPlan {
         added,
         uncovered,
         needs,
-        coveredByHand,
+        coveredByHand: coveredByOwnHand(m, env.hits),
         dropped: (preps.get(m.id) as Prep).dropped,
       });
     }

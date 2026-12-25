@@ -9,13 +9,7 @@ import type { TaskfileTree } from "../taskfile-tree.ts";
 import { parse } from "../yq-accessors/index.ts";
 import { entriesOf } from "./entries.ts";
 import { closureOfEntries, type EdgeContext, type Override } from "./gap-classes.ts";
-import {
-  type UnitCheck,
-  formatPathFinding,
-  replanEdit,
-  unitCheck,
-  writeEdit,
-} from "./gap-check.ts";
+import { type MemberList, type UnitCheck, replanEdit, unitCheck, writeEdit } from "./gap-check.ts";
 import { type CapInput, type CapPlan, type GapPlan, planGapGlobs } from "./gap-globs.ts";
 import { type PathItem, editList, pathListOf } from "./gap-paths.ts";
 import { renderLedger } from "./gap-render.ts";
@@ -59,11 +53,13 @@ export interface Base {
   facts: (file: string) => ScanFacts;
 }
 
-/** One unit of the check: a capability or a shard group, with its plan, its check and its capability file. */
+/**
+ * One unit of the check: a capability, or a shard group (one unit whose members keep the same generated paths). `members`
+ * are the capability ids, in group order; `check` holds each member's own findings and edit.
+ */
 export interface Unit {
   members: string[];
   label: string;
-  file: string;
   plan: CapPlan;
   check: UnitCheck;
 }
@@ -136,26 +132,29 @@ export function analyse(base: Base, texts: ReadonlyMap<string, string>): Analysi
     ),
   ];
   const planned = new Set(plan.caps.map((c) => c.id));
+  const capById = new Map(caps.map((c) => [c.id, c]));
+  const planById = new Map(plan.caps.map((c) => [c.id, c]));
   const units: Unit[] = [];
   const seen = new Set<unknown>();
   for (const cp of plan.caps) {
+    // The members of a shard group share the unit's plan (its added, uncovered and needs), so the first planned member is
+    // the one that stands for the unit here; each member's own list is read from its capability below.
     if (seen.has(cp.uncovered)) continue;
     seen.add(cp.uncovered);
     const members = (shardGroupOf(cp.id) ?? [cp.id]).filter((id) => planned.has(id));
     const label = members.length > 1 ? `${members.join(", ")} (shard group)` : cp.id;
-    const marked = caps.find((c) => c.id === cp.id)?.marked ?? [];
-    const skip = new Set(
-      scans.uncovered
-        .filter((f) => f.capability !== undefined && members.includes(f.capability))
-        .map((f) => f.glob ?? ""),
-    );
-    units.push({
-      members,
-      label,
-      file: base.ref.fileOf.get(cp.id) ?? "",
-      plan: cp,
-      check: unitCheck(label, cp, marked, skip),
+    const lists: MemberList[] = members.map((id) => {
+      const c = capById.get(id) as CapInput;
+      return {
+        id,
+        file: base.ref.fileOf.get(id) ?? "",
+        hand: c.paths,
+        marked: c.marked,
+        covered: (planById.get(id) as CapPlan).coveredByHand,
+        skip: new Set(scans.uncovered.filter((f) => f.capability === id).map((f) => f.glob ?? "")),
+      };
     });
+    units.push({ members, label, plan: cp, check: unitCheck(cp, lists) });
   }
   const ledger = renderLedger(base.overrides, scans, base.whole);
   return { lists, caps, plan, scans, findings, units, ledger };
@@ -182,20 +181,19 @@ export function editedTexts(
   for (const u of a.units) {
     const wanted = req.replan
       ? u.check.differs && (req.capability === undefined || u.members.includes(req.capability))
-      : u.check.uncovered.length > 0 || u.check.unneeded.size > 0;
+      : u.check.dirty;
     if (!wanted) continue;
     picked.push(u);
-    const index = new Map(u.plan.added.map((g, i) => [g.glob, i]));
-    const order = (glob: string): number | undefined => index.get(glob);
-    for (const id of u.members) {
-      const rel = base.ref.fileOf.get(id) ?? "";
-      const text = texts.get(rel) ?? "";
-      const list = pathListOf(text, id);
-      if (list === undefined) throw new Error(`${id}: no pull-request paths to edit`);
-      const edit = req.replan ? replanEdit(list, u.plan) : writeEdit(list, u.check, order);
-      const next = editList(text, id, edit);
-      if (next === undefined) throw new Error(`${id}: not in ${rel}`);
-      texts.set(rel, next);
+    // Every member gets the sequence of the check (the same one for each member of the unit), and a member whose edit
+    // leaves its text as it is is not written.
+    for (const m of u.check.members) {
+      const text = texts.get(m.file) ?? "";
+      const list = pathListOf(text, m.id);
+      if (list === undefined) throw new Error(`${m.id}: no pull-request paths to edit`);
+      const edit = req.replan ? replanEdit(list, u.plan) : writeEdit(list, m.seq);
+      const next = editList(text, m.id, edit);
+      if (next === undefined) throw new Error(`${m.id}: not in ${m.file}`);
+      if (next !== text) texts.set(m.file, next);
     }
   }
   return { texts, picked };

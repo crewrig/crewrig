@@ -11,7 +11,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
-import { baseFiles, makeRepo, plainEnv } from "./lib/test-select-fixtures.ts";
+import { baseFiles, inBlock, makeRepo, plainEnv } from "./lib/test-select-fixtures.ts";
 
 const SCRIPT = path.resolve(import.meta.dirname, "..", "test-select-replay.ts");
 const CAPS = "ci/capabilities/standalone.yml";
@@ -278,4 +278,43 @@ test("acceptance (v): a companion of the root Taskfile is marked, and serves the
   const c = run(repo, "--check");
   assert.equal(c.status, 0, c.err);
   assert.doesNotMatch(c.err, /unneeded-path/);
+});
+
+test("a merge that keeps both sides lists a generated path twice: --check fails as unneeded-path naming it, and --write keeps one", () => {
+  const repo = marked();
+  const A_MARK = '      - "scripts/lib/a.ts" # gap\n';
+  const SHARED_MARK = '      - "scripts/lib/shared.ts" # gap\n';
+  // The base lacks the mark of a.ts. Each branch inserts it at a place of its own (before and after the shared.ts mark),
+  // and the three-way merge keeps both insertions: the list holds the path twice.
+  put(repo, CAPS, inBlock(read(repo, CAPS), "lin-a", A_MARK, ""));
+  gitOk(repo, ["commit", "-qam", "drop the mark of a.ts"]);
+
+  gitOk(repo, ["checkout", "-q", "-b", "feat-top"]);
+  put(repo, CAPS, inBlock(read(repo, CAPS), "lin-a", SHARED_MARK, A_MARK + SHARED_MARK));
+  gitOk(repo, ["commit", "-qam", "a.ts above shared.ts"]);
+
+  gitOk(repo, ["checkout", "-q", "main"]);
+  gitOk(repo, ["checkout", "-q", "-b", "feat-end"]);
+  put(repo, CAPS, inBlock(read(repo, CAPS), "lin-a", SHARED_MARK, SHARED_MARK + A_MARK));
+  gitOk(repo, ["commit", "-qam", "a.ts below shared.ts"]);
+
+  gitOk(repo, ["checkout", "-q", "feat-top"]);
+  assert.equal(
+    git(repo, ["merge", "--no-edit", "-q", "feat-end"]),
+    0,
+    "the insertions do not overlap",
+  );
+  assert.equal(
+    markedOf(read(repo, CAPS), "lin-a").filter((g) => g === "scripts/lib/a.ts").length,
+    2,
+  );
+
+  const c = run(repo, "--check");
+  assert.equal(c.status, 1);
+  assert.match(c.err, /standalone\.yml: unneeded-path: lin-a: scripts\/lib\/a\.ts is listed twice/);
+
+  assert.equal(run(repo, "--write").status, 0);
+  const fixed = read(repo, CAPS);
+  assert.equal(markedOf(fixed, "lin-a").filter((g) => g === "scripts/lib/a.ts").length, 1);
+  assert.equal(run(repo, "--check").status, 0);
 });

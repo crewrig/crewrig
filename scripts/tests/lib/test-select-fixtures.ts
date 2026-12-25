@@ -114,3 +114,17 @@ export function baseFiles(): Record<string, string> {
     "package.json": '{"name":"fx"}\n',
   };
 }
+
+/**
+ * `text` with `from` replaced by `to` once, inside the block of capability `id` (from its `  - id:` line to the next
+ * capability). Two capabilities of one file can hold the same line, so an edit names its capability.
+ */
+export function inBlock(text: string, id: string, from: string, to: string): string {
+  const at = text.indexOf(`  - id: ${id}\n`);
+  if (at < 0) throw new Error(`no capability ${id}`);
+  const next = text.indexOf("\n  - id: ", at + 1);
+  const end = next < 0 ? text.length : next + 1;
+  const block = text.slice(at, end);
+  if (block.split(from).length !== 2) throw new Error(`one ${JSON.stringify(from)} in ${id}`);
+  return text.slice(0, at) + block.replace(from, to) + text.slice(end);
+}

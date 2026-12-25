@@ -9,7 +9,14 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { spliceLedger } from "../lib/test-select/gap-run.ts";
-import { baseFiles, capEntry, git, makeRepo, plainEnv } from "./lib/test-select-fixtures.ts";
+import {
+  baseFiles,
+  capEntry,
+  git,
+  inBlock,
+  makeRepo,
+  plainEnv,
+} from "./lib/test-select-fixtures.ts";
 
 const SCRIPT = path.resolve(import.meta.dirname, "..", "test-select-replay.ts");
 const PROOF = "docs/test-selection/glob-gap-proof.txt";
@@ -392,4 +399,117 @@ test("the ledger holds no tracked-file count: an unrelated file leaves the ledge
     before,
     "the ledger is a function of the closures and the declarations",
   );
+});
+
+// The two members of the shard group of SHARD_GROUPS (gap-units.ts): one task each, the same closure and the same lists.
+const SHARD = ["crewrig-launcher-ts", "crewrig-launcher-ts-b"] as const;
+const [FIRST, SECOND] = SHARD;
+const SEL = "{mode: shadow, reads: []}";
+const A_HAND = '      - "scripts/tests/a.test.ts"\n';
+const A_MARK = '      - "scripts/lib/a.ts" # gap\n';
+
+function shardFixture(): string {
+  const base = baseFiles();
+  const tasks = SHARD.map(
+    (id) => `  ${id}:\n    cmds:\n      - node scripts/tests/a.test.ts\n`,
+  ).join("");
+  return makeRepo({
+    ...base,
+    "taskfiles/ci/gate.yml": `${base["taskfiles/ci/gate.yml"]}${tasks}`,
+    [CAPS]: `${base[CAPS]}${SHARD.map((id) => capEntry(id, ["scripts/tests/a.test.ts"], SEL)).join("")}`,
+    "docs/test-selection.md": "# Test selection\n\n## R11(b) replay evidence\n\nrows\n",
+    "docs/test-selection/edge-overrides.txt": "# none\n",
+  });
+}
+
+/** Edits the list of one capability of the capability file, and commits the edit. */
+const editIn = (repo: string, id: string, from: string, to: string): void =>
+  write(repo, CAPS, inBlock(read(repo, CAPS), id, from, to));
+
+test("shard group: a marked path that serves no need in the second member alone fails --check and names that member; --write leaves the two lists identical", () => {
+  const repo = shardFixture();
+  assert.equal(run(repo, "--write").status, 0);
+  editIn(repo, SECOND, A_HAND, `${A_HAND}      - "no/such/file.ts" # gap\n`);
+
+  const c = run(repo, "--check");
+  assert.equal(c.status, 1, c.err);
+  assert.match(
+    c.err,
+    /standalone\.yml: unneeded-path: crewrig-launcher-ts-b: no\/such\/file\.ts is marked # gap but serves no need/,
+  );
+  assert.match(
+    run(repo, "--explain", SECOND).out,
+    /generated no\/such\/file\.ts \| not in the full plan/,
+  );
+
+  assert.equal(run(repo, "--write").status, 0);
+  const yaml = read(repo, CAPS);
+  assert.deepEqual(markedOf(yaml, SECOND), markedOf(yaml, FIRST));
+  assert.ok(!yaml.includes("no/such/file.ts"));
+  assert.equal(run(repo, "--check").status, 0);
+});
+
+test("shard group: a path the group needs that the second member misses fails --check as uncovered-path naming that member; --write gives identical lists, once each", () => {
+  const repo = shardFixture();
+  assert.equal(run(repo, "--write").status, 0);
+  editIn(repo, SECOND, A_MARK, "");
+
+  const c = run(repo, "--check");
+  assert.equal(c.status, 1, c.err);
+  assert.match(
+    c.err,
+    /standalone\.yml: uncovered-path: crewrig-launcher-ts-b: class A scripts\/lib\/a\.ts is missing from the paths/,
+  );
+  assert.doesNotMatch(c.err, /crewrig-launcher-ts: uncovered-path/, "the first member holds it");
+
+  assert.equal(run(repo, "--write").status, 0);
+  const yaml = read(repo, CAPS);
+  assert.deepEqual(markedOf(yaml, SECOND), markedOf(yaml, FIRST));
+  assert.equal(markedOf(yaml, SECOND).filter((g) => g === "scripts/lib/a.ts").length, 1);
+  assert.equal(run(repo, "--check").status, 0);
+  assert.equal(run(repo, "--write").status, 0);
+  assert.equal(read(repo, CAPS), yaml, "a second write edits nothing");
+});
+
+test("shard group: a generated path that serves a need and that the first member alone holds fails --check as uncovered-path for the second; --write adds it to both", () => {
+  const repo = shardFixture();
+  assert.equal(run(repo, "--write").status, 0);
+  editIn(repo, FIRST, A_HAND, `${A_HAND}      - "scripts/lib/**" # gap\n`);
+
+  const c = run(repo, "--check");
+  assert.equal(c.status, 1, c.err);
+  assert.match(
+    c.err,
+    /standalone\.yml: uncovered-path: crewrig-launcher-ts-b: class \? scripts\/lib\/\*\* is missing/,
+  );
+  assert.doesNotMatch(c.err, /crewrig-launcher-ts: uncovered-path/);
+
+  assert.equal(run(repo, "--write").status, 0);
+  const yaml = read(repo, CAPS);
+  assert.deepEqual(markedOf(yaml, SECOND), markedOf(yaml, FIRST));
+  assert.ok(markedOf(yaml, SECOND).includes("scripts/lib/**"));
+  assert.equal(run(repo, "--check").status, 0);
+});
+
+test("--write --replan <capability> succeeds while another unit has a path finding, and that unit keeps its finding", () => {
+  const repo = fixture();
+  assert.equal(run(repo, "--write").status, 0);
+  editIn(repo, "lin-a", LIN_A_HAND, `${LIN_A_HAND}      - "scripts/lib/**" # gap\n`);
+  editIn(
+    repo,
+    "lin-b",
+    '      - "scripts/tests/b.test.ts"\n',
+    '      - "scripts/tests/b.test.ts"\n      - "docs/readme.md" # gap\n',
+  );
+
+  const r = run(repo, "--write", "--replan", "lin-a");
+  assert.equal(r.status, 0, r.err);
+  assert.deepEqual(markedOf(read(repo, CAPS), "lin-a").sort(), [
+    "scripts/lib/a.ts",
+    "scripts/lib/shared.ts",
+  ]);
+  assert.ok(read(repo, CAPS).includes('"docs/readme.md" # gap'), "the other unit is not edited");
+  const c = run(repo, "--check");
+  assert.equal(c.status, 1);
+  assert.match(c.err, /unneeded-path: lin-b: docs\/readme\.md is marked # gap but serves no need/);
 });

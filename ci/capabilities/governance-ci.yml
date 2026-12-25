@@ -137,7 +137,6 @@ capabilities:
       - "scripts/*.ts" # gap
       - "hooks/*.ts" # gap
       - ".github/**" # gap
-      - "scripts/lib/yq-accessors/**" # gap
       - "scripts/tests/test-select-gap-classes.test.ts" # gap
       - "scripts/tests/test-select-gap-globs.test.ts" # gap
       - "scripts/tests/test-select-gap-reads.test.ts" # gap

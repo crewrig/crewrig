@@ -2,7 +2,7 @@
 // the tracked files, the capability reference, the Taskfile tree and the declarations of the repository, plans the gaps
 // (gap-globs.ts) and then prints the summary, checks the generated paths (gap-check.ts), writes or replans them, or
 // explains them (gap-explain.ts). A generated path is the item of a capability file with the `# gap` mark (gap-paths.ts);
-// no other file records one. `--write` edits only the units with a finding, and reads the edit back: the edited reference
+// no other file records one. `--write` edits only the units with a finding, and reads the edit back: the units it edited
 // must hold no finding, or nothing is written. Exit: 0 current, 1 a finding, 2 an unreadable input, an edit that does not
 // read back, or a usage error.
 
@@ -25,7 +25,7 @@ import {
   editedTexts,
 } from "./gap-analysis.ts";
 import type { GapRequest } from "./gap-args.ts";
-import { formatPathFinding } from "./gap-check.ts";
+import { findingLines } from "./gap-check.ts";
 import { explainText } from "./gap-explain.ts";
 import { summaryOf } from "./gap-render.ts";
 import { NO_FACTS, formatFinding, type ScanFacts, scanFacts } from "./gap-scans.ts";
@@ -150,12 +150,11 @@ export function runGapGlobs(repo: string, req: GapRequest): number {
       }
       const { texts: next, picked } = editedTexts(base, a, req);
       const b = analyse(base, next);
-      const left = b.units.flatMap((u) =>
-        u.check.findings.map((f) => formatPathFinding(f, u.file)),
-      );
-      const stillDiffer =
-        req.replan &&
-        picked.some((p) => b.units.some((u) => u.label === p.label && u.check.differs));
+      // Only the units the edit changed must read back clean: another unit's finding is not this edit's to fix.
+      const edited = new Set(picked.map((p) => p.label));
+      const touched = b.units.filter((u) => edited.has(u.label));
+      const left = touched.flatMap((u) => findingLines(u.check));
+      const stillDiffer = req.replan && touched.some((u) => u.check.differs);
       if (left.length > 0 || stillDiffer)
         throw new Error(
           `the edited paths do not read back clean: ${left[0] ?? "a replanned unit still differs from the full plan"}`,
@@ -169,11 +168,10 @@ export function runGapGlobs(repo: string, req: GapRequest): number {
       return 0;
     }
     const findings: string[] = [...a.findings];
-    const pathFindings = a.units.flatMap((u) =>
-      u.check.findings.map((f) => formatPathFinding(f, u.file)),
-    );
-    const uncovered = a.units.reduce((n, u) => n + u.check.uncovered.length, 0);
-    const unneeded = a.units.reduce((n, u) => n + u.check.unneeded.size, 0);
+    const pathFindings = a.units.flatMap((u) => findingLines(u.check));
+    const members = a.units.flatMap((u) => u.check.members);
+    const uncovered = members.reduce((n, m) => n + m.missing, 0);
+    const unneeded = members.reduce((n, m) => n + m.unneeded, 0);
     process.stdout.write(`${PREFIX}: ${summaryOf(a.plan, uncovered, unneeded)}\n`);
     if (req.mode === "print") {
       for (const f of findings) process.stderr.write(`test-select-replay: ${f}\n`);
