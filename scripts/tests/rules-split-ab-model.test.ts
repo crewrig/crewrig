@@ -10,7 +10,7 @@ import path from "node:path";
 import { describe, test } from "node:test";
 
 import { makeClaudeExecutor } from "../lib/rules-split-ab/exec.ts";
-import { runExperiment } from "../lib/rules-split-ab/orchestrate.ts";
+import { FamilyRefusal, runExperiment } from "../lib/rules-split-ab/orchestrate.ts";
 import type { ExecuteFn } from "../lib/rules-split-ab/orchestrate.ts";
 import type { RunRecord } from "../lib/rules-split-ab/compare.ts";
 import { renderReport } from "../lib/rules-split-ab/report.ts";
@@ -63,10 +63,16 @@ describe("the executor checks the family of the ids that answered", () => {
       claudeBin: stubAnswering("claude-opus-5"),
       checkFamily: true,
     });
-    await assert.rejects(ex(req), (e: Error) => {
+    await assert.rejects(ex(req), (e: unknown) => {
+      assert.ok(
+        e instanceof FamilyRefusal,
+        "the refusal is typed, so the experiment keeps its spend",
+      );
       assert.match(e.message, /claude-opus-5/);
       assert.match(e.message, /sonnet/);
       assert.match(e.message, /s\d+-A1-try1/);
+      assert.equal(e.costUsd, 0.01, "the refused call's cost, from its result event");
+      assert.deepEqual(e.models, ["claude-opus-5"]);
       return true;
     });
     const kept = path.join(outDir, "runs", `s${scenario.id}-A1-try1.transcript.jsonl`);
@@ -185,5 +191,95 @@ describe("the ledger records the id per attempt; an old ledger still loads", () 
       stopped: null,
     });
     assert.match(text, /Models that answered: claude-sonnet-4-6, claude-sonnet-5-5/);
+  });
+});
+
+describe("a family refusal stops the experiment with its spend kept; the refused cell reruns on resume", () => {
+  // the refused call of arm B: its answer named claude-opus-5 and its result event cost 0.2 USD
+  const refusal = (arm: "A" | "B", idx: number) =>
+    new FamilyRefusal(
+      `s${scenario.id}-${arm}${idx}-try1: the model that answered (claude-opus-5) is outside the Sonnet family`,
+      0.2,
+      ["claude-opus-5"],
+    );
+  // a null transcript scores invalid and is charged the per-run cap: arm A's two attempts cost 1.2
+  const answering: ExecuteFn = async () => ({
+    transcript: null,
+    callLog: null,
+    models: ["claude-sonnet-5-5"],
+  });
+  const options = { scenarios: [scenario], runs: 1, extendTo: 1 };
+
+  test("the completed records and the refused attempt's cost are kept; the refused attempt is not a pass", async () => {
+    const r = await runExperiment({
+      ...options,
+      execute: async (req) => {
+        if (req.arm === "B") throw refusal("B", req.runIndex);
+        return answering(req);
+      },
+    });
+    assert.match(r.stopped?.reason ?? "", /s\d+-B1-try1.*claude-opus-5/);
+    const refused = r.records.find((x) => x.arm === "B");
+    assert.equal(refused?.refused, true);
+    assert.equal(refused?.status, "invalid");
+    assert.equal(refused?.attempts[0]?.charged, 0.2);
+    assert.equal(refused?.attempts[0]?.model, "claude-opus-5");
+    assert.equal(
+      r.records.filter((x) => x.arm === "A").length,
+      1,
+      "arm A's completed record is kept",
+    );
+    assert.ok(Math.abs(r.ledger.spent - 1.4) < 1e-9, `spent ${r.ledger.spent}`);
+    assert.equal(
+      r.records.some((x) => x.status === "pass"),
+      false,
+    );
+    assert.deepEqual(r.verdicts, {}, "no verdict is drawn from a refused cell");
+  });
+
+  test("a resume runs the refused cell again, and its earlier charge is carried into the new ledger", async () => {
+    const first = await runExperiment({
+      ...options,
+      execute: async (req) => {
+        if (req.arm === "B") throw refusal("B", req.runIndex);
+        return answering(req);
+      },
+    });
+    const calls: string[] = [];
+    const second = await runExperiment({
+      ...options,
+      prior: first.records,
+      execute: async (req) => {
+        calls.push(`${req.arm}${req.runIndex}`);
+        return answering(req);
+      },
+    });
+    assert.deepEqual(calls, ["B1", "B1"], "arm A's completed cell is not run again");
+    assert.ok(Math.abs(second.ledger.spent - 2.6) < 1e-9, `spent ${second.ledger.spent}`);
+    assert.equal(second.stopped, null);
+  });
+
+  test("a refusal on the rerun of an invalid first attempt is still refused on resume, not complete", async () => {
+    const first = await runExperiment({
+      ...options,
+      execute: async (req) => {
+        if (req.arm === "A") return answering(req);
+        if (req.attempt === 1) return answering(req);
+        throw refusal("B", req.runIndex);
+      },
+    });
+    const b = first.records.find((x) => x.arm === "B");
+    assert.equal(b?.attempts.length, 2);
+    assert.equal(b?.refused, true);
+    const calls: string[] = [];
+    await runExperiment({
+      ...options,
+      prior: first.records,
+      execute: async (req) => {
+        calls.push(`${req.arm}${req.runIndex}`);
+        return answering(req);
+      },
+    });
+    assert.equal(calls[0], "B1", "the two-attempt refused cell is run again");
   });
 });

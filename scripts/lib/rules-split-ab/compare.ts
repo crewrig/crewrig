@@ -22,6 +22,8 @@ export interface RunRecord {
   status: Status;
   /** The run and its single rerun were both truncated (non-success result subtype). */
   truncatedTwice: boolean;
+  /** #2614: a paid answer from outside the Sonnet family stopped the run on this cell: unfinished, so a resume reruns it. */
+  refused?: boolean;
   /**
    * Re-scored from an earlier invocation's first attempt (`--seed-arm-a`, spec 0308 as amended): its cost
    * was paid and is not charged to the ledger of this one.

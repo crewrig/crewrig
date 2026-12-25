@@ -8,6 +8,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { ClaudeCodeExecutor } from "../../lib/skill-evals/executor/claude-code.ts";
+import type { Executor } from "../../lib/skill-evals/executor/types.ts";
 import type { RunReport } from "../../lib/skill-evals/run.ts";
 import { writeModelStub } from "./skill-evals-model-stub.ts";
 import type { ModelStubOptions } from "./skill-evals-model-stub.ts";
@@ -28,6 +29,8 @@ export interface Case {
   readonly env?: Record<string, string>;
   /** Overrides of `runEvals` options, e.g. `judgeConfigFile: ""` (the claude-cli judge with an API key). */
   readonly over?: Partial<Parameters<Rig["run"]>[0]>;
+  /** The executor, built from the run's output directory (default: the real executor). */
+  readonly executorFor?: (out: string) => Executor;
 }
 
 export interface Done {
@@ -56,7 +59,7 @@ export async function runStub(c: Case = {}): Promise<Done> {
     env: { ...credEnv, ...c.env, SKILL_EVALS_CLAUDE_BIN: bin },
   });
   const r = await rig.run({
-    executor: new ClaudeCodeExecutor(),
+    executor: c.executorFor !== undefined ? c.executorFor(rig.out) : new ClaudeCodeExecutor(),
     ...(creds === "api-key" ? { judgeConfigFile: "" } : {}),
     ...c.over,
   });

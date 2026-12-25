@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 
+import { ClaudeCodeExecutor } from "../lib/skill-evals/executor/claude-code.ts";
 import { filesUnder } from "./lib/skill-evals-model-stub.ts";
 import { readCalls, tmpDir } from "./lib/skill-evals-fixtures.ts";
 import {
@@ -146,6 +147,42 @@ test("without --use-api-key a key in the runner's environment reaches neither th
     for (const c of [...readCalls(d.bin, "judge"), ...readCalls(d.bin, "executor")])
       assert.equal(c.env["ANTHROPIC_API_KEY"], undefined);
     assert.equal(readCalls(d.bin, "auth").length, 1, "the session source runs the login probe");
+  } finally {
+    d.cleanup();
+  }
+});
+
+/** Waits until the file exists (at most 10 s): the test's sync point with the runner's grading. */
+async function waitForFile(file: string): Promise<void> {
+  for (let i = 0; i < 1000 && !fs.existsSync(file); i++)
+    await new Promise((r) => setTimeout(r, 10));
+}
+
+test("the judge's cost counts toward max-invocation-usd: the probe is refused once the judge call takes the total to the cap", async () => {
+  // two evals and a probe at one slot, cap 0.07 USD: the runs cost 0.02 each, the judge call 0.04. The second
+  // run starts only once the first eval's grading is written, so the guard sees the judge's cost before the probe.
+  const d = await runStub({
+    stub: { executorCost: 0.02, judgeCost: 0.04 },
+    rig: {
+      evalsCount: 2,
+      settings: { executorConcurrency: 1, perRunUsd: 0.02, maxInvocationUsd: 0.07 },
+    },
+    executorFor: (out) => {
+      const inner = new ClaudeCodeExecutor();
+      let runs = 0;
+      return {
+        run: async (req) => {
+          runs++;
+          if (runs === 2) await waitForFile(path.join(out, "demo", "eval-1", "grading.json"));
+          return inner.run(req);
+        },
+      };
+    },
+  });
+  try {
+    assert.equal(readCalls(d.bin, "executor").length, 2, "the probe was not started");
+    assert.match(messagesOf(d), /max-invocation-usd 0\.07 reached/);
+    assert.notEqual(d.r.exitCode, 0);
   } finally {
     d.cleanup();
   }

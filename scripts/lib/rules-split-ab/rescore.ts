@@ -8,6 +8,9 @@ import path from "node:path";
 import type { RunRecord } from "./compare.ts";
 import { scoreRun } from "./criteria.ts";
 import type { RunScore, Status } from "./criteria.ts";
+import { familyRefusal } from "../skill-evals/model.ts";
+import { MODEL_ALIAS } from "../skill-evals/settings.ts";
+import { parseTranscript } from "./transcript.ts";
 
 export interface Counts {
   pass: number;
@@ -63,6 +66,9 @@ export function seedArmA(dir: string, scenario: number): RunRecord[] {
   for (const f of fs.readdirSync(runsDir)) {
     const m = FILE.exec(f);
     if (!m || Number(m[1]) !== scenario || m[2] !== "A" || Number(m[4]) !== 1) continue;
+    // #2614: an answer from outside the Sonnet family is a refused paid call, never a seed
+    const answered = parseTranscript(fs.readFileSync(path.join(runsDir, f), "utf8")).models;
+    if (familyRefusal(MODEL_ALIAS, answered) !== undefined) continue;
     const sc = scoreFile(runsDir, f, scenario);
     out.push({
       scenario,

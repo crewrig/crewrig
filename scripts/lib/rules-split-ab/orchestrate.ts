@@ -31,6 +31,22 @@ export interface ExecuteResult {
 }
 export type ExecuteFn = (req: ExecuteRequest) => Promise<ExecuteResult>;
 
+/**
+ * A paid answer from outside the Sonnet family (#2614), refused by the executor. The experiment stops on
+ * its cell: the cost is charged and the cell is kept as an unfinished `refused` record, so a resume runs it again.
+ */
+export class FamilyRefusal extends Error {
+  /** The refused call's cost from its result event; null when none was reported (charged the per-run cap). */
+  readonly costUsd: number | null;
+  /** The distinct model ids that answered the refused call. */
+  readonly models: readonly string[];
+  constructor(message: string, costUsd: number | null, models: readonly string[]) {
+    super(message);
+    this.costUsd = costUsd;
+    this.models = models;
+  }
+}
+
 export interface ExperimentOptions {
   scenarios: Scenario[];
   execute: ExecuteFn;
@@ -56,7 +72,8 @@ export interface ExperimentResult {
   verdicts: Record<number, ScenarioVerdict>;
 }
 
-const isComplete = (r: RunRecord): boolean => r.status !== "invalid" || r.attempts.length >= 2;
+const isComplete = (r: RunRecord): boolean =>
+  r.refused !== true && (r.status !== "invalid" || r.attempts.length >= 2);
 
 export async function runExperiment(o: ExperimentOptions): Promise<ExperimentResult> {
   const runs = o.runs ?? 2;
@@ -101,13 +118,43 @@ export async function runExperiment(o: ExperimentOptions): Promise<ExperimentRes
         }
         return false;
       }
-      const res = await o.execute({
-        scenario,
-        arm,
-        runIndex,
-        attempt,
-        maxBudgetUsd: perRunBudget(ledger, perRunCap),
-      });
+      let res: ExecuteResult;
+      try {
+        res = await o.execute({
+          scenario,
+          arm,
+          runIndex,
+          attempt,
+          maxBudgetUsd: perRunBudget(ledger, perRunCap),
+        });
+      } catch (e) {
+        if (!(e instanceof FamilyRefusal)) throw e;
+        // #2614: the refused call is paid and charged; the experiment stops here and nothing is scored from it
+        const charged = e.costUsd ?? perRunCap;
+        ledger = charge(ledger, e.costUsd, perRunCap);
+        attempts.push({
+          status: "invalid",
+          note: e.message,
+          subtype: null,
+          costUsd: e.costUsd,
+          charged,
+          firstCallTokens: null,
+          model: e.models.length > 0 ? joinModels(e.models) : null,
+        });
+        const refusedRec: RunRecord = {
+          scenario: scenario.id,
+          arm,
+          runIndex,
+          attempts,
+          status: "invalid",
+          truncatedTwice: false,
+          refused: true,
+        };
+        records.push(refusedRec);
+        o.onRecord?.(refusedRec);
+        stopped = { reason: e.message };
+        return false;
+      }
       const score = scoreRun(scenario.id, res);
       const before = ledger.spent;
       ledger = charge(ledger, score.costUsd, perRunCap);

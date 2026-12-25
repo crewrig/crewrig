@@ -168,6 +168,15 @@ describe("S5 attempts and seeding (delta-03)", () => {
       ["1:pass:true:0", "2:invalid:true:0"],
     );
   });
+  test("seedArmA leaves out a first attempt answered outside the Sonnet family (a refusal is never seeded)", () => {
+    const refused = s5Dir({});
+    fs.writeFileSync(
+      path.join(refused, "runs", "s5-A1-try1.transcript.jsonl"),
+      `${'{"type":"assistant","message":{"model":"claude-opus-5","content":[]}}'}\n${buildTranscript({ tools: [], text: ASK, cost: 0.07 })}`,
+    );
+    fs.writeFileSync(path.join(refused, "runs", "s5-A1-try1.calls.jsonl"), buildCallLog([]));
+    assert.deepEqual(seedArmA(refused, 5), []);
+  });
   test("runner --seed-arm-a with --resume is a usage error", () => {
     const r = spawnSync(
       process.execPath,
