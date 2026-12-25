@@ -471,7 +471,7 @@ Every compiled agent, on all four CLIs, ends with a blank line and the
 verbatim text of <!-- org-format: org the conventions block of the framework -->`artifacts/core/fragments/subagent-conventions.md` (spec
 0306)<!-- org-format: end-org -->, appended by the build; an agent source never carries it, and a body
 line equal to the fragment's heading fails the build. The `omitClaudeMd` key
-exists on Claude Code only. <!-- org-format: org The rules of the block are hard-coded in the framework (`gh`, Gitmoji), and a subagent does not load the instruction file of the project. -->Trade-off for adopters: the six rules are
+exists on Claude Code only. <!-- org-format: org The rules of the block are hard-coded in the framework (`gh`, Gitmoji), and a subagent does not load the instruction file of the project. -->Trade-off for adopters: the block's rules are
 hard-coded in core (`gh`, Gitmoji), a subagent does not load `AGENTS.org.md`,
 and the fragment path is `strict` in `.crewrig/core-paths.txt`, so a local edit
 is not kept.<!-- org-format: end-org -->

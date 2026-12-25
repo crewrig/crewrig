@@ -4,7 +4,7 @@ Status: provisional. This contract is pending ratification or amendment by the
 project's skill authoring standard, so a script may change with it.
 
 Every script under `scripts/` is a single TypeScript file that runs on
-Node.js 24 as `node scripts/<name>.ts`, with no import and no file outside the
+Node.js 24 as `node <skill-dir>/scripts/<name>.ts`, with no import and no file outside the
 installed skill directory. It follows the rules below, so that a caller can
 run any of them without reading its source.
 

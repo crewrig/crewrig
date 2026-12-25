@@ -8,7 +8,7 @@ metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "2.2.2"
+    version: "2.2.3"
 claude:
   allowed-tools:
     - Read
@@ -46,15 +46,17 @@ pending and keep waiting. "Pending" is a status you tell the user, not an outcom
 process counts as `rejected`, since no decision was made. An explicit user request to cancel stops the
 process and gives `rejected`.
 
-Until the outcome is `approved`, the caller runs no step that presupposes approval: no write to Tier 3
+Until the outcome is `approved`, the caller runs no step that presupposes approval: no write to
 user storage (Obsidian) and no other mutating action the gate guards. While pending, it relays the
 pending state. On `changes-requested`, it still routes the feedback upstream and may revise the
 artifact. On `rejected`, it follows its own retry or halt policy. Neither outcome authorizes such a step.
 
 ## Step 1: read the configuration
 
+`<skill-dir>` is this skill's base directory; run its scripts from the repository root.
+
 ```sh
-node scripts/gate-config.ts --json
+node <skill-dir>/scripts/gate-config.ts --json
 ```
 
 It reads `~/.crewrig/validation.conf` and prints the effective `backend`, `translate`, `pedagogy`,
@@ -82,9 +84,9 @@ ambiguously and the caller gets no outcome to branch on.
 ### `plannotator` (opt-in)
 
 Read `references/plannotator-backend.md`, then follow it. In short: check the binary with
-`node scripts/plannotator-gate.ts check` (exit `3` means fall back to `internal` and tell the user),
+`node <skill-dir>/scripts/plannotator-gate.ts check` (exit `3` means fall back to `internal` and tell the user),
 build a presentation when any option is active, and run the review detached with
-`node scripts/plannotator-gate.ts run <file> --json`. The script maps the result to an outcome.
+`node <skill-dir>/scripts/plannotator-gate.ts run <file> --json`. The script maps the result to an outcome.
 
 ## Presentation options
 
