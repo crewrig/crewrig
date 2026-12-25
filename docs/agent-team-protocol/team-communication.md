@@ -92,20 +92,20 @@ R10 and the table in [`docs/retroactive-loop.md`](../retroactive-loop.md) →
 *Non-blocking conditional routing*:
 
 - **FULL.** The team-lead MUST present every non-blocking finding to the
-  user and route only those the user accepts into the fix cycle; the rest
-  are journalled in the logbook and left unactioned. The user sets the
-  scope, not the reviewer's severity labels. This bounded per-pass triage
-  is the sole REVIEW-loop user gate (see *Interaction modes → User-gate
+  user, who chooses per finding: **loop** (into the fix cycle), **ledger**,
+  or **dismiss** (journalled in the logbook and left unactioned). The user
+  sets the scope, not the reviewer's severity labels. This bounded per-pass
+  triage is the sole REVIEW-loop user gate (see *Interaction modes → User-gate
   definition* in AGENTS.md and spec 0006 R10).
-- **INTERMEDIATE / MINIMAL / AUTO.** The team-lead MUST route every finding
-  — blocking and non-blocking — into the fix cycle automatically, in the
-  same session, with no user gate other than the merge authorization; in
-  these modes the REVIEW loop fires no triage prompt, so non-blocking
-  findings become blocking by default.
+- **INTERMEDIATE / MINIMAL / AUTO.** The team-lead MUST send blocking findings
+  to the fix cycle and dispose each non-blocking one by the tests of
+  *Non-blocking conditional routing*, a fix in the same pull request by
+  default. No user gate beyond the merge authorization; non-blocking
+  findings open no review pass on their own.
 
 In no mode may a finding be deferred to a follow-up ticket without
 authorization appropriate to that mode — the user's explicit decision in
-FULL, never silently in INTERMEDIATE / MINIMAL / AUTO.
+FULL, never silently in INTERMEDIATE / MINIMAL / AUTO; a ledger route there records its reason.
 
 <a id="rule-5"></a>
 

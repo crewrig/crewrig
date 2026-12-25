@@ -50,7 +50,8 @@ Spec 0286. While a bug-type issue is worked, a related bug that surfaces is
 
 **Applies to** an issue that is bug-type (label `bug`, or a title opening
 with `🐛`) and has an assignee, at every complexity tier. Any other issue
-keeps the existing handling (own issue, or ledger entry).
+keeps the existing handling (own issue, or for a non-blocking review finding
+`docs/retroactive-loop.md` → *Non-blocking conditional routing*).
 
 **Fold tests — all four must hold**, each answerable from the repository and
 the logbook alone. A bug failing any one is *unrelated* and goes to its own
@@ -93,9 +94,12 @@ branch satisfies all of:
 
 **Caps.** At most 5 folded items, and the lines added by all folded fixes
 together do not exceed the larger of 200 lines and the lines added by the
-originating fix. Crossing either makes the next candidate non-foldable.
+originating fix. Crossing either makes the next candidate non-foldable. A fold
+raised by a non-blocking review finding takes its line limit, and its exit when
+it does not qualify, from `docs/retroactive-loop.md` → *Non-blocking conditional
+routing*; the 5-item cap still applies.
 
-**Escape hatch.** A bug failing a fold test, or crossing a cap, is filed as a
+**Escape hatch.** Any other bug failing a fold test, or crossing a cap, is filed as a
 new issue, labelled and assigned under the normal rules, with a
 `Discovered while fixing #<originating>` back-reference; the originating
 logbook records one bullet naming the new issue and the failed test or cap. A

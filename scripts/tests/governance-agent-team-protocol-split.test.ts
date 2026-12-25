@@ -284,6 +284,22 @@ const AMENDMENTS: readonly Amendment[] = [
     to: "`developer`, `tester`, `architect`",
     requirement: "spec 0267 R18, #2569",
   },
+  // #2602 (spec 0005 R10, spec 0026 R3): the FULL and INTERMEDIATE bullets share one paragraph (no
+  // blank line between them), so one entry carries both: FULL lets the user pick loop, ledger or
+  // dismiss per finding, and INTERMEDIATE / MINIMAL / AUTO dispose each finding by the tests of the section.
+  {
+    prefix: "- **FULL.** The team-lead MUST present every non-blocking finding to the",
+    from: " and route only those the user accepts into the fix cycle; the rest\n  are journalled in the logbook and left unactioned. The user sets the\n  scope, not the reviewer's severity labels. This bounded per-pass triage\n  is the sole REVIEW-loop user gate (see *Interaction modes → User-gate\n  definition* in AGENTS.md and spec 0006 R10).\n- **INTERMEDIATE / MINIMAL / AUTO.** The team-lead MUST route every finding\n  — blocking and non-blocking — into the fix cycle automatically, in the\n  same session, with no user gate other than the merge authorization; in\n  these modes the REVIEW loop fires no triage prompt, so non-blocking\n  findings become blocking by default.",
+    to: ", who chooses per finding: **loop** (into the fix cycle), **ledger**,\n  or **dismiss** (journalled in the logbook and left unactioned). The user\n  sets the scope, not the reviewer's severity labels. This bounded per-pass\n  triage is the sole REVIEW-loop user gate (see *Interaction modes → User-gate\n  definition* in AGENTS.md and spec 0006 R10).\n- **INTERMEDIATE / MINIMAL / AUTO.** The team-lead MUST send blocking findings\n  to the fix cycle and dispose each non-blocking one by the tests of\n  *Non-blocking conditional routing*, a fix in the same pull request by\n  default. No user gate beyond the merge authorization; non-blocking\n  findings open no review pass on their own.",
+    requirement: "0005 R10, 0026 R3",
+  },
+  // #2602 (spec 0005 R10, spec 0026 R3): in the other modes a ledger route records its reason.
+  {
+    prefix: "In no mode may a finding be deferred to a follow-up ticket without",
+    from: "FULL, never silently in INTERMEDIATE / MINIMAL / AUTO.",
+    to: "FULL, never silently in INTERMEDIATE / MINIMAL / AUTO; a ledger route there records its reason.",
+    requirement: "0005 R10, 0026 R3",
+  },
 ];
 
 /** The paragraph as amended, or undefined when the baseline paragraph carries no amendment. */
@@ -329,6 +345,17 @@ const OBLIGATION_EXCEPTIONS: readonly ObligationException[] = [
   {
     prefix: "**Whole-tree git operations need an exclusive claim over a clean tree.**",
     location: "docs/agent-team-protocol/worktree-isolation.md",
+  },
+  // #2602 (spec 0005 R10, spec 0026 R3): the Rule 4 bullets now dispose each non-blocking finding
+  // under the tests of docs/retroactive-loop.md, so their MUST sentences are reworded.
+  {
+    prefix:
+      "- **FULL.** The team-lead MUST present every non-blocking finding to the user and route only those",
+    location: "docs/retroactive-loop.md#non-blocking-conditional-routing",
+  },
+  {
+    prefix: "- **INTERMEDIATE / MINIMAL / AUTO.** The team-lead MUST route every finding",
+    location: "docs/retroactive-loop.md#non-blocking-conditional-routing",
   },
 ];
 

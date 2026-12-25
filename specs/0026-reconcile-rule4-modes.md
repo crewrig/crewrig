@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 281
-version: 3.0.0
+version: 4.0.0
 ---
 
 # Reconcile review-finding handling with the interaction modes
@@ -15,7 +15,7 @@ version: 3.0.0
 When a reviewer posts findings during the REVIEW loop, what happens next
 depends on the ticket's interaction mode. In the fully interactive mode a
 user still decides, finding by finding, what to fix, skip, or defer; in
-every more autonomous mode the team fixes every finding in the same
+every more autonomous mode the team disposes of every finding in the same
 session without pausing for the user, and the only place the user is
 asked anything remains the merge authorization. A reader of the team
 protocol finds one rule that names this mode dependency explicitly,
@@ -26,15 +26,14 @@ instead of a single rule that reads as if the user is always consulted.
 1. The team protocol SHALL make the handling of reviewer findings
    conditional on the ticket's declared interaction mode.
 2. Review-finding handling SHALL be conditional on the ticket's
-   interaction mode and SHALL match spec 0005 R10. In FULL and
-   INTERMEDIATE modes, blocking findings SHALL be routed into the fix
-   cycle automatically, and every non-blocking finding SHALL be presented
-   to the user, with only the findings the user accepts routed into the
-   fix cycle and the rest journalled in the logbook.
-3. In MINIMAL and AUTO modes, the team protocol SHALL require that every
-   finding — blocking and non-blocking — is routed into the fix cycle
-   automatically, in the same session, with no user gate other than the
-   merge authorization; non-blocking findings become blocking by default.
+   interaction mode and SHALL match spec 0005 R10. In every mode, blocking
+   findings SHALL be routed into the fix cycle automatically. In FULL mode,
+   every non-blocking finding SHALL be presented to the user, who chooses
+   its disposition.
+3. In INTERMEDIATE, MINIMAL and AUTO modes, the team protocol SHALL require
+   that every non-blocking finding is disposed under the tests of spec 0005
+   R10 in the same session, with no user gate other than the merge
+   authorization.
 4. The team protocol SHALL preserve the existing meaning of the
    non-blocking label as "the pull request may merge without this," and
    SHALL forbid silently deferring any finding to a follow-up ticket
@@ -52,19 +51,20 @@ instead of a single rule that reads as if the user is always consulted.
 Given a ticket runs in a non-fully-interactive mode and a reviewer posts
       blocking and non-blocking findings
 When  the team-lead processes the review verdict
-Then  every finding is assigned into the fix cycle in the same session
-      without asking the user, and the user is asked only at the merge gate
+Then  blocking findings enter the fix cycle and every non-blocking finding
+      is disposed under spec 0005 R10 in the same session, without asking
+      the user, and the user is asked only at the merge gate
 ```
 
-**Scenario:** Interactive modes consult the user on non-blocking findings
+**Scenario:** FULL mode consults the user on non-blocking findings
 
 ```text
-Given a ticket runs in FULL or INTERMEDIATE mode and a reviewer posts
+Given a ticket runs in FULL mode and a reviewer posts
       blocking and non-blocking findings
 When  the team-lead processes the review verdict
 Then  blocking findings are routed into the fix cycle automatically, every
-      non-blocking finding is presented to the user, and only the ones the
-      user accepts are routed; the rest are journalled and left unactioned
+      non-blocking finding is presented to the user, who sends each
+      one to the loop, to the ledger, or dismisses it
 ```
 
 **Scenario:** No finding is silently dropped

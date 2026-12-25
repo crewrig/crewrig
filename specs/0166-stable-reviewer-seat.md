@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 970
-version: 1.0.2
+version: 2.0.0
 ---
 
 # Stable reviewer seat across the review iterations of a ticket
@@ -135,8 +135,8 @@ stops emitting findings whose only cause is a change of reviewer.
     last examined that surface, and SHALL then state which condition of
     requirement 13(d) returned that surface to scope. A finding on an
     unchanged surface that carries no such statement SHALL be treated as
-    non-blocking and routed to the deferred-findings ledger
-    (`docs/retroactive-loop.md` → *Deferred-findings ledger*); the
+    non-blocking and disposed under spec 0005 R10
+    (`docs/retroactive-loop.md` → *Non-blocking conditional routing*); the
     iteration SHALL NOT be routed on its account.
 
 15. When the artifact a seat reviews is replaced rather than revised — a
@@ -207,13 +207,13 @@ When the seat examines `v2` and judges the claim unfounded
 Then the pass states `v1-F3` as unaddressed in its prior-finding audit
 And the verdict is not an approving verdict
 
-**Scenario:** Turnover-shaped finding is deferred rather than looped
+**Scenario:** Turnover-shaped finding does not loop
 
 Given the `review/<ticket>` seat examined a module on iteration 1 and raised nothing on it
 And the module is unchanged on iteration 2, and no prior finding's remedy and no invariant of the iteration-2 change reaches it
 When the seat's iteration-2 verdict raises a finding on that module with no statement of why it returned to scope
 Then the orchestrator treats the finding as non-blocking
-And routes it to the deferred-findings ledger
+And disposes of it under spec 0005 R10
 And the iteration is not routed to an upstream stage on that finding's account
 
 **Scenario:** Dossier cannot be reconstructed

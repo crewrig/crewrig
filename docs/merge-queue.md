@@ -36,6 +36,9 @@ their builder, never by hand-merging them.
    concurrency group of the pull request cancels an in-flight draft run, and
    the ready run then finds nothing to reuse and runs the full ready set.
 3. `task ci:ci-budget` and `task ci:pre-ready` pass.
+4. Every commit added since the approving pass has an accepted reading
+   ([`retroactive-loop.md`](retroactive-loop.md) → *Commits after the reviewed
+   revision*). The repair of an ejection is read the same way.
 
 The queue alone covers the capabilities the ready run skipped. If it ejects the pull request for a real Linux defect in one of them, the fix also repairs that capability's `paths:`.
 

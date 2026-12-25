@@ -37,3 +37,7 @@ Wave 3 of #1856 produced 10 spec-PRs (specs 0300-0304, 6 deltas) for 5 implement
 ## Addendum — 2026-12-19: "CI green on the reviewed head" is the tier run of that head (issue #2423)
 
 Decision 2 requires CI to be green on the reviewed head. Since [ADR-0030](0030-tier-the-pull-request-ci-by-lifecycle-behind-a.md) (decisions 1, 6 and 7), that green is the tier run of the head: the draft run while the head is a draft, which is where REVIEW passes and their fix pushes run, and the ready run once the head is ready for review. The queue run is not part of the review: GitHub enforces it at the enqueue, on the merge result. The Decision text above is unchanged.
+
+## Addendum — 2026-12-24: a right non-blocking finding is fixed in the pull request (issue #2602)
+
+Decision 2 sends non-blocking findings to the ledger. Outside FULL mode, that now holds only for a finding outside the ticket or whose fix would widen it; a right finding about the change is fixed in the same pull request, and a wrong one is dismissed with its reason. The rest of decision 2 stands: the loop ends on the approving pass, no non-blocking finding opens another one, and the caps are unchanged. The approval extends to a later head only through a recorded reading by an agent that did not write the commits. The tests and the reading are in [`docs/retroactive-loop.md`](../retroactive-loop.md) → *Non-blocking conditional routing* and spec 0005 R10 and R16. The Decision text above is unchanged.
