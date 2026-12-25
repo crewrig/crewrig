@@ -1,6 +1,6 @@
 // crewrig-module-type.test.ts — the framework archive works under every module type of the directories above it
-// (spec 0315 R11, R14; spec 0243 delta-05 R40). The archive root carries a package.json `{"name":"crewrig","type":"module"}`
-// (delta-03 R11); the four commands, the four hook scripts, session-check-hooks.ts and node-floor-guard.js run from
+// (spec 0315 R11, R14; spec 0243 R40). The archive root carries a package.json `{"name":"crewrig","type":"module"}`
+// (R11); the four commands, the four hook scripts, session-check-hooks.ts and node-floor-guard.js run from
 // the extracted archive under an ancestor package.json declaring "commonjs", declaring "module", declaring no type,
 // or absent.
 //
@@ -196,7 +196,7 @@ function packagesIn(dir: string): string[] {
   return found;
 }
 
-describe("R11, delta-03 R6: build stamps every marker with the framework's name under every ancestor", () => {
+describe("R11, R6: build stamps every marker with the framework's name under every ancestor", () => {
   let built: { world: World; cells: Map<Ancestor, Cell> };
   before(async () => {
     built = await worldFor(LAYOUTS[0]?.archive as Archive);

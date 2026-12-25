@@ -415,8 +415,8 @@ describe(
 
     // PARITY GAP, pinned on purpose. The task form reads MEMPALACE_HISTORY_WING, MEMPALACE_HISTORY_AGENT and
     // MEMPALACE_EXTRACT (history-import/flow.ts). The closed table of spec 0319 R6 lets the `history` family keep ONLY the
-    // six MEMPALACE_* settings of delta-01 R12, so the three are stripped by the entry and an organization user cannot change
-    // the wing, the agent label or the extract mode. A delta of spec 0319 that adds them to the table turns this test around.
+    // six MEMPALACE_* settings of spec 0315 R12, so the three are stripped by the entry and an organization user cannot change
+    // the wing, the agent label or the extract mode. An amendment of spec 0319 that adds them to the table turns this test around.
     test("MEMPALACE_HISTORY_WING, MEMPALACE_HISTORY_AGENT and MEMPALACE_EXTRACT are stripped: the defaults apply (documented parity gap)", async () => {
       const { world, fx, env } = await setup();
       writeTranscripts(world.home, "claude");

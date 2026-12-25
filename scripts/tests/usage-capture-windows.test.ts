@@ -9,7 +9,7 @@
 // skipped elsewhere. Both Antigravity CLI surfaces run through `agyInvocation`,
 // the wrapper rows 37e/37f record: `cmd /c "<command>"`, the whole command in
 // one pair of quotes, each inner `"` escaped as `\"` (the #1392 measurement's
-// `%CMDCMDLINE%` capture). The Antigravity legs, delta-03 R28(b):
+// `%CMDCMDLINE%` capture). The Antigravity legs, spec 0243 R28(b):
 // - the module's guarded hooks command (usage-capture.ts) and its guarded
 //   statusline command (the real shim, verdict v1-F2) each capture a record;
 // - b1: the module's statusline result from a path with a space, computed from

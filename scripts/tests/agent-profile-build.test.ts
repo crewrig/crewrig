@@ -135,7 +135,7 @@ describe("T4 — R21: diagnostic stream of a plain build, 6-source throwaway roo
     );
   });
 
-  test("T4 — the Antigravity tools-drop count is the 5 agents declaring skill (delta 03 R42, measured 2026-11-15; 10 before #2569 retired doc-writer, 9 before #2577 retired spec-author, 8 before #2375 retired ci-parity, 7 before #2375 retired ci-configurator, 6 before #2375 retired ci-debugger)", () => {
+  test("T4 — the Antigravity tools-drop count is the 5 agents declaring skill (spec 0291 R42, measured 2026-11-15; 10 before #2569 retired doc-writer, 9 before #2577 retired spec-author, 8 before #2375 retired ci-parity, 7 before #2375 retired ci-configurator, 6 before #2375 retired ci-debugger)", () => {
     const agy = stderrLines(built.stderr).filter(
       (l) => TOOLS_DROP.test(l) && /\tantigravity\t/.test(l),
     );

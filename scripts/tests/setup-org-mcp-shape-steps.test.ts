@@ -1,5 +1,5 @@
 // setup-org-mcp-shape-steps.test.ts — a checkout `setup` reads `mcp-servers.org.json` once per CLI step and warns once
-// per server there (spec 0315 delta-07 R34, R35): through the four step entries (Gemini CLI, Claude Code, Copilot CLI,
+// per server there (spec 0315 R34, R35): through the four step entries (Gemini CLI, Claude Code, Copilot CLI,
 // Antigravity) a dropped member is named once per server and never written or registered, and a server with no
 // endpoint folds nothing, with the one existing warning on standard error (s3-F1) and no `claude mcp add`.
 

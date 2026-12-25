@@ -1,7 +1,7 @@
 // crewrig-catalog-security.test.ts — `node crewrig catalog status|adopt` against hostile organization trees: a link
-// that leaves the organization directory (spec 0315 delta-06 R32), a name that collides with an organization entry
-// after case and Unicode normalisation, a file name that is never echoed raw (delta-08, delta-09) and a write that
-// fails (spec 0315 delta-11 R49). The cases that need a symbolic link, a control character in a file name or a
+// that leaves the organization directory (spec 0315 R32), a name that collides with an organization entry
+// after case and Unicode normalisation, a file name that is never echoed raw (spec 0315 R45) and a write that
+// fails (spec 0315 R49). The cases that need a symbolic link, a control character in a file name or a
 // read-only directory are skipped on win32 with the reason.
 
 import assert from "node:assert/strict";
@@ -206,7 +206,7 @@ describe("R49: a catalog or an entry behind a link that leaves the organization 
   );
 });
 
-describe("R49, delta-08, delta-09: file names are never echoed raw", () => {
+describe("R49, R45: file names are never echoed raw", () => {
   test(
     "an organization-only file named with a C0 escape sequence is skipped by the picker: never printed, neither copied over nor deleted (C1 names of pinned entries: crewrig-catalog-names.test.ts)",
     { skip: NO_CTRL_NAMES },

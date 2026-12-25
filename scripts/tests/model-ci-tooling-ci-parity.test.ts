@@ -107,7 +107,7 @@ describe("check-ci-parity twin", () => {
       fixture(sub(".github/workflows/_ci-extensions.yml", "run:", "run: echo drift #")),
       1,
     ));
-  // Spec delta-02 (h): the printed hunks must turn the committed file into the generated one.
+  // Spec 0262 R24 (h): the printed hunks must turn the committed file into the generated one.
   test("a stale gitlab file fails arm 2 and the printed diff repairs it", () => {
     const drifted = '    - "npm install"\n    - "echo drift"\n';
     const root = fixture(sub(".gitlab-ci.yml", '    - "npm install"\n', drifted));
@@ -133,7 +133,7 @@ describe("check-ci-parity twin", () => {
     ));
 });
 
-describe("check-ci-parity twin: inputs outside the byte comparison (delta-05 item (j))", () => {
+describe("check-ci-parity twin: inputs outside the byte comparison (spec 0262 R24 item (j))", () => {
   const gap = (edit: (r: string) => void, file: string): void => {
     const root = fixture(edit);
     const r = exec("ts", root);

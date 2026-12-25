@@ -1,5 +1,5 @@
 // usage-archive-scopes.test.ts — the hook scripts of the archive and the layout that lets their libraries load
-// (spec 0243 delta-05 R40, R41(c)). Two parts:
+// (spec 0243 R40, R41(c)). Two parts:
 //   1. the closure test of R41(c): walk the specifier closure of the four hook scripts in the archive layout and
 //      fail unless every reached CommonJS `.js` file resolves to a nearest package.json declaring "commonjs" and
 //      every reached file with import/export syntax resolves to the archive root ("module"). Removing a scope file,

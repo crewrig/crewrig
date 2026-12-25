@@ -1,5 +1,5 @@
 // setup-writer-mode-mask-stamped.test.ts — `installStampedFile` and `installStampedDir` never deploy
-// a group or other write bit (spec 0255 delta-05 requirements 35 and 37, ticket #2272). Source modes
+// a group or other write bit (spec 0255 requirements 35 and 37, ticket #2272). Source modes
 // are set with chmodSync and the placement runs under `process.umask(0)`, so the result does not
 // depend on the ambient umask. Temporary directories only, never a real CLI home.
 
@@ -58,7 +58,7 @@ function dir(rel: string, bits: number): string {
   return p;
 }
 
-describe("installStampedFile mode mask (spec 0255 delta-05 R35, R37)", { skip: SKIP }, () => {
+describe("installStampedFile mode mask (spec 0255 R35, R37)", { skip: SKIP }, () => {
   for (const [from, to] of CASES) {
     test(`source ${from.toString(8)} lands ${to.toString(8)}, source untouched`, () => {
       const src = file("src.md", from);
@@ -77,7 +77,7 @@ describe("installStampedFile mode mask (spec 0255 delta-05 R35, R37)", { skip: S
   });
 });
 
-describe("installStampedDir mode mask (spec 0255 delta-05 R35, R37)", { skip: SKIP }, () => {
+describe("installStampedDir mode mask (spec 0255 R35, R37)", { skip: SKIP }, () => {
   for (const [from, to] of CASES) {
     test(`top-level .md entry (stamped) ${from.toString(8)} lands ${to.toString(8)}`, () => {
       const src = dir("src", 0o755);

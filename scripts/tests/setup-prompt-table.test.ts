@@ -109,7 +109,7 @@ test("overlay.hooks alone is asked in a two-root run only (spec 0324 R16)", () =
   );
 });
 
-test("link-confirm and profile-method are not asked by Copilot (delta-02)", () => {
+test("link-confirm and profile-method are not asked by Copilot (spec 0256 R12)", () => {
   for (const id of ["link-confirm", "profile-method"]) {
     assert.equal(rowOf(id).clis.includes("copilot"), false);
     assert.equal(cancelClassOf(id, "copilot"), undefined);

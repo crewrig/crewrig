@@ -1,6 +1,6 @@
 // usage-wrappers-windows.test.ts — the cross-platform entry test of the nine
 // usage wrappers `scripts/usage-{attribute,backfill,dashboard,drain,mirror,
-// price,prune,query,task}.ts` (spec 0253 + delta-01 R24, R27; PLAN v3 step B5).
+// price,prune,query,task}.ts` (spec 0253 R24, R27; PLAN v3 step B5).
 // It is the test the `windows-usage-wrappers` CI job runs under PowerShell on
 // `windows-latest`, and it also passes on Linux and macOS.
 //

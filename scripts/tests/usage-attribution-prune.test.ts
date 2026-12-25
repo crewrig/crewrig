@@ -34,7 +34,7 @@ import { cleanupAll, REPO } from "./lib/worktree-fixtures.ts";
 const sha = (file: string): string =>
   crypto.createHash("sha256").update(fs.readFileSync(file)).digest("hex");
 
-describe("usage attribution prune (R17, delta-01 R31-R33)", () => {
+describe("usage attribution prune (R17, spec 0207 R31-R33)", () => {
   let copy: MutationCopy;
   const layoutBefore = sha(path.join(REPO, LAYOUT));
 
@@ -106,7 +106,7 @@ describe("usage attribution prune (R17, delta-01 R31-R33)", () => {
       assert.ok(!fs.existsSync(entry), "no-store journal entry survived");
     });
 
-    test("PRUNE-27 no derived store is named in the report (delta-01 R33 second clause)", () => {
+    test("PRUNE-27 no derived store is named in the report (spec 0207 R33 second clause)", () => {
       assert.ok(!/attribution-ledger/i.test(report), report);
       assert.ok(!/test-store/i.test(report), report);
     });

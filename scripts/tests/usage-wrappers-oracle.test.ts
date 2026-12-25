@@ -1,5 +1,5 @@
 // usage-wrappers-oracle.test.ts — the black-box oracle of the three usage
-// wrappers `scripts/usage-{drain,task,backfill}.sh` (spec 0253 + delta-01 R26,
+// wrappers `scripts/usage-{drain,task,backfill}.sh` (spec 0253 R26,
 // PLAN v3 step A1). It drives each wrapper through `bash` under the hermetic
 // harness with the REAL `node`, and observes only what survives the migration:
 // exit status, stdout, stderr, files under a temp CREWRIG_USAGE_ROOT, and the

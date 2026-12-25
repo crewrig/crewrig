@@ -15,7 +15,7 @@
 // the `<id>=<value>` list of the echo lines must equal the list the shell's fzf records stand for.
 // The in-process daemon probe is not a tagged deviation of the comparison any more: the stand-in
 // of the ts leg records the requests it receives and the harness maps them onto the `curl` records
-// of the shell (setup-golden-run.ts `probeRecords`, delta-01 (o) says only that the probe is
+// of the shell (setup-golden-run.ts `probeRecords`, spec 0256 R44 (o) says only that the probe is
 // in-process), so `curl` is compared like every other tree key. (It was once called tag (l) here;
 // requirement 44 (l) is the in-process BUILD, which is not a comparison rule.)
 //

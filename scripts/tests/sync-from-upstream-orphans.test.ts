@@ -207,7 +207,7 @@ describe("regenerable entries", () => {
     assert.ok(out.stdout.includes(restored(".claude/agents/tester.md")), why(out));
   });
 
-  test("fork directory form removed, flat file present (.agents/agents, spec 0053 delta-01 R21)", () => {
+  test("fork directory form removed, flat file present (.agents/agents, spec 0053 R21)", () => {
     const upstream = makeUpstream(sr, [
       { ".agents/agents/developer.md": "upstream flat developer content" },
     ]);

@@ -212,17 +212,17 @@
   {
     "command": "bash \"/x/hooks/mempalace-transcript.sh\" --foo bar",
     "transcript": "no",
-    "note": "delta-01 row: other arguments"
+    "note": "spec 0247 row: other arguments"
   },
   {
     "command": "bash \"/x/hooks/mempalace-transcript.sh\" Stop extra",
     "transcript": "no",
-    "note": "delta-01 row: further argument after a legacy event"
+    "note": "spec 0247 row: further argument after a legacy event"
   },
   {
     "command": "node \"/x/hooks/mempalace-transcript.ts\" claude-code Stop",
     "transcript": "no",
-    "note": "delta-01 row: CLI id with the wrong arity"
+    "note": "spec 0247 row: CLI id with the wrong arity"
   },
   {
     "command": "node \"/x/hooks/mempalace-transcript.ts\" antigravity-cli",

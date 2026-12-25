@@ -1,5 +1,5 @@
 // crewrig-catalog-race.test.ts — the defences of `catalog adopt` that act in the window between the comparison and the
-// write (spec 0315 delta-11 R49), each raced deterministically IN-PROCESS: `runCatalog` is called directly and a
+// write (spec 0315 R49), each raced deterministically IN-PROCESS: `runCatalog` is called directly and a
 // wrapper on `fs.openSync`, `fs.lstatSync`, `fs.mkdirSync` or the output callback creates the interleaving on every
 // run. One test per defence, each failing when that defence is removed from catalog.ts:
 //   (a) the link re-check before each write, (b) the `lstat` of the no-hard-link fallback, (c) the `collides` branch,

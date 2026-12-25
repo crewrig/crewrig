@@ -1,5 +1,5 @@
 // setup-org-mcp-bidi.test.ts — the escaping of bidirectional controls and of C0 and C1 characters in the dropped-member
-// warning line (spec 0315 delta-09 R44), split from setup-org-mcp-shape.test.ts to keep both under the size limit.
+// warning line (spec 0315 R44), split from setup-org-mcp-shape.test.ts to keep both under the size limit.
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";

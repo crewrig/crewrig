@@ -206,7 +206,7 @@ describe("applyOrgMcpServers", () => {
   });
 });
 
-describe("readScreenedOrgMcpManifest on a checkout run refuses a malformed member (spec 0315 delta-09 R39, R40, R41)", () => {
+describe("readScreenedOrgMcpManifest on a checkout run refuses a malformed member (spec 0315 R39, R40, R41)", () => {
   /** `mcp-servers.org.json` holding `good` and the row's `bad` declaration, as text, so that control characters survive. */
   const screened = (body: string) => {
     manifestFile(`{"mcpServers":{"good":{"command":"g"},"bad":${body}}}`);

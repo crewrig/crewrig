@@ -1,4 +1,4 @@
-// crewrig-catalog-swap.test.ts — the check of where a written catalog file really is (spec 0315 delta-06 R32, delta-11
+// crewrig-catalog-swap.test.ts — the check of where a written catalog file really is (spec 0315 R32,
 // R49), raced in-process. `config/<catalog>` is swapped for a link to a directory outside the organization directory at
 // the instant that matters, through a wrapper on `fs.linkSync` or `fs.renameSync`:
 //   - right after the publish: the check must delete the target ONLY when it is the very file adopt wrote (same device

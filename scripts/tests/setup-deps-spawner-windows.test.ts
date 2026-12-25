@@ -1,4 +1,4 @@
-// setup-deps-spawner-windows.test.ts — createSpawner on win32 with a .cmd shim (spec 0315 delta-09 R43): a header value
+// setup-deps-spawner-windows.test.ts — createSpawner on win32 with a .cmd shim (spec 0315 R43): a header value
 // with a space and a path with spaces are quoted and spawned, a cmd.exe operator is still refused. Split from
 // setup-deps.test.ts to keep both files under the size limit. A fake runner records the spawn: nothing runs.
 
@@ -22,7 +22,7 @@ describe("createSpawner on win32 with a .cmd shim", () => {
       return { status: 0, signal: null, output: [], pid: 1, stdout: "o", stderr: "e" };
     };
 
-  test("win32: a header value with a space and a path with spaces, given to a .cmd, are quoted and spawned (spec 0315 delta-09 R43)", () => {
+  test("win32: a header value with a space and a path with spaces, given to a .cmd, are quoted and spawned (spec 0315 R43)", () => {
     const seen: Seen[] = [];
     const env = {
       PATH: "C:\\tools",

@@ -112,7 +112,7 @@ describe("S2 — tier scoping (R8 last clause)", () => {
   }
 });
 
-describe("S4 — metadata.tools on agents only, and the rule of R17 as amended (spec 0291 R9, R17, delta 01)", () => {
+describe("S4 — metadata.tools on agents only, and the rule of R17 as amended (spec 0291 R9, R17)", () => {
   const tools = (list: string): string => `name: probe\nmetadata:\n  tools: ${list}\n${PROV}`;
   const agentWith = (name: string, list: string, tier = "core"): string =>
     fixture(`artifacts/${tier}/agents/${name}/AGENT.md`, tools(list));

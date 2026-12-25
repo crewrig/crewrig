@@ -1,5 +1,5 @@
-// mempalace-registration-agreement.test.ts — spec 0246 R3/R4 as amended by
-// delta-01, R16 (issue #1410; plan v4 step 8; seat findings v4-F5, v4-F6).
+// mempalace-registration-agreement.test.ts — spec 0246 R3/R4 as amended,
+// R16 (issue #1410; plan v4 step 8; seat findings v4-F5, v4-F6).
 //
 // Two readers classify a CLI's `mempalace` registration:
 //   - the shell `mcp_assistant_arrangement` (retired scripts/lib/common.sh), which
@@ -10,7 +10,7 @@
 // `stdio` ↔ `stdio`, `absent` ↔ `none`, `unrecognised` ↔ `unknown`), and the
 // status side's endpoint comparison must print the check's redacted URL. On a
 // file that is NOT strict only the check side is asserted: `unrecognised`, with
-// the not-strict warning (delta R5).
+// the not-strict warning (spec 0246 R5).
 //
 // The shell side runs under every distinct `jq` the machine has (PATH's, plus
 // /usr/bin/jq), so a maintainer's macOS run covers jq-1.7.1-apple and
@@ -80,7 +80,7 @@ const k = (name: string, text: (key: "url" | "serverUrl") => string): StrictFixt
   keyed: true,
 });
 
-/** Delta R16: every entry case R4 maps for a strict file, depth exactly 64, and the edge cases of the seat's v4 pass. */
+/** Spec 0246 R16: every entry case R4 maps for a strict file, depth exactly 64, and the edge cases of the seat's v4 pass. */
 const STRICT: StrictFixture[] = [
   k("ok", (key) => `{${servers(json(httpEntry(key, E)))}}`),
   k("wrong endpoint", (key) => `{${servers(json(httpEntry(key, WRONG)))}}`),
@@ -89,7 +89,7 @@ const STRICT: StrictFixture[] = [
   k("url as an array", (key) => `{${servers(json({ [key]: [E] }))}}`),
   k("url and command", (key) => `{${servers(json({ [key]: E, command: "x" }))}}`),
   s("serverUrl not a string, url correct", `{${servers(json({ serverUrl: 5, url: E }))}}`),
-  // delta-02 R3: one compared value, `.url // .serverUrl`, in both orders of correctness.
+  // spec 0246 R3: one compared value, `.url // .serverUrl`, in both orders of correctness.
   s("url correct, serverUrl wrong", `{${servers(json({ url: E, serverUrl: WRONG }))}}`),
   s("url wrong, serverUrl correct", `{${servers(json({ url: WRONG, serverUrl: E }))}}`),
   s("url null, serverUrl correct", `{${servers(json({ url: null, serverUrl: E }))}}`),
@@ -183,7 +183,7 @@ function configRel(cli: Cli): string {
   }[cli];
 }
 
-describe("R4 agreement over strict fixtures (delta-01)", () => {
+describe("R4 agreement over strict fixtures (spec 0246)", () => {
   test("the strict corpus reaches every class and both unrecognised entry shapes", () => {
     const classes = new Set<string>();
     for (const f of STRICT) {
@@ -201,11 +201,11 @@ describe("R4 agreement over strict fixtures (delta-01)", () => {
   });
 });
 
-// --- not strict: check side only (spec 0246 R4, R5; delta-01 R16) ----------------------------
+// --- not strict: check side only (spec 0246 R4, R5; R16) ----------------------------
 
 const MS = servers(json(httpEntry("url", E)));
 
-/** Every kind delta R4 lists as not strict, each carrying a correct HTTP entry where the structure allows one. */
+/** Every kind spec 0246 R4 lists as not strict, each carrying a correct HTTP entry where the structure allows one. */
 const NON_STRICT: Array<[string, Buffer]> = [
   ["empty file", Buffer.alloc(0)],
   ["whitespace only", Buffer.from(" \n\t\r\n")],
@@ -263,7 +263,7 @@ const NON_STRICT: Array<[string, Buffer]> = [
   ["overwritten arrays nested 70 deep", Buffer.from(`{"a":${nest(70, "[", "]")},"a":1,${MS}}`)],
 ];
 
-/** Delta R5's not-strict warning, as R16 asks it to be asserted. */
+/** Spec 0246 R5's not-strict warning, as R16 asks it to be asserted. */
 function assertNotStrictWarning(
   w: string | null,
   cli: Cli,
@@ -288,7 +288,7 @@ function assertNotStrictWarning(
   assert.ok(!w.includes("mempalace:repair"), `${label}: names the repair (s4-F1): ${w}`);
 }
 
-describe("files that are not strict: unrecognised, with the not-strict warning (delta-01 R4, R5)", () => {
+describe("files that are not strict: unrecognised, with the not-strict warning (spec 0246 R4, R5)", () => {
   test("every kind is classified unrecognised/non-strict, on every CLI", () => {
     for (const [name, bytes] of NON_STRICT) {
       for (const cli of CLIS) {
@@ -402,7 +402,7 @@ function writeLauncherAt(home: string, port: number): void {
 
 // --- Gemini with comments: outside the agreement scope (spec 0246 R4, R5) ------------
 
-describe("a Gemini file with comments is classified on its content after comment removal (delta-02 R4)", () => {
+describe("a Gemini file with comments is classified on its content after comment removal (spec 0246 R4)", () => {
   const WRAPS: Array<[string, (text: string) => string]> = [
     [
       "line, block and unclosed block comments",
@@ -474,7 +474,7 @@ describe("a Gemini file with comments is classified on its content after comment
     }
   });
 
-  test("mcpServers null is absent on every CLI; [] and 5 are not strict (delta-02 R3, R4)", () => {
+  test("mcpServers null is absent on every CLI; [] and 5 are not strict (spec 0246 R3, R4)", () => {
     for (const cli of CLIS) {
       const read = (t: string) => classifyFile({ kind: "ok", bytes: Buffer.from(t) }, E, cli);
 
@@ -508,7 +508,7 @@ describe("a Gemini file with comments is classified on its content after comment
 
 // --- content: strict file, unknown entry shape (spec 0246 R5) ---------------------
 
-describe("a strict file with an unknown entry shape points at the repair (delta-01 R5)", () => {
+describe("a strict file with an unknown entry shape points at the repair (spec 0246 R5)", () => {
   test('entries "s", 0, [], true and {} warn with task mempalace:repair', () => {
     const sb = makeSandbox();
     for (const entry of ['"s"', "0", "[]", "true", "{}"]) {

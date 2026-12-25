@@ -1,4 +1,4 @@
-// crewrig-catalog-publish.test.ts — what the publish of `catalog adopt` adds over a check-then-rename (spec 0315 delta-11
+// crewrig-catalog-publish.test.ts — what the publish of `catalog adopt` adds over a check-then-rename (spec 0315
 // R49), raced in-process through wrappers on `fs.linkSync`, `fs.openSync` and `fs.writeFileSync`:
 //   - the hard link closes the window between the lstat and the name: a file created right before the link survives;
 //   - the file system without hard links (link fails with EPERM, ENOTSUP, ENOSYS or EOPNOTSUPP) falls back to an

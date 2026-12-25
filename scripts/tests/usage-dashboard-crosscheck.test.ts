@@ -179,7 +179,7 @@ const rolled = (sb: Sandbox, entry: string, period: string): Rolled["byFidelity"
   return (JSON.parse(r.stdout) as Rolled).byFidelity["session-cumulative"]!;
 };
 
-describe("13.8 --period agreement with usage-query and usage-price (spec 0209 delta-01 R47, R45)", () => {
+describe("13.8 --period agreement with usage-query and usage-price (spec 0209 R47, R45)", () => {
   for (const m of ["2026-09", "2026-10"]) {
     test(`13.8 --period ${m}: usage:query --rollup = usage:price --rollup = dashboard (tokens, amount, priced, unpriced)`, () => {
       const sb = sandbox();

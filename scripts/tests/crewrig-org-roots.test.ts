@@ -1,4 +1,4 @@
-// crewrig-org-roots.test.ts — the path-class table of a two-root run (spec 0315 delta-04 R16, R24; R28 row
+// crewrig-org-roots.test.ts — the path-class table of a two-root run (spec 0315 R16, R24; R28 row
 // `model-mappings-org` and `ext-org` are not flipped here). The table is the one place that decides which root a source
 // path is read from: a class added to it needs no code of its own, every overlay the framework names is matched by it,
 // and a link that leads out of the organization directory is refused for the overlay classes that refuse it. The

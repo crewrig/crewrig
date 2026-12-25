@@ -1,5 +1,5 @@
 // crewrig-setup-org-mcp.test.ts — `mcp-servers.org.json` is folded for every CLI in a two-root run (spec 0315
-// delta-04 R21, R17; the check of the row `mcp-org` of docs/distribution-parity-matrix.md, R28).
+// R21, R17; the check of the row `mcp-org` of docs/distribution-parity-matrix.md, R28).
 //
 // The template launcher runs `setup` from a version root extracted from an archive built from the manifest alone
 // (scripts/tests/lib/org-rig.ts), on Linux and on windows-latest. The organization declares one server and one under a

@@ -1,5 +1,5 @@
 // prune-transcripts-ts.test.ts — unit tests of the TypeScript port of prune-transcripts
-// (spec 0253 R16-R18, delta-01 R25 items 5-9). Cross-platform, no shell: the run is driven
+// (spec 0253 R16-R18, R25 items 5-9). Cross-platform, no shell: the run is driven
 // through `runPrune` with injected effects and a throw-away home directory.
 
 import assert from "node:assert/strict";

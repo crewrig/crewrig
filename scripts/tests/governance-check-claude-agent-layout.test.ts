@@ -133,7 +133,7 @@ describe("check-claude-agent-layout.ts", () => {
   );
 });
 
-describe("check-claude-agent-layout.ts, the .agents/agents tree (spec 0053 delta-01 R17)", () => {
+describe("check-claude-agent-layout.ts, the .agents/agents tree (spec 0053 R17)", () => {
   /** A root whose `.agents/agents` is filled by `build`; `.claude/agents` is absent. */
   function agentsOnly(build: (agents: string) => void): string {
     const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "agent-layout-")));

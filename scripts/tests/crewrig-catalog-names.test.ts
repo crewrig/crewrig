@@ -1,5 +1,5 @@
 // crewrig-catalog-names.test.ts — `catalog status|adopt` and the names of pinned entries, in-process: a C1 control
-// character in a pinned name is printed escaped on every line that names it (spec 0315 delta-08, delta-09), and a
+// character in a pinned name is printed escaped on every line that names it (spec 0315 R45), and a
 // pinned `strasse.md` against an organization `straße.md` (a fold that NFC and lower-casing do not do).
 
 import assert from "node:assert/strict";
@@ -12,7 +12,7 @@ import { makeRoots, namesIn, orgPath, runIn, verPath } from "./lib/catalog-inpro
 const CSI = "\u009b";
 const NOTE = " (name collides with an organization entry";
 
-describe("delta-08, delta-09: a pinned entry named with U+009B is printed escaped, never raw", () => {
+describe("R45: a pinned entry named with U+009B is printed escaped, never raw", () => {
   /** A new entry, a new entry that collides with an organization one, and a changed entry, all named with U+009B. */
   function arrange() {
     const roots = makeRoots();

@@ -75,7 +75,7 @@ function shellLoggerCommand(text: string): string {
 }
 
 describe("Antigravity hook line on a Windows build host", () => {
-  test("the constant is the one spec 0243 delta-03 adopted", () => {
+  test("the constant is the one spec 0243 R34 states", () => {
     assert.equal(GUARDED_PREFIX, "set NoDefaultCurrentDirectoryInExePath=1&& ");
   });
 

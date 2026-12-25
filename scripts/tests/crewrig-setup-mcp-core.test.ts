@@ -9,7 +9,7 @@
 // checkout at run time: every path asserted is under the extracted version root.
 //
 // WHY THE SUPERVISOR AND THE HTTP STEP RUN THROUGH A DRIVER AND NOT THROUGH THE LAUNCHER. The launcher strips
-// CREWRIG_TEST_SERVICE_PLATFORM and CREWRIG_TEST_SERVICE_BIN_DIR (spec 0315 delta-01 R12) and the service modules run
+// CREWRIG_TEST_SERVICE_PLATFORM and CREWRIG_TEST_SERVICE_BIN_DIR (spec 0315 R12) and the service modules run
 // `/bin/launchctl` and `/usr/bin/systemctl` by absolute path, so no stub of `launchctl` or `systemctl` can stand between a
 // `setup` run that detects an interpreter and the account's real service manager (the rule of
 // scripts/tests/lib/real-account-guard.ts). A launcher run therefore never detects an interpreter when it would reach the

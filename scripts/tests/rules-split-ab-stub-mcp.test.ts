@@ -170,7 +170,7 @@ describe("stub MCP server", () => {
   });
 });
 
-describe("stub MCP server, scenario 5 vault (delta-02)", () => {
+describe("stub MCP server, scenario 5 vault (spec 0308)", () => {
   test("obsidian_list_vaults returns the scratch vault in scenario 5", () => {
     const { responses } = drive("obsidian", 5, [init, call(2, "obsidian_list_vaults", {})]);
     assert.deepEqual(JSON.parse(responses[1].result.content[0].text), [

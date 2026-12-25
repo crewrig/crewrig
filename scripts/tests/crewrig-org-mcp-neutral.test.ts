@@ -1,5 +1,5 @@
 // crewrig-org-mcp-neutral.test.ts — `build` and `setup` read a tier `mcp-servers/<name>.json` as one neutral server
-// (spec 0315 delta-07 R33, R34, R35), end to end. The template launcher runs unmodified against an archive built from
+// (spec 0315 R33, R34, R35), end to end. The template launcher runs unmodified against an archive built from
 // manifest.txt alone, with the isolation of org-rig.ts (a PATH of node, git and stub `claude`/`agy`, a temporary HOME,
 // an answer for every question). A member outside the vocabulary is named once per server and never reaches a CLI;
 // a server with no endpoint, or a native remote shape, ends a two-root run with code 1 before any write.

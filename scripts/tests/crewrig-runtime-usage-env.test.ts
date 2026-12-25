@@ -1,6 +1,6 @@
 // crewrig-runtime-usage-env.test.ts — the environment of the `usage` family (spec 0319 R6, usage row; R14 environment rows) and
 // the two-mode messages of its modules (R11 b). The family passes through the allowed list (fifteen CREWRIG_* settings and
-// the six MEMPALACE_* settings of delta-01 R12), strips every other name of the classes, and a drift check fails when a
+// the six MEMPALACE_* settings of spec 0315 R12), strips every other name of the classes, and a drift check fails when a
 // CREWRIG_* name that the documents or the code of the usage trees mention is in neither list.
 //
 // SAFETY (owner-approved, ticket #2236). Every run is in a temporary HOME with a usage root inside the rig and two unused
@@ -126,7 +126,7 @@ describe("R6, drift check: a CREWRIG_* name that the documents or the usage code
 
   /**
    * The check: the names of `texts` that are in neither `allowed` nor `stripped`, nor start with a stripped prefix. A newly
-   * documented or newly read variable fails it until a delta of spec 0319 places it.
+   * documented or newly read variable fails it until an amendment of spec 0319 places it.
    */
   function unplaced(
     texts: Readonly<Record<string, string>>,

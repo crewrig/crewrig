@@ -1,4 +1,4 @@
-// closure-walk.ts — the static closure of the framework archive (spec 0315 R10, R12; spec 0243 delta-05 R41(c)).
+// closure-walk.ts — the static closure of the framework archive (spec 0315 R10, R12; spec 0243 R41(c)).
 //
 // The walk starts at entry files and follows what a file can load at run time, not only its import specifiers:
 //   - `import ... from "x"`, `export ... from "x"`, `import "x"`, `import("x")`, `require("x")` with a relative
@@ -147,7 +147,7 @@ export function scopeOf(files: Files, file: string): { dir: string; type: string
 }
 
 /**
- * spec 0243 delta-05 R41(c): every reached `.js` file with CommonJS syntax resolves to a nearest package.json
+ * spec 0243 R41(c): every reached `.js` file with CommonJS syntax resolves to a nearest package.json
  * declaring "commonjs", and every reached file with import/export syntax resolves to the archive root ("module").
  */
 export function checkScopes(files: Files, reached: readonly string[]): ScopeFinding[] {

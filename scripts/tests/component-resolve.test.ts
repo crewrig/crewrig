@@ -157,7 +157,7 @@ function grouped(a: string): string[] {
 }
 
 describe("installedTargets on throwaway trees", () => {
-  test("every kind in the R17 order (agent key .agents/agents/<name>.md, spec 0053 delta-01 R20); hidden and malformed entries are skipped", () => {
+  test("every kind in the R17 order (agent key .agents/agents/<name>.md, spec 0053 R20); hidden and malformed entries are skipped", () => {
     const a = build(`
       core/skills/s/SKILL.md @s; core/skills/nofile/; core/skills/loose.md
       core/commands/c.md @c; core/commands/dir.md/x; core/commands/.hid.md; core/commands/note.txt

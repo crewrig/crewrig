@@ -1,5 +1,5 @@
 // history-import-python.test.ts — the offline end-to-end test of the four history importers
-// (spec 0253 R27 and delta-01 R27; ticket #1331). It is the test run by the
+// (spec 0253 R27; ticket #1331). It is the test run by the
 // `windows-history-import` CI job on `windows-latest`, and it also passes on Linux and macOS.
 // Node cannot spawn a `.cmd` stub without a shell, so the runner's REAL Python runs with a FAKE
 // `mempalace` package on PYTHONPATH (tests/lib/fake-mempalace.ts): `mine` is logged and its exit

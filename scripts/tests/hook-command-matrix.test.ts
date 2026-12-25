@@ -23,7 +23,7 @@ const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", ".
 const MATRIX = fs.readFileSync(path.join(REPO, "docs", "cli-matrix.md"), "utf8");
 const ROWS_DIR = path.join(REPO, "docs", "cli-matrix", "rows");
 
-/** The guarded-form fields of spec 0243 delta-03 R31, read loosely so the guard
+/** The guarded-form fields of spec 0243 R31, read loosely so the guard
  * reports a missing field as a divergence rather than failing to load. */
 type GuardedEntry = MeasuredSurface & {
   readonly guardedForm?: readonly { readonly plant: string; readonly ran: string }[];
@@ -260,7 +260,7 @@ describe("rows 37e and 37f state their caveats in prose (R31, R33, R35, R36)", (
     });
   }
 
-  test("row 37e no longer describes the delta-02 refusal", () => {
+  test("row 37e no longer describes the spec 0243 refusal", () => {
     const row = rowOf("37e") ?? "";
     assert.ok(!row.includes("refuses the command line pending #1392"), "stale refusal text");
     assert.ok(

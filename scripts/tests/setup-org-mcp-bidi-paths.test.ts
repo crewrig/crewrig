@@ -1,5 +1,5 @@
 // setup-org-mcp-bidi-paths.test.ts — a server name or a file path of the organization that holds U+202E is written
-// escaped (backslash, u and four hex digits) on every path that prints it, never as the raw character (spec 0315 delta-09 R44; security
+// escaped (backslash, u and four hex digits) on every path that prints it, never as the raw character (spec 0315 R44; security
 // re-check of PR #2298): the organization preflight (org-preflight.ts, its mcp-servers.org.json lines), the Claude
 // handler (mcp-claude.ts, its skip line and its Error line) and the install of the authored types (tier-authored.ts).
 // The tier preflight line is covered with the key rows in setup-org-mcp-key-leak.test.ts. Split from it to keep both

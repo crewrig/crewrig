@@ -99,7 +99,7 @@ describe("S1: a server that claude mcp add would read as an option is refused", 
       assert.match(err.join("\n"), /mcp-servers\.org\.json: server --scope=user: .*server name/);
     });
 
-    // Spec 0315 delta-09 R39 to R41 on mcp-servers.org.json of a two-root run: code 1 before any write, the file and
+    // Spec 0315 R39 to R41 on mcp-servers.org.json of a two-root run: code 1 before any write, the file and
     // the server named, the member named, no value. The key rows pass today (characterization); the others are new.
     for (const row of [...VALUE_ROWS, ...TYPE_ROWS, ...KEY_ROWS])
       it(`${row.label} ends build and setup with code 1 naming the file, the server and ${row.member}, no value`, () => {

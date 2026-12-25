@@ -1,5 +1,5 @@
 // prune-transcripts-ts-run.test.ts — the TLS environment and the run of the TypeScript port of
-// prune-transcripts (spec 0253 R16-R18, delta-01 R25 items 8-9), through `runPrune` with
+// prune-transcripts (spec 0253 R16-R18, R25 items 8-9), through `runPrune` with
 // injected effects and a throw-away home directory. Companion of prune-transcripts-ts.test.ts.
 
 import assert from "node:assert/strict";

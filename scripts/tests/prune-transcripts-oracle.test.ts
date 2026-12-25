@@ -1,10 +1,10 @@
 // prune-transcripts-oracle.test.ts — behavioural oracle for
-// `bash scripts/prune-transcripts.ts` (spec 0253, delta-01 R18, R25 items 8-9,
+// `bash scripts/prune-transcripts.ts` (spec 0253, R18, R25 items 8-9,
 // R26; PLAN v3 step A3). The script is driven as a black box under the hermetic
 // harness; MEMPALACE_PYTHON is a recording stub that drains the Python body from
 // stdin and dumps the environment the script hands to it. The same file must
 // pass today against the shell script and, unchanged, once the script is a shim
-// to the TypeScript entry (PR C). Deliberately NOT asserted, because delta-01
+// to the TypeScript entry (PR C). Deliberately NOT asserted, because spec 0253 R25
 // lists them as deviations: the exact `Usage:` line of --help, the "unbound
 // variable" message for a flag with no value, and the malformed tls-env.sh path.
 // POSIX only: skipped on win32.

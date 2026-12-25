@@ -1,6 +1,6 @@
 # Recorded judge answers of the `spec-author` measurements (issue #1894)
 
-Fixtures for spec 0290 delta-05 (issue #1902). Each directory holds, for one eval of one
+Fixtures for spec 0290 (issue #1902). Each directory holds, for one eval of one
 measurement run, the raw judge answer (`judge.txt`) and the spec the run produced
 (`produced-spec.md`), copied unmodified from the measurement scratchpad.
 

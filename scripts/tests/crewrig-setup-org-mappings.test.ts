@@ -1,5 +1,5 @@
 // crewrig-setup-org-mappings.test.ts — the organization model mapping and the recompile of the `library` tier, end to
-// end (spec 0315 delta-04 R22, R28 row `model-mappings-org`; plan of issue #2234, steps 18, 19, 19a and 22).
+// end (spec 0315 R22, R28 row `model-mappings-org`; plan of issue #2234, steps 18, 19, 19a and 22).
 //
 // The template launcher runs unmodified against an archive built from manifest.txt alone, with the isolation of
 // org-rig.ts. An organization mapping `model-mappings/<target>.org.yml` that declares something must decide the model

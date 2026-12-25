@@ -139,7 +139,7 @@ describe("self-contained check: the real manifest list", () => {
 
     const onDisk = fs.readdirSync(path.join(REPO, dir)).sort();
 
-    assert.equal(atHead.length, 5, "spec 0270 delta-01 records five store files");
+    assert.equal(atHead.length, 5, "spec 0270, as amended, records five store files");
     assert.deepEqual(onDisk, atHead);
   });
 });

@@ -1,9 +1,9 @@
-// env-classes.ts — spec 0315 delta-01 R12 as a test oracle, written from the spec and not from env.ts: the classes of
+// env-classes.ts — spec 0315 R12 as a test oracle, written from the spec and not from env.ts: the classes of
 // variables the three commands strip, the closed allowlist they pass through, and the one launcher variable.
 // The environment tests compare the implementation (scripts/lib/crewrig-cli/env.ts) with this file, so a strip that
 // drifts from the spec, in either direction, fails.
 
-/** The closed allowlist of delta-01 R12: exactly these six MEMPALACE_* settings reach the commands. */
+/** The closed allowlist of spec 0315 R12: exactly these six MEMPALACE_* settings reach the commands. */
 export const ALLOWLIST: readonly string[] = [
   "MEMPALACE_MCP_HOST",
   "MEMPALACE_MCP_PORT",
@@ -50,7 +50,7 @@ export const STRIPPED_NAMES: readonly string[] = [
   "MCP_DAEMON_REPLACE_DEADLINE",
 ];
 
-/** Variables the commands must leave alone: they keep their meaning (delta-01 R12, last sentences). */
+/** Variables the commands must leave alone: they keep their meaning (spec 0315 R12, last sentences). */
 export const UNAFFECTED_NAMES: readonly string[] = [
   "HOME",
   "USERPROFILE",

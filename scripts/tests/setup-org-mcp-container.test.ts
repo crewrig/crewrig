@@ -1,5 +1,5 @@
 // setup-org-mcp-container.test.ts — the container type checks of the checkout fold: an `env` or `headers` that is a
-// string, an `args` that is a string, and the same three that are an empty string, a number or an array (spec 0315 delta-09 R40; security review finding L2). The manifest folds nothing and
+// string, an `args` that is a string, and the same three that are an empty string, a number or an array (spec 0315 R40; security review finding L2). The manifest folds nothing and
 // one warning names the server and the member, on the manifest reader and, for Gemini CLI, Copilot CLI and Antigravity,
 // through `applyOrgMcpServers`, which then writes nothing. Split from setup-org-mcp-fold.test.ts and
 // setup-org-mcp-channel-parity.test.ts to keep every file under the size limit.

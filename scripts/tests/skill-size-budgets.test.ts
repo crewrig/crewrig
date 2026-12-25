@@ -65,7 +65,7 @@ function flagged(b: Budget, grow: number, label?: string): boolean {
   );
 }
 
-describe("skill byte budgets (R12, delta-01 R13a)", () => {
+describe("skill byte budgets (spec 0269 R12, R13a)", () => {
   for (const b of BUDGETS) {
     for (const [label, measured, ceiling] of checksOf(b)) {
       test(`${path.basename(b.dir)}: ${label} is at most ${ceiling} B`, () => {

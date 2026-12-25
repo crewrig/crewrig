@@ -179,7 +179,7 @@ const cancelGuarded = both(() => ({
 
 const chromaFailure = both(() => ({
   id: "chroma-install-failure",
-  note: "The MemPalace venv has no `chroma` binary beside its python: the pre-flight prints ERROR lines and the status is 1, before any MemPalace registration (delta-01 Chroma failure, R25).",
+  note: "The MemPalace venv has no `chroma` binary beside its python: the pre-flight prints ERROR lines and the status is 1, before any MemPalace registration (spec 0256 Chroma failure, R25).",
   seed: (sb) => fs.rmSync(path.join(venvBin(sb), "chroma")),
 }));
 

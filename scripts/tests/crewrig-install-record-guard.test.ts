@@ -1,4 +1,4 @@
-// crewrig-install-record-guard.test.ts — the guards of the install record of a two-root `setup` (spec 0315 delta-04
+// crewrig-install-record-guard.test.ts — the guards of the install record of a two-root `setup` (spec 0315
 // R25): what a record may name, and when a recorded placement is removed. The modules run in process against a
 // temporary HOME: a record that names a path outside the CLI's home, or of another shape, is read as empty with one
 // line; a placement is removed only when its digest matches, never through a link, and a link inside a removed

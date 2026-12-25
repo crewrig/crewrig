@@ -1,4 +1,4 @@
-// link-or-copy-sweep-safety.test.ts — the stale-stage sweep of `placeCopy` (spec 0255 delta-05 R35,
+// link-or-copy-sweep-safety.test.ts — the stale-stage sweep of `placeCopy` (spec 0255 R35,
 // ticket #2282): a fresh stage is left alone, no link is followed, an aged 0555 tree is removed, and
 // an unreadable parent does not fail the placement. Real temporary directories, no mocks.
 

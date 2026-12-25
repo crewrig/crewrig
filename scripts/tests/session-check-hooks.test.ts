@@ -354,7 +354,7 @@ describe("session-check writer: the installed copy (R9)", () => {
   });
 });
 
-describe("session-check writer: unsupported platform (delta-01 R11 Platform)", () => {
+describe("session-check writer: unsupported platform (spec 0246 R11, the Platform item)", () => {
   test("register gemini on win32 removes only the earlier entry", async () => {
     const sb = makeSandbox();
     const file = hookFile(sb, "gemini");

@@ -153,7 +153,7 @@ describe("only where the target exists (R21)", () => {
   );
 });
 
-describe("an environment prefix the direct form cannot carry (security review finding 3, spec 0243 delta-01)", () => {
+describe("an environment prefix the direct form cannot carry (security review finding 3, spec 0243 R19)", () => {
   const prefixed = (dir: string, prefix: string): string =>
     `${prefix}${legacy(dir, "claude-code", "Stop")}`;
 

@@ -1,4 +1,4 @@
-// Replaces scripts/tests/test-build-ci.sh (group S: synthetic cases G-L and the delta-02 24(h)
+// Replaces scripts/tests/test-build-ci.sh (group S: synthetic cases G-L and the 24(h)
 // hunk proof; M and N live in build-ci-synthetic-write.test.ts). Two-file roots, REPO_DIR pinned.
 
 import assert from "node:assert/strict";
@@ -65,7 +65,7 @@ describe("build-ci synthetic (group S)", () => {
     assert.equal(out.split("pages-deploy").length - 1, 0, "H3 no placeholder anywhere");
   });
 
-  it("I: an unmappable tool requirement is rejected with exit 1 (delta-02 Scenario 2)", () => {
+  it("I: an unmappable tool requirement is rejected with exit 1 (spec 0047, missing execution requirement scenario)", () => {
     assert.equal(runBuildCi(newRoot(UNKNOWN_TOOL_REFERENCE)).status, 1);
   });
 

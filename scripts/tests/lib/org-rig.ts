@@ -1,4 +1,4 @@
-// org-rig.ts — the rig of the organization command tests (spec 0315 R14, delta-01 R14; plan of issue #2114, step 12).
+// org-rig.ts — the rig of the organization command tests (spec 0315 R14; plan of issue #2114, step 12).
 //
 // Every test runs the template launcher UNMODIFIED, as a black box, in a copy of the template whose pin names an
 // archive built from manifest.txt alone and served by a local HTTP server, so the commands run from the verified

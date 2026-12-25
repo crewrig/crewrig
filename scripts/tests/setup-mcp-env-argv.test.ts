@@ -1,6 +1,6 @@
 // setup-mcp-env-argv.test.ts — the `env` of an MCP declaration on the Claude route (issue #2265): the name stays right
 // after `--scope user` because `-e` is variadic, a malformed `env` is refused by the two-root preflight before any
-// write (spec 0315 delta-04 R17), and an env key that is not a variable name is refused. The real-CLI case is opt-in:
+// write (spec 0315 R17), and an env key that is not a variable name is refused. The real-CLI case is opt-in:
 // it runs only when `claude` is on PATH, with a throwaway HOME.
 
 import assert from "node:assert/strict";

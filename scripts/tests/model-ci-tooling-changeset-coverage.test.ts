@@ -70,7 +70,7 @@ function agree(
   return r;
 }
 
-describe("ci-changeset-coverage twin: TS-only (spec 0262 delta-02 (g))", () => {
+describe("ci-changeset-coverage twin: TS-only (spec 0262 R24 (g))", () => {
   test("an unparseable reference prints the reader's FAILED block and exits 1", () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), "model-ci-tooling-cov-"));
     try {

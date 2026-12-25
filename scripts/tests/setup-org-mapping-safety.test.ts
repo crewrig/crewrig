@@ -1,5 +1,5 @@
 // setup-org-mapping-safety.test.ts — what the preflight refuses in an organization mapping beyond the checker of spec
-// 0199 (spec 0315 delta-04 R17, R22; security pass on PR #2271, findings S1 and S3): a duplicate key, a frontmatter key
+// 0199 (spec 0315 R17, R22; security pass on PR #2271, findings S1 and S3): a duplicate key, a frontmatter key
 // the framework's mapping does not use for that item, and a key or value that is no one-line YAML scalar.
 
 import assert from "node:assert/strict";

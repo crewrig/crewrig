@@ -282,7 +282,7 @@ describe("evaluate", () => {
   });
 });
 
-describe("median verdict (spec 0264 delta-03 R22-R25)", () => {
+describe("median verdict (spec 0264 R22-R25)", () => {
   const TEN = ["--runs", "10", "--budget-ms", "550", "--", "s.js"];
   /** One run per entry of `pairs`, in order: `[ms, count]` runs of `ms` each. */
   const spread = (...pairs: [number, number][]): number[] =>
@@ -405,7 +405,7 @@ describe("median verdict (spec 0264 delta-03 R22-R25)", () => {
   });
 });
 
-describe("hung runs and the wall-clock bound (spec 0264 delta-03 R23)", () => {
+describe("hung runs and the wall-clock bound (spec 0264 R23)", () => {
   const TEN = ["--runs", "10", "--budget-ms", "550", "--", "s.js"];
 
   test("R5 (6): a run killed at the bound (status null) fails and names script, case, budget and run", () => {
@@ -462,7 +462,7 @@ describe("main", () => {
   });
 });
 
-describe("--case (spec 0247 R19, delta-01)", () => {
+describe("--case (spec 0247 R19)", () => {
   const CASED = ["--runs", "3", "--budget-ms", "100", "--case", "a-posttooluse", "--", "s.js"];
 
   test("parseArgs reads the label and omits it when absent", () => {

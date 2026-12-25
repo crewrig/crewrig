@@ -118,7 +118,7 @@ const minus = (a: Set<string>, ...others: Set<string>[]): Set<string> =>
   new Set([...a].filter((x) => !others.some((o) => o.has(x))));
 const intersect = (a: Set<string>, b: Set<string>): string[] => [...a].filter((x) => b.has(x));
 
-/** Run the R4 command in `dir` and assert delta-01 R4 (a)-(c); return the installed set. */
+/** Run the R4 command in `dir` and assert spec 0240 R4 (a)-(c); return the installed set. */
 function assertR4(dir: string): Set<string> {
   npm(dir, "ci", "--omit=dev", "--workspaces=false");
   const lock = JSON.parse(fs.readFileSync(path.join(dir, "package-lock.json"), "utf8")) as {
@@ -180,7 +180,7 @@ function fixture(workspaceDeps: Record<string, string>): string {
   return dir;
 }
 
-describe("npm ci --omit=dev --workspaces=false (spec 0240 R4, delta-01)", { skip }, () => {
+describe("npm ci --omit=dev --workspaces=false (spec 0240 R4)", { skip }, () => {
   test("disjoint fixture: exactly the root dependency is installed", () => {
     const installed = assertR4(fixture({ "is-number": "7.0.0" }));
     assert.deepEqual([...installed].sort(), ["node_modules/ms"]);

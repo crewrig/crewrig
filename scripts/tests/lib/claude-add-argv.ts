@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 
 /**
  * `claude mcp add --scope user <name> [-e K=V]... -- <command> <args...>` (stdio), or the remote shape of spec 0315
- * delta-07 R33, `--scope user --transport <http|sse> <name> <url> [--header "K: V"]...`: any other order fails the test.
+ * `--scope user --transport <http|sse> <name> <url> [--header "K: V"]...`: any other order fails the test.
  */
 export function assertAddArgv(args: readonly string[]): void {
   assert.deepEqual(args.slice(0, 4), ["mcp", "add", "--scope", "user"]);

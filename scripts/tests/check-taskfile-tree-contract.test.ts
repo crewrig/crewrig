@@ -77,7 +77,7 @@ describe("check-taskfile-tree checks (e)-(g)", () => {
   });
 });
 
-describe("check-taskfile-tree (g) delta-02 R32: `dir: ..` on ci group includes", () => {
+describe("check-taskfile-tree (g) spec 0278 R32: `dir: ..` on ci group includes", () => {
   const CI = (dir: string, target = "./ci/gate.yml"): string =>
     `version: '3.54'\nincludes:\n  gate: { taskfile: ${target}, flatten: true${dir} }\ntasks:\n  pre-push:\n    cmds:\n      - echo x\n`;
   const GATE = `version: '3.54'\ntasks:\n  lint:\n    cmds:\n      - echo x\n`;

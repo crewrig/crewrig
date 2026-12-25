@@ -140,7 +140,7 @@ describe("mcp types", () => {
     const cfg: unknown = JSON.parse(
       fs.readFileSync(path.join(b.home, ".copilot/mcp-config.json"), "utf8"),
     );
-    // Copilot CLI gains "type": "stdio" (spec 0315 delta-07 R33): the declaration goes through the neutral translator.
+    // Copilot CLI gains "type": "stdio" (spec 0315 R33): the declaration goes through the neutral translator.
     assert.deepEqual(cfg, { mcpServers: { pw: { command: "npx", type: "stdio" } } });
     assert.ok(fs.existsSync(path.join(b.home, ".copilot/mcp-config.json.bak")));
   });

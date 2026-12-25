@@ -1,5 +1,5 @@
 // setup-writer-stage-export.test.ts — installFile / installDir (copy mode) and installStampedFile of
-// scripts/lib/setup/files.ts build in the private 0700 stage of `placeMasked` (spec 0255 delta-05 R35,
+// scripts/lib/setup/files.ts build in the private 0700 stage of `placeMasked` (spec 0255 R35,
 // ticket #2282). Real temporary directories; placements run under `process.umask(0)`, 0666/0777 sources.
 
 import assert from "node:assert/strict";
@@ -86,7 +86,7 @@ function srcDir(): string {
   return root;
 }
 
-describe("setup writers use the private stage (spec 0255 delta-05 R35)", { skip: SKIP }, () => {
+describe("setup writers use the private stage (spec 0255 R35)", { skip: SKIP }, () => {
   test("installFile (copy mode) shows the masked file in a 0700 stage before the swap", () => {
     const dest = path.join(parent, "rules", "00-soul.md");
     const seen: Seen[] = [];

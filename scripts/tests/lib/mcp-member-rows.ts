@@ -1,4 +1,4 @@
-// mcp-member-rows.ts — the malformed-member declarations of spec 0315 delta-09 (R39 to R41), shared by the suites that
+// mcp-member-rows.ts — the malformed-member declarations of spec 0315 (R39 to R41), shared by the suites that
 // test one channel each (fork mode, the two-root preflight, the Claude handler, the checkout fold). Not a test file.
 //
 // `SECRET` is placed in every value a refusal must not echo: a test asserts that it never reaches an output line.

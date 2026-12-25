@@ -35,7 +35,7 @@ before(() => {
 after(() => co?.dispose());
 
 describe(
-  "Case 19 (delta-02): a failed conversion is labelled USD, tallied apart, re-attempted (R51-R54, R56)",
+  "Case 19 (spec 0209): a failed conversion is labelled USD, tallied apart, re-attempted (R51-R54, R56)",
   { skip: SKIP_POSIX },
   () => {
     let w: World;

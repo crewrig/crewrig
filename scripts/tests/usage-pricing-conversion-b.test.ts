@@ -33,7 +33,7 @@ function onMutant<T>(
   }
 }
 
-describe("Case 19 mutants (delta-02)", { skip: SKIP_POSIX }, () => {
+describe("Case 19 mutants (spec 0209)", { skip: SKIP_POSIX }, () => {
   test("MUTATION RED (M19-1 -> 19a): labelling a failure with the requested currency states EUR on a USD amount", () => {
     const needle = "if (converted.conversion.status === 'ok') {";
     onMutant(`${P}/store.js`, needle, "if (true) { // MUTATION", true, (w) => {

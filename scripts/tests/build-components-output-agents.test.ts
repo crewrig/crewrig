@@ -63,14 +63,14 @@ describe("the four CLI shapes (R13)", () => {
     );
   });
 
-  test("Antigravity places the agent as a flat file, never in a sub-directory (spec 0053 delta-01 R11)", () => {
+  test("Antigravity places the agent as a flat file, never in a sub-directory (spec 0053 R11)", () => {
     const tree = build([]);
     assert.equal(tree.exists(".agents/agents/ag.md"), true);
     assert.equal(tree.exists(".agents/agents/ag"), false);
   });
 });
 
-describe("the flat Antigravity agent (spec 0053 delta-01 R11-R13, #1847)", () => {
+describe("the flat Antigravity agent (spec 0053 R11-R13, #1847)", () => {
   const prov = [
     "metadata:",
     "  provenance:",
@@ -89,7 +89,7 @@ describe("the flat Antigravity agent (spec 0053 delta-01 R11-R13, #1847)", () =>
     );
   });
 
-  test("pr-reviewer: no enable_*, and the tools line is the vendor default, not derived from Bash (R13, delta 03 R40)", () => {
+  test("pr-reviewer: no enable_*, and the tools line is the vendor default, not derived from Bash (R13, spec 0291 R40)", () => {
     const text = flat(bash);
     assert.doesNotMatch(text, /enable_|license|compatibility/);
     assert.match(
@@ -104,7 +104,7 @@ describe("the flat Antigravity agent (spec 0053 delta-01 R11-R13, #1847)", () =>
   });
 });
 
-describe("retired Antigravity directory cleanup (spec 0053 delta-01 R14, R16, R29)", () => {
+describe("retired Antigravity directory cleanup (spec 0053 R14, R16, R29)", () => {
   const PROV = [
     "---",
     "name: ag",
@@ -422,7 +422,7 @@ describe("metadata.tools: one declaration, three spellings (spec 0291 R11-R14)",
     assert.equal(tree.read(".github/agents/ag.md"), fmFile(["tools: [read, search]"]));
   });
 
-  test("opt-in: a source without metadata.tools gets no tools key on Claude, Copilot and Gemini, the vendor all-tools line on Antigravity (R12, delta 03 R40)", () => {
+  test("opt-in: a source without metadata.tools gets no tools key on Claude, Copilot and Gemini, the vendor all-tools line on Antigravity (R12, spec 0291 R40)", () => {
     const tree = createFixtureTree();
     tree.config(CONFIG);
     tree.artifact("core/agents/ag/AGENT.md", agent("ag", BODY, ["metadata:", "  other: x"]));
@@ -527,7 +527,7 @@ describe("metadata.tools: one declaration, three spellings (spec 0291 R11-R14)",
     assert.deepEqual(stream(res.stderr), [drop("gemini", "agent", "no-equivalent-on-cli")]);
   });
 
-  test("skill and message together, in vocabulary order whatever the source order (delta 01 R28, R29)", () => {
+  test("skill and message together, in vocabulary order whatever the source order (spec 0291 R28, R29)", () => {
     for (const list of ["[skill, message]", "[message, skill]"]) {
       const { tree, res } = built(list);
       assert.equal(res.status, 1, res.stderr); // Copilot has neither name: R29 fails the build
@@ -551,7 +551,7 @@ describe("metadata.tools: one declaration, three spellings (spec 0291 R11-R14)",
     }
   });
 
-  test("the scenario [message, skill, edit]: Claude, Gemini, Copilot and Antigravity (delta 01)", () => {
+  test("the scenario [message, skill, edit]: Claude, Gemini, Copilot and Antigravity (spec 0291)", () => {
     const { tree, res } = built("[message, skill, edit]");
     assert.equal(res.status, 0, res.stderr);
     assert.equal(

@@ -219,7 +219,7 @@ describe("G10 forge-agnostic argv (spec 0105)", { skip }, () => {
 });
 
 describe(
-  "G15 --dedup dry run reports would-be repairs (spec 0105 delta-03 R16, issue #2174)",
+  "G15 --dedup dry run reports would-be repairs (spec 0105 R16, issue #2174)",
   { skip },
   () => {
     const ISSUE = "https://github.com/crewrig/crewrig/issues/891";

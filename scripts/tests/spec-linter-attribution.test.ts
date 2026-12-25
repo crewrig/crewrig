@@ -1,5 +1,5 @@
 // Replaces scripts/tests/test-spec-linter.sh (Cases 35-40: attribution of a base-branch
-// `status: draft` violation, spec 0109 R9-R11 and delta-03 R14-R16). Each test builds
+// `status: draft` violation, spec 0109 R9-R11 and R14-R16). Each test builds
 // its own repository: the Bash suite shared two and reset the work tree between cases.
 import fs from "node:fs";
 import path from "node:path";

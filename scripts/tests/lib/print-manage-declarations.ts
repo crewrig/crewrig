@@ -1,6 +1,6 @@
 // print-manage-declarations.ts — prints the manage-* declarations, one fact per line (spec 0255, plan step 9).
 //
-// The helper a Bash suite runs to read a TypeScript declaration by evaluating it (delta-01 (b)):
+// The helper a Bash suite runs to read a TypeScript declaration by evaluating it (spec 0255 R26):
 //
 //   node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/tests/lib/print-manage-declarations.ts
 //

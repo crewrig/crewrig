@@ -80,7 +80,7 @@ function seed17(m: Checkout, c: Case): void {
 }
 
 describe(
-  "Case 17: period placement of a straddling session (delta-01 R43-R48, R50)",
+  "Case 17: period placement of a straddling session (spec 0209 R43-R48, R50)",
   {
     skip: SKIP_POSIX,
   },
@@ -145,7 +145,7 @@ describe(
 );
 
 describe(
-  "Case 18: a superseded snapshot contributes nothing (delta-01 R44)",
+  "Case 18: a superseded snapshot contributes nothing (spec 0209 R44)",
   { skip: SKIP_POSIX },
   () => {
     test("05 count|priced|unpriced 0|0|0 sum 0; 06 count 1 unpriced 1 priced 0; dashboard agrees (R47)", () => {

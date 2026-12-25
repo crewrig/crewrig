@@ -1,5 +1,5 @@
 // manage-mcp-claude-windows.test.ts — the remote registration of scripts/lib/manage/mcp-claude.ts where `claude` is the
-// `.cmd` shim npm installs on Windows (spec 0315 delta-07 R33): a header holding a space is quoted for cmd.exe and
+// `.cmd` shim npm installs on Windows (spec 0315 R33): a header holding a space is quoted for cmd.exe and
 // registers, a header holding a cmd.exe operator is refused before any add. `claude` is a stand-in behind the spawn
 // seam; the platform is injected, so the cases run on every OS.
 
@@ -80,7 +80,7 @@ describe("registerClaudeMcp on Windows with the .cmd shim", () => {
   });
 });
 
-describe("planWindowsLaunch with allowSpaces: what may sit inside a quoted argument (spec 0315 delta-09 R43)", () => {
+describe("planWindowsLaunch with allowSpaces: what may sit inside a quoted argument (spec 0315 R43)", () => {
   const plan = (argv: readonly string[], isFile?: (p: string) => boolean) =>
     planWindowsLaunch(argv, {
       platform: "win32",

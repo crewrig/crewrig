@@ -421,7 +421,7 @@ describe("statusline (R19, R20, D5)", () => {
   });
 });
 
-// Spec 0243 delta-03 R18, R34, R35 through the library, with the `measuredSurfaces`
+// Spec 0243 R18, R34, R35 through the library, with the `measuredSurfaces`
 // seam standing in for an entry in another R32 state.
 describe("Windows statusline keep, upgrade and re-point (R34, R35)", () => {
   const SHIM = (repo: string): string => path.join(repo, "hooks", "antigravity-statusline-shim.ts");

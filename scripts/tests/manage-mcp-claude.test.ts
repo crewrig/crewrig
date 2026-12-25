@@ -98,7 +98,7 @@ describe("registerClaudeMcp", () => {
     assert.deepEqual(s.out, ["  play.wright: registered (scope=user)"]);
   });
 
-  test("a declaration without a command (absent, null, false, empty) is refused with one Error line, status 1 and no add (spec 0315 delta-07 R35, R37)", () => {
+  test("a declaration without a command (absent, null, false, empty) is refused with one Error line, status 1 and no add (spec 0315 R35, R37)", () => {
     for (const body of [
       '{"args":["x"]}',
       '{"command":null}',
@@ -171,7 +171,7 @@ describe("registerClaudeMcp", () => {
     },
   );
 
-  test("args that are strings are passed verbatim; a newline stays inside its argument (spec 0315 delta-07 R37, delta-09 R40)", () => {
+  test("args that are strings are passed verbatim; a newline stays inside its argument (spec 0315 R37, R40)", () => {
     const s = setup('{"command":"c","args":["1","true","null","a\\nb",""]}', "");
     registerClaudeMcp(s.decl, s.ctx, s.io);
     assert.deepEqual(s.calls[1]?.args.slice(7), ["1", "true", "null", "a\nb", ""]);

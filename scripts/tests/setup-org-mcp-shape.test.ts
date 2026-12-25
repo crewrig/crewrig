@@ -1,4 +1,4 @@
-// setup-org-mcp-shape.test.ts — the shape gate of an MCP declaration, shared by both channels (spec 0315 delta-07
+// setup-org-mcp-shape.test.ts — the shape gate of an MCP declaration, shared by both channels (spec 0315
 // R34, R35): the members outside the vocabulary of R21 (listed in code-point order), the refusal of a server with no
 // endpoint (with the neutral replacement named for a native remote shape), the warning line, and its three prints
 // (a checkout run's manifest read, a two-root run's silence, the preflight's tier scan). Pure functions and real

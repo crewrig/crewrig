@@ -1,4 +1,4 @@
-Replay fixtures of the GLAB_BIN stub (spec 0301 R10 as amended by delta-01). glab 1.130.0.
+Replay fixtures of the GLAB_BIN stub (spec 0301 R10 as amended). glab 1.130.0.
 
 REAL captures (stdout, stderr and exit status of `glab ci lint`), taken with glab 1.130.0 against
 gitlab.com and scrubbed: the project path became `group/project` (`group%2Fproject` in the API URL),

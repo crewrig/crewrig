@@ -20,7 +20,7 @@ const geminiOnly: readonly GoldenCase[] = [
   {
     id: "legacy-gemini-md-marker",
     cli: "gemini",
-    note: "A ~/.gemini/GEMINI.md carrying the crewrig-section marker is removed (D1 row gemini-md, spec 0061 delta-02).",
+    note: "A ~/.gemini/GEMINI.md carrying the crewrig-section marker is removed (D1 row gemini-md, spec 0061).",
     seed: (sb) => put(sb, ".gemini/GEMINI.md", LEGACY_MD(true)),
   },
   {

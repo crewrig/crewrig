@@ -237,7 +237,7 @@ export async function isolatedWorld(
 /**
  * A driver that imports setup modules FROM THE EXTRACTED VERSION ROOT and runs one step with the real spawner of the
  * archive. It is written under the rig's temporary root (never read from the checkout). The setup launcher strips the
- * service-manager seams (spec 0315 delta-01 R12) and runs `launchctl` and `systemctl` by absolute path, so a launcher
+ * service-manager seams (spec 0315 R12) and runs `launchctl` and `systemctl` by absolute path, so a launcher
  * run that reaches the Chroma supervisor would act on the account's real service manager; this driver is how the
  * supervisor and the HTTP ensure step are run, from the archive's own modules, against stub managers.
  *

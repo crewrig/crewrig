@@ -25,7 +25,7 @@ const dedup = (forge: string, ref: string): string =>
   `c = m._dedup_list_cmd("${forge}", "${ref}", "k"); `;
 const T = (t: string, extra = ""): string => `{"title":"${t}"${extra}}`;
 
-describe("G10 dedup list command per forge (all-states, spec 0105 delta-03 R5)", { skip }, () => {
+describe("G10 dedup list command per forge (all-states, spec 0105 R5)", { skip }, () => {
   test("G10 dedup: gitea --fields index,title,state,url,body (url and body are load-bearing)", () => {
     const code = `${dedup("gitea", "o/r")}OUT = (c[c.index("--fields")+1] == "index,title,state,url,body")`;
     assert.equal(apply(code), "True");
@@ -108,19 +108,19 @@ describe("G10 _matching_issues", { skip }, () => {
     assert.equal(n(`[${T("Friction cluster: k-merge (2 reports)")}]`), 0);
   });
 
-  test("G10 match delta-02 R5: matches a Gitmoji-prefixed title (own key)", () => {
+  test("G10 match spec 0105 R5: matches a Gitmoji-prefixed title (own key)", () => {
     assert.equal(n(`[${T("\u{1F41B} Friction cluster: yq (3 reports)")}]`, "yq"), 1);
   });
 
-  test("G10 match delta-02 R5: a Gitmoji-prefixed sibling key does not collide", () => {
+  test("G10 match spec 0105 R5: a Gitmoji-prefixed sibling key does not collide", () => {
     assert.equal(n(`[${T("\u{1F3A8} Friction cluster: yq-merge (2 reports)")}]`, "yq"), 0);
   });
 
-  test("G10 match delta-02 R5: still matches an un-prefixed pre-existing title", () => {
+  test("G10 match spec 0105 R5: still matches an un-prefixed pre-existing title", () => {
     assert.equal(n(`[${T("Friction cluster: yq (3 reports)")}]`, "yq"), 1);
   });
 
-  test("G10 match delta-02 R5: keeps the title verbatim", () => {
+  test("G10 match spec 0105 R5: keeps the title verbatim", () => {
     assert.equal(
       apply(
         `OUT = m._matching_issues([${T("Friction cluster: yq (3 reports)")}], "yq")[0]["title"]`,
@@ -129,7 +129,7 @@ describe("G10 _matching_issues", { skip }, () => {
     );
   });
 
-  test("G10 match delta-02 R5: strips exactly one leading token, not more", () => {
+  test("G10 match spec 0105 R5: strips exactly one leading token, not more", () => {
     assert.equal(n(`[${T("\u{1F41B} extra Friction cluster: yq (3 reports)")}]`, "yq"), 0);
   });
 });

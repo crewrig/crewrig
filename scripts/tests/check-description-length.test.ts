@@ -71,7 +71,7 @@ describe("check-description-length", () => {
     assert.match(res.stdout, /FAIL \.gemini\/agents\/x\.md/);
   });
 
-  test("over-cap .agents/agents/x.md fails (spec 0053 delta-01 R22)", () => {
+  test("over-cap .agents/agents/x.md fails (spec 0053 R22)", () => {
     const res = run(
       rootWith({
         "artifacts/core/skills/x/SKILL.md": skill("short"),
