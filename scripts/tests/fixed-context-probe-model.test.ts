@@ -79,7 +79,7 @@ describe("the probe's model", () => {
     const r = paid("claude-sonnet-5-5");
     assert.equal(r.status, 0, r.stderr);
     assert.equal(lastArgv()[lastArgv().indexOf("--model") + 1], "sonnet");
-    assert.equal(JSON.parse(r.stdout).model, "claude-sonnet-5-5");
+    assert.equal((JSON.parse(r.stdout) as { model: unknown }).model, "claude-sonnet-5-5");
   });
 
   test("an id outside the Sonnet family fails the paid probe (exit 3), names the id and the alias, and keeps the transcript", () => {
@@ -100,7 +100,7 @@ describe("the probe's model", () => {
     const r = paid("claude-opus-5", ["--model", "claude-opus-5"]);
     assert.equal(r.status, 0, r.stderr);
     assert.equal(lastArgv()[lastArgv().indexOf("--model") + 1], "claude-opus-5");
-    assert.equal(JSON.parse(r.stdout).model, "claude-opus-5");
+    assert.equal((JSON.parse(r.stdout) as { model: unknown }).model, "claude-opus-5");
   });
 
   test("free mode prints the model of the existing transcript and makes no family check", () => {
@@ -119,6 +119,6 @@ describe("the probe's model", () => {
       ],
       { env: { ...process.env, CI: "true" }, encoding: "utf8" },
     );
-    assert.equal(JSON.parse(r.stdout).model, "claude-opus-5", r.stderr);
+    assert.equal((JSON.parse(r.stdout) as { model: unknown }).model, "claude-opus-5", r.stderr);
   });
 });

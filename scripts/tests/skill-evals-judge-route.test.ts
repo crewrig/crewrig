@@ -78,7 +78,12 @@ const judgeOf = (env: Record<string, string>, useApiKey: boolean): JudgeSection 
 };
 
 test("judgeEnv grants the API key to the claude-cli judge only under --use-api-key, as its single credential", () => {
-  const base = { PATH: "/bin", HOME: "/h", ANTHROPIC_API_KEY: "sk-granted", CLAUDE_CODE_OAUTH_TOKEN: "tok" };
+  const base = {
+    PATH: "/bin",
+    HOME: "/h",
+    ANTHROPIC_API_KEY: "sk-granted",
+    CLAUDE_CODE_OAUTH_TOKEN: "tok",
+  };
   const key = judgeEnv({
     base,
     judge: judgeOf({ ANTHROPIC_API_KEY: "sk-granted", CLAUDE_CODE_OAUTH_TOKEN: "tok" }, true),

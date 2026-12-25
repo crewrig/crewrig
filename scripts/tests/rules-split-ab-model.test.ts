@@ -145,8 +145,17 @@ describe("the ledger records the id per attempt; an old ledger still loads", () 
       prior: [old],
     });
     assert.ok(r.records.some((x) => x.attempts[0]?.model === undefined && x.runIndex === 1));
-    const text = renderReport({ records: r.records, verdicts: {}, spent: 0, cap: 12, stopped: null });
-    assert.match(text, /Models that answered: claude-sonnet-5-5|Models that answered: none recorded/);
+    const text = renderReport({
+      records: r.records,
+      verdicts: {},
+      spent: 0,
+      cap: 12,
+      stopped: null,
+    });
+    assert.match(
+      text,
+      /Models that answered: claude-sonnet-5-5|Models that answered: none recorded/,
+    );
   });
 
   test("the report lists the distinct ids of every attempt", () => {

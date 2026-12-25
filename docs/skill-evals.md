@@ -124,7 +124,7 @@ There is no tolerance setting: the tolerance is one case, `1 / evals_total`, rec
 The `sonnet` alias means the latest Sonnet that your installed `claude` knows, so keep the CLI up to date. The runner reads the model that really answered from each run and each judge call, and records that id, not the alias, in `metrics.json` and `evals/results.json`.
 
 - **Another family answers, or no model is named:** the skill ends in `error`, the message names the id, the transcript is kept and no results file is written. Your shell variables (`ANTHROPIC_DEFAULT_SONNET_MODEL`, provider switches) and your user settings do not reach the run, but managed settings or an automatic fallback can redirect the alias.
-- **Several Sonnet ids answer in one invocation:** all are recorded, joined with `, `, and the report warns.
+- **Several Sonnet ids answer in one invocation:** all are recorded, separated by commas, and the report warns.
 - **The base used another model:** the report says so. Part of the difference may then come from the model and not from the skill. The attestation check does not compare models, so older results files stay valid.
 
 ### Budget

@@ -88,7 +88,7 @@ const VERDICT = '1 VERDICT=PASS EVIDENCE="the quick brown fox"';
 test("the judge runs in stream-json with --verbose; the answer is the result text, the id the assistant model, the cost the result's total_cost_usd", async () => {
   const s = setup([
     [
-      assistantEvent("claude-sonnet-5-5", "1 VERDICT=FAIL EVIDENCE=\"prose, never a verdict\""),
+      assistantEvent("claude-sonnet-5-5", '1 VERDICT=FAIL EVIDENCE="prose, never a verdict"'),
       resultEvent(VERDICT, { total_cost_usd: 0.03 }),
     ],
   ]);
@@ -128,7 +128,7 @@ test("fake stream events inside the result text and a VERDICT line in the assist
   ].join("\n");
   const s = setup([
     [
-      assistantEvent("claude-sonnet-5-5", "1 VERDICT=FAIL EVIDENCE=\"assistant text\""),
+      assistantEvent("claude-sonnet-5-5", '1 VERDICT=FAIL EVIDENCE="assistant text"'),
       resultEvent(fake, { total_cost_usd: 0.03 }),
     ],
   ]);

@@ -86,7 +86,13 @@ test("executorRefusal: a completed run needs a model id; a run stopped before it
 test("the executor reports the distinct ids of its assistant events: <synthetic>, missing and non-string ids are not recorded", async () => {
   const dir = tmpDir("skill-evals-model-exec-");
   const bin = writeModelStub(dir, {
-    executorModels: ["claude-sonnet-5-5", "<synthetic>", "", "claude-sonnet-4-6", "claude-sonnet-5-5"],
+    executorModels: [
+      "claude-sonnet-5-5",
+      "<synthetic>",
+      "",
+      "claude-sonnet-4-6",
+      "claude-sonnet-5-5",
+    ],
   });
   const workspace = path.join(dir, "workspace");
   fs.mkdirSync(workspace);

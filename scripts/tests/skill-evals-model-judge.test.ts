@@ -12,7 +12,15 @@ import { test } from "node:test";
 
 import { filesUnder } from "./lib/skill-evals-model-stub.ts";
 import { readCalls, tmpDir } from "./lib/skill-evals-fixtures.ts";
-import { TOKEN, KEY, runStub, resultsFile, outFile, readJson, messagesOf } from "./lib/skill-evals-model-rig.ts";
+import {
+  TOKEN,
+  KEY,
+  runStub,
+  resultsFile,
+  outFile,
+  readJson,
+  messagesOf,
+} from "./lib/skill-evals-model-rig.ts";
 
 test("a judge answer with no model id is an error; judge.txt and the transcript are written before the check", async () => {
   const d = await runStub({ stub: { judgeModels: [""] } });
@@ -148,14 +156,20 @@ test("a judge override that names the alias on the anthropic backend is refused 
   const file = path.join(dir, "judge.json");
   fs.writeFileSync(
     file,
-    JSON.stringify({ judge: { backend: "anthropic", api_key_env: "ANTHROPIC_API_KEY", model: "sonnet" } }),
+    JSON.stringify({
+      judge: { backend: "anthropic", api_key_env: "ANTHROPIC_API_KEY", model: "sonnet" },
+    }),
   );
   const d = await runStub({ creds: "api-key", over: { judgeConfigFile: file } });
   try {
     assert.equal(d.r.exitCode, 3);
     assert.match(d.r.stderr, /judge\.model/);
     assert.match(d.r.stderr, /Messages API/);
-    assert.equal(readCalls(d.bin).length, 0, "refused before any model call: no executor, no judge");
+    assert.equal(
+      readCalls(d.bin).length,
+      0,
+      "refused before any model call: no executor, no judge",
+    );
   } finally {
     d.cleanup();
     fs.rmSync(dir, { recursive: true, force: true });

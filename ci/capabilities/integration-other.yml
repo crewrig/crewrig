@@ -369,9 +369,12 @@ capabilities:
       - "scripts/build-ci.ts" # gap
       - "scripts/build-components.ts" # gap
       - "scripts/check-skill-versions.ts" # gap
+      - "scripts/fixed-context-probe.ts" # gap
+      - "scripts/rules-split-ab.ts" # gap
       - "scripts/usage-task.ts" # gap
       - "scripts/lib/component-resolve.ts" # gap
       - "scripts/lib/escape-control.ts" # gap
+      - "scripts/lib/fixed-context-probe.ts" # gap
       - "scripts/lib/git-env.ts" # gap
       - "scripts/lib/glob-engine.ts" # gap
       - "scripts/lib/line-endings.ts" # gap

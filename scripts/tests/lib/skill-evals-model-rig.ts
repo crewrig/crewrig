@@ -75,7 +75,8 @@ export async function runStub(c: Case = {}): Promise<Done> {
 export const resultsFile = (d: Done) =>
   path.join(d.rig.repo.root, skillRel("demo"), "evals", "results.json");
 export const outFile = (d: Done, rel: string) => path.join(d.rig.out, rel);
-export const readJson = (file: string): any => JSON.parse(fs.readFileSync(file, "utf8"));
+export const readJson = (file: string): Record<string, unknown> =>
+  JSON.parse(fs.readFileSync(file, "utf8")) as Record<string, unknown>;
 export const messagesOf = (d: Done) => d.r.results.flatMap((x) => x.messages).join("\n");
 
 /** A base results file of the merge-base, complete enough for `verifyResults`. */
