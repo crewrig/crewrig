@@ -845,9 +845,10 @@ function run() {
         if (isExcludedSpecPath(file, manifestEntries)) continue;
         // Spec 0273 R8-R10: non-failing size warning for a visited file above the threshold that is
         // also larger than its copy at the merge base. A file absent there has base size 0. With no
-        // merge base, or outside the repository, there is no copy to compare: no warning (see
-        // resolveBaseContext, which names the check that did not run). Placed after the exclusion
-        // guard (a skipped file is not visited) and never touching totalErrors or the exit code.
+        // merge base there is no copy to compare: no warning, and resolveBaseContext names the check
+        // that did not run. A file outside the repository is not part of the change under test, so
+        // it draws neither a warning nor a "did not run" line (spec 0273 R8). Placed after the
+        // exclusion guard (a skipped file is not visited) and never touching totalErrors or the exit code.
         let sizeBytes = 0;
         try {
             sizeBytes = fs.statSync(file).size;

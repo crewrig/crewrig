@@ -65,6 +65,28 @@ function changeOn(base: Readonly<Record<string, string>>, change: (fx: Fixture) 
   return fx;
 }
 
+/**
+ * `main` holds `base` at the branch point and the change under test is committed on BRANCH. Then
+ * `landed` writes what main gained after the branch point, `origin/main` moves to that new tip, and
+ * BRANCH is checked out again: the merge-base is the branch point, the base tip is `main`.
+ */
+function divergedBase(
+  base: Readonly<Record<string, string>>,
+  change: (fx: Fixture) => void,
+  landed: (fx: Fixture) => void,
+): Fixture {
+  const fx = gitFixture({ files: base });
+  git(fx.root, "checkout", "-q", "-b", BRANCH);
+  change(fx);
+  commitAll(fx.root, "change under test");
+  git(fx.root, "checkout", "-q", "main");
+  landed(fx);
+  commitAll(fx.root, "landed on main");
+  git(fx.root, "fetch", "-q", "origin");
+  git(fx.root, "checkout", "-q", BRANCH);
+  return fx;
+}
+
 /** True when `dir` or one of its ancestors holds `.git`: no "not a work tree" fixture exists there. */
 function inWorkTree(dir: string): boolean {
   for (let d = dir; ; d = path.dirname(d)) {
@@ -214,6 +236,21 @@ describe("spec linter size warning (spec 0273)", () => {
     assert.equal(r.status, 0, r.output);
     assert.match(r.output, /Linting passed!/);
     assert.doesNotMatch(r.output, /\[WARN\]/);
+  });
+
+  test("the size check reads the base copy at the merge-base, not at the base tip", T, () => {
+    // The merge-base copy is 41000 bytes; the branch grows it to 41100, and main grows it again to
+    // 41200. 41100 is above the merge-base copy but not above the tip copy, so only a reading at the
+    // merge-base warns, and it names the merge-base size (spec 0009 R15, spec 0273 R9).
+    const fx = divergedBase(
+      { [SPEC]: specOfSize(41000) },
+      (f) => f.put(SPEC, specOfSize(41100, { version: "1.0.1" })),
+      (f) => f.put(SPEC, specOfSize(41200, { version: "1.1.0" })),
+    );
+    const r = runLinter(fx.root, [SPEC]);
+    assert.equal(r.status, 0, r.output);
+    const warns = r.output.split("\n").filter((l) => l.includes("[WARN]"));
+    assert.deepEqual(warns, [warn(41100, 41000)], r.output);
   });
 
   test("docs/spec-format.md carries the section and the linter bullet", T, () => {

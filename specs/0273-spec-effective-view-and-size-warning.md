@@ -34,7 +34,8 @@ Sizes are bytes as reported by `wc -c`.
    passed as arguments). When there is no merge-base to read (no git work tree, a
    base branch that does not resolve, no common history), the linter SHALL emit
    no size warning and SHALL print one line saying that the size check did not
-   run. Neither line SHALL change the exit code or the error count.
+   run. A file outside the work tree is not part of the change and draws neither
+   line. Neither line SHALL change the exit code or the error count.
 9. An oversized file that the change leaves unchanged or makes smaller SHALL draw
    no warning, whatever its age: its size is accepted.
 10. The warning text SHALL point to `docs/spec-format.md` → *Splitting an
