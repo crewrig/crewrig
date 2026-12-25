@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1342
-version: 1.2.1
+version: 1.2.2
 ---
 
 # End-to-end harness and probes in TypeScript
@@ -647,5 +647,5 @@ negation).
   tests of requirement 13, to be fixed in the PLAN.
 - The complete list of static reads of requirement 15, with the before and after of each, and
   the number of Bash-suite pull requests of requirement 25 (7), to be fixed in the PLAN.
-- Whether the release gate wants a delta of parent requirement 23 that names the class of
-  cross-platform, user-installed tools (decision D1), or accepts the reading of spec 0258 D2.
+- Resolved: the epic closed without an amendment of parent requirement 23, so the reading of
+  spec 0258 D2 stands for cross-platform, user-installed tools (decision D1).

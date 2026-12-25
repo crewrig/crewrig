@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1326
-version: 3.4.0
+version: 3.4.1
 ---
 
 # Usage-capture hook and Antigravity statusline in TypeScript
@@ -17,7 +17,7 @@ Parent spec: `specs/0215-shell-to-typescript-migration.md` (requirement 24),
 under the release-branch regime of `specs/0215-shell-to-typescript-migration.md`
 (requirements 27–38): this spec-PR and its implementation PR target
 `release/1231-ts-migration`, and "shipped" means merged there, not reached
-`main`. Discharges parent requirements 9, 14, 15, 17 and 19 for the two scripts
+`main` (that branch merged into `main` on 2026-10-18, #1718). Discharges parent requirements 9, 14, 15, 17 and 19 for the two scripts
 below, and builds the installed-command rewrite that the other hook rows reuse.
 Depends on sub-spec A2, `specs/0240-runtime-foundations-shared-ts-modules.md` (the shared `scripts/lib/paths.ts`, `tmp-file.ts`,
 `require-dependency.ts`, the `windows-latest` job template and
@@ -637,9 +637,9 @@ and the mechanism that does so is the one the other hook migrations reuse.
     hijacked or holding. A reference elsewhere in this spec to requirement 32(a)
     means states (a1) to (a4). States (a2) to (a4) are all malformed under
     requirement 31, and the guard test fails on each of them once it covers the
-    entry. None is a steady state. (a3) is the state of the hooks entry on the
-    release branch only until the implementation PR of ticket #1392 adds row 37f
-    and the hooks entry's results in one diff (requirement 33). From then on, the
+    entry. None is a steady state. (a3) was the state of the hooks entry on the
+    release branch until the implementation PR of ticket #1392 added row 37f
+    and the hooks entry's results in one diff (requirement 33). Since then, the
     guard test of requirements 18 and 31 keeps both entries out of (a2) to (a4).
     The outcomes in the table are what the module returns if such an entry is
     met anyway. Three decisions are deliberate:
@@ -697,8 +697,8 @@ and the mechanism that does so is the one the other hook migrations reuse.
     Antigravity CLI hooks command line on Windows while the hooks entry is in a
     state other than (e).
 
-    The null case: the release branch, before the guarded form is implemented,
-    holds the hooks entry in state (a3). There the module keeps returning the
+    The null case: the release branch, before the guarded form was implemented,
+    held the hooks entry in state (a3). In that state the module returns the
     bare form of requirement 16(c) for that surface, and no row
     wires the surface on Windows. On macOS
     and Linux nothing changes. The permitted path for a later measurement that
@@ -1252,8 +1252,8 @@ parity gap of requirement 17 recorded in `docs/cli-matrix.md`.
 **Scenario:** An entry without a guarded-form result keeps the lookup refusal
 
 Given row 37e and the entry, `conforming`, carrying the bare planted-binary
-result and no guarded-form result, as the release branch records them before
-the guarded form is implemented
+result and no guarded-form result, as the release branch recorded them before
+the guarded form was implemented
 When setup is asked for a Windows `statusLine.command`, from
 `C:/Users/ana/crewrig` and from `C:/Users/Ana Diaz/crewrig`
 Then the module produces no command line and reports, for both paths, the
@@ -1345,7 +1345,7 @@ without the guarded prefix.
 
 **Scenario:** The accepted gap is documented
 
-Given the release branch after the implementation pull request of requirement 39
+Given a checkout that holds the implementation of requirement 39
 When a reader opens `docs/usage-capture.md` → *Exit status and blocking*
 Then it states, for Claude Code, Gemini CLI and Copilot CLI, what the user sees
 of the diagnostic of requirement 12 as measured on 2026-10-01, calls that an

@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1339
-version: 1.8.0
+version: 1.8.1
 ---
 
 # Model, CI and spec-workflow tooling in TypeScript
@@ -171,7 +171,7 @@ sweep engine no longer exist.
     `ci/shell-allowlist.txt` until row J4, are added to the shim contract test of spec
     0259, and the Bash suites `scripts/tests/test-check-*.sh`, `test-build-ci.sh` and
     `test-reserve-spec-id.sh` SHALL run through them with their assertions unchanged
-    (parent requirement 13). `scripts/lib/en_us_sweep.py` SHALL be deleted.
+    (parent requirement 13), apart from the closed exceptions of requirement 26. `scripts/lib/en_us_sweep.py` SHALL be deleted.
 
 17. **Retirement of the three libraries.** `scripts/lib/model-resolve.sh`,
     `scripts/lib/component-resolve.sh` and `scripts/lib/base-ref-resolve.sh` SHALL be
@@ -201,7 +201,7 @@ sweep engine no longer exist.
       `model-resolve.sh` into each hermetic root for the shell checker to source. That
       copy is setup, not an assertion: a pull request before the switch SHALL retarget
       it (the hermetic root no longer needs the library once the entry imports its own
-      modules from the checkout), assertions unchanged, consistently with
+      modules from the checkout), assertions unchanged, under exception (b) of
       requirement 26.
     The wiring that names the libraries (path filters in `ci/ci-capabilities.yml` and the
     generated files, `.crewrig/core-paths.txt`, `ci/shell-allowlist.txt`,

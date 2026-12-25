@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 2114
-version: 1.17.0
+version: 1.17.1
 ---
 
 # The `build`, `setup` and `update` commands of the organization config repository (WP4 of epic 1822)
@@ -490,7 +490,7 @@ Then  the command is not refused: the organization directory is resolved physica
 ```text
 Given a CrewRig checkout (single-root run) whose `crewrig.config.toml` is a symbolic link to a file elsewhere
 When  the maintainer runs the checkout build (`node scripts/build-components.ts`) or the checkout `setup` of the CLI
-Then  the behavior is what it was before this delta: `loadConfig` of the repository root judges no link.
+Then  the behavior is what it was before the check was added: `loadConfig` of the repository root judges no link.
 ```
 
 **Scenario:** a bidi override in a member name is escaped in the R34 line
@@ -506,7 +506,7 @@ Then  the one `WARNING:` line of R34 contains the six characters `\u202e` (backs
 ```text
 Given a Windows run where `claude` resolves to an npm `claude.cmd`, and `mcp-servers.org.json` declares {"mcpServers":{"jira":{"transport":"http","url":"https://jira.example/mcp","headers":{"Authorization":"Bearer x"}}}}
 When  the R21 channel spawns `claude mcp add` through `createSpawner`
-Then  the plan is `%ComSpec% /d /s /c` with the argument `"Authorization: Bearer x"` quoted, the process is spawned, and the run registers `jira`, where it refused the argument before this delta.
+Then  the plan is `%ComSpec% /d /s /c` with the argument `"Authorization: Bearer x"` quoted, the process is spawned, and the run registers `jira`, where it refused the argument before that change.
 ```
 
 **Scenario:** a backslash name is not offered
@@ -883,7 +883,7 @@ Then  the command exits 0 as it does without the variable, writes one warning li
 ```text
 Given the entry point
 When  the user runs `node crewrig deploy`, then `node crewrig`
-Then  each run exits 2 and its message names `init`, `build`, `setup`, `update`, `catalog`, `mempalace`, `history`, `usage` and `machine` (every command that delta-11 and this delta make the entry serve).
+Then  each run exits 2 and its message names `init`, `build`, `setup`, `update`, `catalog`, `mempalace`, `history`, `usage` and `machine` (every command the entry serves).
 ```
 
 ## Out of scope

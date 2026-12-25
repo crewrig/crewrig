@@ -5,7 +5,7 @@ status: approved
 complexity: small
 interaction-mode: AUTO
 related-issue: 766
-version: 1.0.0
+version: 1.0.1
 ---
 
 # A merge that would put a draft spec on the base branch is refused
@@ -15,8 +15,8 @@ version: 1.0.0
 `specs/0109-spec-status-invariant-on-main.md` R1 states that no non-delta spec on
 `main` may carry `status: draft`. Everything around that invariant is now built
 except the one thing that would keep it: the invariant is **detected** after the
-fact (the base branch's own build fails, `specs/0109…delta-02.md` R10) and the
-blast radius of a violation has been **contained** (delta-02 R9), but nothing
+fact (the base branch's own build fails, spec 0109 R10) and the
+blast radius of a violation has been **contained** (spec 0109 R9), but nothing
 prevents the merge that violates it.
 
 The step that prevents it — the `draft` → `approved` commit that
@@ -139,7 +139,7 @@ And   no other tool call is affected
   been since PR #664; requirement 10 documents that it is now enforced and changes
   no word of it. The defect was never the mechanic's content.
 - **Changing spec 0109's invariant, its linter check, or the attribution of
-  delta-02.** This rule enforces R1 earlier; it does not restate or amend it.
+  its R9 to R11.** This rule enforces R1 earlier; it does not restate or amend it.
 - **Deciding what status a delta-spec should carry.** Left unresolved by
   `specs/0109` on measured grounds, and requirement 3 inherits that exemption
   rather than settling it.
@@ -148,8 +148,7 @@ And   no other tool call is affected
   protection is already handled by the forge, and duplicating those checks here
   would put a second answer in front of an existing one.
 - **A guard on the moment a spec-PR is *opened*.** A spec-PR under review carries
-  `draft` legitimately — `specs/0109` R2 has always exempted it and delta-02 keeps
-  it exempt. Only the merge is the wrong moment for `draft`, which is why this rule
+  `draft` legitimately — `specs/0109` R2 has always exempted it. Only the merge is the wrong moment for `draft`, which is why this rule
   attaches there and nowhere earlier.
 
 ## Open questions

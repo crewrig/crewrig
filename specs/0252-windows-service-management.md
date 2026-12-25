@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1330
-version: 1.8.0
+version: 1.8.1
 ---
 
 # OS service management and the daemon lifecycle scripts in TypeScript
@@ -30,7 +30,7 @@ shared modules, the Node.js floor guard and the `windows-latest` template), and 
 sub-spec G1a, `specs/0250-component-build-core-typescript.md` (the model for a
 shim over a coexisting shell library). It inherits the behavioural contracts of
 `specs/0087` (open-file floor of the ChromaDB start), `specs/0084` (TLS
-delegation), `specs/0108` (the diagnostic), `specs/0113` and its deltas (the shared
+delegation), `specs/0108` (the diagnostic), `specs/0113` (the shared
 MCP daemon), `specs/0133`, `specs/0139`, `specs/0158` (listener owner),
 `specs/0165` (switch repair), `specs/0172`, `specs/0176` (token rotation) and
 `specs/0246` (session-start registration check), and preserves them except for the
@@ -171,7 +171,7 @@ Node.js is too old is told so before anything is written.
 
    | Alternative | Verdict | Reason |
    |---|---|---|
-   | Task Scheduler per-user task (logon trigger plus a repeating one-minute trigger, interactive token, least privilege) | **chosen** | Needs no elevation for a task bound to the current user; ships with every Windows edition; has the five operations; supervises and restarts; logs through the launcher. Costs: restart interval floor of one minute, no PID in `schtasks` output (the scheduler's running-task interface supplies it). |
+   | Task Scheduler per-user task (logon trigger plus a repeating one-minute trigger, interactive token, least privilege) | **chosen** | Needs no elevation for a task bound to the current user; ships with every Windows edition; has the five operations; starts the task again through its repeating trigger (requirement 7); logs through the launcher. Costs: up to about one minute before a restart, no PID in `schtasks` output (the scheduler's running-task interface supplies it). |
    | `HKCU\…\Run` key or Startup-folder shortcut plus a CrewRig-owned Node supervisor | rejected by the owner | No elevation either, but CrewRig would write and own a respawn loop, a stop path and a PID file; the owner check of spec 0158 requirement 2 forbids trusting a file a same-user process can write, and the supervisor would have to be trusted instead. |
    | Windows service (`sc.exe`, NSSM, WinSW) | rejected | Creating a service needs administrator rights, which requirement 20 of the parent forbids; NSSM and WinSW are also third-party binaries. |
    | Per-user service templates (Windows 10 1903+) | rejected | Only system components can register them; a user cannot. |

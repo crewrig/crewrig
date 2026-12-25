@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: AUTO
 related-issue: 1273
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Curator issue titles carry a per-room Gitmoji prefix
@@ -153,7 +153,7 @@ Then  the start-of-title match (position (a) of Requirement 5) fires first
   change.
 - A Gitmoji mapping for a sixth friction room, should one ever be
   introduced. Out of scope until `config/TOOLS.md`'s fixed 5-room list
-  changes, at which point a delta-spec extends the table in Requirement 2.
+  changes, at which point an amendment extends the table in Requirement 2.
 - Updating `SKILL.md`'s narrative documentation to describe the new
   mapping — a DEV-stage documentation change, not a normative requirement.
 
@@ -165,5 +165,5 @@ Then  the start-of-title match (position (a) of Requirement 5) fires first
   The `format` → 🎨 and `prompt` → 💬 mappings, and the 🔧 fallback for an
   unmapped or unknown dominant room, are new extensions this spec proposes
   with no prior manual precedent to confirm against. Audit these three
-  choices at spec-PR review; revise via a delta-spec if the maintainer
+  choices at spec-PR review; revise by an amendment if the maintainer
   prefers different emoji for `format`, `prompt`, or the fallback.

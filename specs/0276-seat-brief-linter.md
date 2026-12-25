@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: AUTO
 related-issue: 1754
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Seat brief linter
@@ -82,4 +82,4 @@ Then it exits 0
 
 - Resolved: vocabulary matching (R6) is whole-word and phrase based and never searches a pattern-valid reference value, so a path such as `docs/summary.md` is a legal reference.
 - Resolved: `home` accepts any absolute path; restricting it to scratch directories is not derivable from the repo and would reject legitimate briefs (rollback trigger of R15).
-- Resolved: `pass-scope` accepts only `full (owner request)`; widening it is a later delta-spec if `docs/reviewer-seat.md` evolves.
+- Resolved: `pass-scope` accepts only `full (owner request)`; widening it is a later amendment if `docs/reviewer-seat.md` evolves.

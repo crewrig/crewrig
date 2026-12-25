@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1344
-version: 1.0.1
+version: 1.0.2
 ---
 
 # Final shell removal, empty allowlist and epic termination
@@ -262,13 +262,12 @@ wired into CI and the Taskfile in the pull request that introduces them (require
 
 ### Parent changes
 
-- **Amendment needed: `specs/0215-shell-to-typescript-migration.md`** (not written here). Parent
-  requirement 37 leaves the merge method to the owner; the owner has decided it
+- **Amendment made: `specs/0215-shell-to-typescript-migration.md`** requirement 37. It left
+  the merge method to the owner; the owner decided it
   (<https://github.com/crewrig/crewrig/issues/1231#issuecomment-6087488677>): merge commit only, because
-  the recovery of requirement 12 depends on `cad08ac…` staying an ancestor of `main`. That modifies a
-  normative statement of the parent (requirement 37), so it goes through that amendment (modified R37: "merge commit, never
-  squash or rebase"), merged before the final pull request is opened. Requirement 20 of this spec is the
-  statement the amendment cites.
+  the recovery of requirement 12 depends on `cad08ac…` staying an ancestor of `main`. The parent's
+  requirement 37 now states it (a merge commit, never a squash and never a rebase). Requirement 20 of
+  this spec is the statement that amendment cites.
 - **No amendment needed** for R9 (shims "removed no later than the final sub-spec": consistent), R25 (its
   "no hook file ... invokes a shell script" holds once requirement 9 has rewritten installed lines and
   the tracked hook JSON files are already `node` commands), R15 and R26 (this spec applies them).

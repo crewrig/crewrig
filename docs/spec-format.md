@@ -174,6 +174,12 @@ the checkout does not contain are not part of the change (spec 0009 R15).
    ticket's logbook issue, using the template below.
 6. **Pass the shared-contract gate** when the amendment changes a shared
    contract (see *Shared-contract gate*).
+7. **Keep rationale short, dated and optional.** An amendment records its reason
+   in the trace. It writes the reason in the spec only when a reader needs it to
+   apply the requirement, outside the requirement's normative sentence. A
+   measurement or a line reference names the commit or the date it was read at.
+   Rationale that an earlier fold dropped is not restored: the git history and
+   the logbook issue hold it.
 
 ### Spec-class findings
 

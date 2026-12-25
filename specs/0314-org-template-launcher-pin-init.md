@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 2101
-version: 1.3.0
+version: 1.3.1
 ---
 
 # Organization template, launcher contract, pin file and `crewrig init` scaffold (WP3 of epic 1822)
@@ -303,4 +303,4 @@ Then  the launcher exits with code 12, follows no redirect, and caches and execu
 
 ## Open questions
 
-None. The six questions of the first draft were closed by the owner on 2026-11-21: directory names mirror the framework paths (R15); `feedback_repo` comes from `--feedback-repo` or the `origin` remote and is never defaulted to the upstream (R14, R16); launcher exit codes 10 to 14 (R10); the closed list of files `init` tolerates (R14); `base_url` lives in the pin file, public surface 1 (R2, R8); limits of 30 s inactivity, 5 redirects, 16 MiB download and 64 MiB extracted (R8, R9), sized against the 206130-byte archive of `crewrig-1.0.0-next.1`, a future overrun going through a delta-spec.
+None. The six questions of the first draft were closed by the owner on 2026-11-21: directory names mirror the framework paths (R15); `feedback_repo` comes from `--feedback-repo` or the `origin` remote and is never defaulted to the upstream (R14, R16); launcher exit codes 10 to 14 (R10); the closed list of files `init` tolerates (R14); `base_url` lives in the pin file, public surface 1 (R2, R8); limits of 30 s inactivity, 5 redirects, 16 MiB download and 64 MiB extracted (R8, R9), sized against the 206130-byte archive of `crewrig-1.0.0-next.1`, a future overrun going through an amendment.

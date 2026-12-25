@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1337
-version: 1.6.0
+version: 1.6.1
 ---
 
 # Skill- and extension-bundled scripts in TypeScript
@@ -755,7 +755,7 @@ from the script's directory then the working directory, with a line fallback. Th
 fallback reads the parent requirement 6 sentence that demands a non-zero exit and a
 re-run-setup instruction as governing a script that cannot do its work without the
 package; `lint-skill` can, in the degraded mode the shell already had. A reviewer who
-reads requirement 6 literally can obtain a one-sentence clarifying delta of the
+reads requirement 6 literally can obtain a one-sentence clarifying amendment of the
 parent. *Rejected:* (i) importing the shared
 modules of `scripts/lib/`, which a copied skill cannot reach and which needs a `.git`
 ancestor; (ii) a hand-written YAML reader, which parent requirement 23 forbids because
@@ -775,10 +775,10 @@ puts `markdownlint` and a Python tool into the runtime closure that parent requi
 limits to production dependencies; (iii) a delta of parent requirement 23 naming the
 tools, held back because the requirement forbids POSIX-only utilities and these are
 not; a reviewer who reads the requirement as a closed list, as the narrowing of requirement 23 read it for
-`powershell`, can obtain that delta, which SHOULD name the class (a user-installed,
+`powershell`, can obtain that amendment, which SHOULD name the class (a user-installed,
 cross-platform tool run only as an optional check, by argument array with no shell,
 whose absence degrades to a note and exit 0, and which is not a tool the requirement
-names) and not the six tools, so that a new linter needs no new delta.
+names) and not the six tools, so that a new linter needs no new amendment.
 
 **Decision D3 — deletion for scripts nothing else reads, shims for the others.**
 *Adopted:* requirement 32. *Rejected:* a shim for all fifteen, which keeps fifteen

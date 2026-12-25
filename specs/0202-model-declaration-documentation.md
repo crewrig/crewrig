@@ -5,7 +5,7 @@ status: approved
 complexity: small
 interaction-mode: MINIMAL
 related-issue: 1131
-version: 1.0.1
+version: 1.0.2
 ---
 
 # Documentation of the CLI-agnostic model declaration
@@ -157,8 +157,8 @@ downstream website ticket this specification places but does not perform.
     `bash` 3.2, SHALL NOT pipe a producer into `grep -q` under `pipefail`, and
     SHALL name every probe that fails rather than stopping at the first.
 19. Every sentence the change set adds to a published page SHALL be traceable
-    to a requirement of spec 0195, 0197, 0198 and its delta-01, 0199, 0200 and
-    its delta-01, 0201, spec 0143 requirement 8, or spec 0121, or to a fact derived from the repository by the command of
+    to a requirement of spec 0195, 0197, 0198, 0199, 0200,
+    0201, spec 0143 requirement 8, or spec 0121, or to a fact derived from the repository by the command of
     requirement 2. The pull-request body SHALL carry that trace, one entry per
     added claim.
 
@@ -306,8 +306,7 @@ Then  the ordering of this specification refuses it, because the pin must name
 ## Contradictions with merged specs
 
 The audit below covers the pages requirement 14 names, read against specs 0195,
-0197, 0198 and delta-01, 0199, 0200 and delta-01, 0201, 0143 delta-01 and 0121
-delta-01, at `09765d3`. Each entry is classified **page-side** — repaired by
+0197, 0198, 0199, 0200, 0201, 0143 and 0121, at `09765d3`. Each entry is classified **page-side** — repaired by
 this change set — or **spec-side** — named, routed to its owning specification,
 and not repaired here.
 

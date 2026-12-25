@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 1267
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Claude Code `TaskCreate` coordination-primitive parity gap
@@ -142,8 +142,8 @@ fluke.
 ## Out of scope
 
 - Editing `specs/0092-claude-code-implicit-team-model.md`'s normative
-  content — it is immutable on `main` per `docs/spec-format.md` →
-  *Delta-spec convention*, and this spec is not a delta of it.
+  content — it was immutable on `main` under the convention of the
+  time (before ADR-0029), and this spec does not amend it.
 - Editing `specs/0040-pre-edit-guard.md`'s `TaskCreate` mention — frozen
   historical Intent-section prose, unrelated to this spec's concern.
 - Any change to the DEV-stage standard team templates, the team-sizing-

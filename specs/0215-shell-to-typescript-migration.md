@@ -5,7 +5,7 @@ status: implemented
 complexity: large
 interaction-mode: INTERMEDIATE
 related-issue: 1231
-version: 4.3.2
+version: 4.3.3
 ---
 
 # Shell-to-TypeScript migration (parent spec)
@@ -580,7 +580,9 @@ library in-process and for shell-only assertions such as syntax checks.
     present SHALL likewise name which are on `main` and which only on the
     release branch.
 
-33. **New requirement (R33) — Spec ids stay collision-free.** New sub-spec files live only on the
+33. **New requirement (R33) — Spec ids stay collision-free.** (Script names and
+    line numbers in this requirement are those of `main @ 982a657`; the scripts
+    it names are now the `.ts` files of the same base name.) New sub-spec files live only on the
     release branch until the final merge, so the `<remote>/main` tree that
     `scripts/reserve-spec-id.sh` reads as the first of the three sources of its
     allocated set (`scripts/reserve-spec-id.sh:344`, `merged_spec_paths`) does
@@ -621,7 +623,7 @@ library in-process and for shell-only assertions such as syntax checks.
 
 35. **New requirement (R35) — CI coverage of the release branch.** The release branch SHALL rely on
     the checks that already trigger on it, and the gaps below are recorded, not
-    silently accepted. Verified at the cited lines:
+    silently accepted. Verified at the cited lines of `main @ 982a657`:
 
     - Run on a pull request to, or a push on, `release/**`: `build.yml`
       (`.github/workflows/build.yml:3-9`), which carries the required
@@ -672,7 +674,9 @@ library in-process and for shell-only assertions such as syntax checks.
     migrated content, and the release pull request it opens is computed from
     all the commits the final merge brings.
 
-37. **New requirement (R37) — Single final merge and sunset.** After J4 #1344 has merged on the
+37. **New requirement (R37) — Single final merge and sunset.** (Done on
+    2026-10-18 by #1718, which ended the release-branch regime of requirements
+    27 to 38 for this epic and its sub-specs.) After J4 #1344 has merged on the
     release branch, exactly one pull request SHALL merge
     `release/1231-ts-migration` into `main`. There SHALL be no milestone or
     partial merge of the release branch. That pull request is the downstream

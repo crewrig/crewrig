@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 569
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Custom root certificate authority support and native TLS delegation
@@ -231,7 +231,7 @@ Then   the fetch completes without a certificate-trust failure.
   not itself invoke.
 - Windows platform support; detection, the setup offer, and the runbook's
   coverage all target macOS and Linux only, matching the framework's bash setup
-  surface. Windows may be addressed in a later delta-spec if demand emerges.
+  surface. Windows may be addressed in a later amendment if demand emerges.
 - Any offering that would disable, bypass, or weaken certificate verification;
   excluded by the security invariant and never presented as an alternative.
 

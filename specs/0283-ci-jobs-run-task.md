@@ -5,14 +5,14 @@ status: implemented
 complexity: large
 interaction-mode: INTERMEDIATE
 related-issue: 1780
-version: 1.3.0
+version: 1.3.1
 ---
 
 # CI jobs run `task ci:<id>`
 
 ## Intent
 
-Every CI job still carries its own command text, its own checkout and toolchain boilerplate and its own copy of a path list, on three surfaces that together total 14,226 lines on origin/main (baseline 12,681; `.github/workflows/build.yml` 4,191, `.gitlab-ci.yml` 4,268). Moving `command:` text into `taskfiles/ci.yml` alone cannot reach the 10,780-line floor of `specs/0280-task-ci-contract.md` R10: about 6,850 of those lines are `paths` lists, roughly half of the trigger and `changes:` lists being a duplicate of the other trigger (2,635 trigger-path and 145 `cache.files` lines in `ci/ci-capabilities.yml`, 2,654 `changes:` and 145 cache key lines in `.gitlab-ci.yml`, 1,262 `dorny/paths-filter` lines in `build.yml`), and about 1,000 more are per-job boilerplate in `build.yml`. This is slice 3 of 0280 (R4, with the invariants of R9 and the measurement of R10). Predecessors: `specs/0282-verified-task-provisioning.md` (merged, the verified `task`) and two deltas, each its own spec-PR owned by the orchestrator, that SHALL merge before the first PR of this slice: `specs/0279-pre-push-guard.md` (amends 0279 R3/R4) and `specs/0049-ci-drift-harness.md` (amends 0049 R15, which says a trigger that declares no `paths` is unfiltered and so contradicts the inheritance of R3, and R12-R20, which compare the reference to the GitHub-side filter that R6 and R7 replace). The slice makes the capability the single authority for the path set, makes the task the single authority for the command, and makes each GitHub job a checkout plus one composite action. The rationale is in `docs/adr/0021-task-is-the-ci-contract.md`.
+Every CI job still carries its own command text, its own checkout and toolchain boilerplate and its own copy of a path list, on three surfaces that together total 14,226 lines on origin/main (baseline 12,681; `.github/workflows/build.yml` 4,191, `.gitlab-ci.yml` 4,268). Moving `command:` text into `taskfiles/ci.yml` alone cannot reach the 10,780-line floor of `specs/0280-task-ci-contract.md` R10: about 6,850 of those lines are `paths` lists, roughly half of the trigger and `changes:` lists being a duplicate of the other trigger (2,635 trigger-path and 145 `cache.files` lines in `ci/ci-capabilities.yml`, 2,654 `changes:` and 145 cache key lines in `.gitlab-ci.yml`, 1,262 `dorny/paths-filter` lines in `build.yml`), and about 1,000 more are per-job boilerplate in `build.yml`. This is slice 3 of 0280 (R4, with the invariants of R9 and the measurement of R10). Predecessors: `specs/0282-verified-task-provisioning.md` (merged, the verified `task`) and the amendments, merged since, of two specs: `specs/0279-pre-push-guard.md` (amends 0279 R3/R4) and `specs/0049-ci-drift-harness.md` (amends 0049 R15, which says a trigger that declares no `paths` is unfiltered and so contradicts the inheritance of R3, and R12-R20, which compare the reference to the GitHub-side filter that R6 and R7 replace). The slice makes the capability the single authority for the path set, makes the task the single authority for the command, and makes each GitHub job a checkout plus one composite action. The rationale is in `docs/adr/0021-task-is-the-ci-contract.md`.
 
 ## Requirements
 

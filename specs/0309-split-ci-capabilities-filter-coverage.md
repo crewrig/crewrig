@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 2012
-version: 1.4.0
+version: 1.4.1
 ---
 
 # Split the CI capability reference and check filter coverage
@@ -269,5 +269,5 @@ Then the real conditions evaluate true in the fail-open state and pass, and each
 ## Open questions
 
 - [AUTO-PARKED] Where do the 23 group-less capabilities go, and in how many files? Measured orientation at c7a1ff99 is about 717 lines for them, above the 500 order, so they likely need several files (for example one per standalone workflow family such as `usage-*` and `release-*`). R2 fixes the rule (no group name, same directory, no id twice); the PLAN fixes the names and count after re-measuring (R11).
-- [AUTO-PARKED] Do the group files for `governance` (about 781 lines), `windows` (about 744), `modules` (about 684) and `extensions` (about 565) need a `<group>-<part>.yml` split to meet a limit of at most 500? R5 requires further splitting rather than a limit above 500; if the owner prefers one file per group with a limit above 500 for the reference only, that changes R5 and needs a delta-spec.
+- [AUTO-PARKED] Do the group files for `governance` (about 781 lines), `windows` (about 744), `modules` (about 684) and `extensions` (about 565) need a `<group>-<part>.yml` split to meet a limit of at most 500? R5 requires further splitting rather than a limit above 500; if the owner prefers one file per group with a limit above 500 for the reference only, that changes R5 and needs an amendment.
 - [AUTO-PARKED] Is deleting `docs/ci-shrink-report.md` (R10) acceptable to the owner, or should it be kept with a retirement banner? The draft chooses deletion because a stale report is a trap; reversible by reading git history.

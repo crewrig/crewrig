@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 228
-version: 1.1.0
+version: 1.1.1
 ---
 
 # Artifacts Directory Restructuring
@@ -13,8 +13,8 @@ version: 1.1.0
 ## Intent
 
 The repository source layout is restructured to match the `artifacts/`
-namespace defined by spec 0012 (as amended through delta-04) and classified by
-spec 0013 (as amended through delta-04). Every component currently in
+namespace defined by spec 0012 and classified by
+spec 0013. Every component currently in
 `community-config/` migrates to its correct zone under `artifacts/`: SDLC
 lifecycle tools and operational role skills and agents to `artifacts/core/`
 (project-scoped, built into per-repo CLI output directories); the harness
@@ -101,7 +101,7 @@ structure that all downstream sub-specs (C, D, E1, E2) may depend on.
 
 14. `docs/layers.md` SHALL be updated to remove all references to
     `community-config/` paths, replacing each with its equivalent `artifacts/`
-    path as classified by spec 0013 (as amended by delta-04).
+    path as classified by spec 0013.
 
 15. `AGENTS.md` SHALL be updated to replace all references to `community-config/`
     with the appropriate `artifacts/` paths reflecting the restructured layout.
