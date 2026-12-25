@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 230
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Sync from Upstream
@@ -73,7 +73,7 @@ same PR as any change to the `docs/layers.md` classification.
      the offending path(s), and leaves the working tree unchanged.
 
 8. The population of `.crewrig/core-paths.txt` with the full set of core-layer
-   paths defined by spec 0013 (as amended by delta-03 and delta-04) SHALL be
+   paths defined by spec 0013 SHALL be
    completed in the same implementation pull request that introduces the file
    and the sync script.
 

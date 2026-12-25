@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 427
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Spec 0057 — Antigravity plugin build
@@ -132,6 +132,6 @@ pivot render script
 - [USER-PARKED] **mcpServers in plugin.json.** Whether `mcpServers` is a
   supported top-level key in the Antigravity CLI `plugin.json` manifest (as
   listed in OQ1 facts) is not end-to-end verified. If confirmed, R3 SHALL be
-  amended via delta-spec to include MCP server registration inside the plugin
+  amended in place to include MCP server registration inside the plugin
   directory. If absent, the setup script (sub-spec C) remains the sole MCP
   registration path.

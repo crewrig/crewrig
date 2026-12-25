@@ -5,7 +5,7 @@ status: approved
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1103
-version: 1.0.1
+version: 1.0.2
 ---
 
 # e2e Copilot workstation authentication and agent-surface probes
@@ -13,8 +13,8 @@ version: 1.0.1
 Authored for issue #1103, the blocking precondition of issue #1101 and its
 pull request. The maintainer decided at the spec 0143 content gate
 (2026-09-02) that the status of the upstream defect `github/copilot-cli#4437`
-must be adjudicated by a live probe before that delta merges: requirement 8 of
-the delta admits `model:` emission into the `.claude/agents/` surface only on
+must be adjudicated by a live probe before the amendment of that spec merges: its requirement 8
+admits `model:` emission into the `.claude/agents/` surface only on
 one of two paths, and one of them is *evidence that the upstream defect is
 fixed*. This spec qualifies the apparatus that produces such evidence. Its
 second probe grounds the compiled-layout seam of epic #1100, which cites it by
@@ -300,9 +300,9 @@ Then  the probe counts as uncovered rather than as passing
   Probe B grounds that seam's impact analysis and does not perform it.
 - Any change to `scripts/build-components.sh`, to the committed compiled agent
   outputs, or to the drift guards checking them.
-- Any change to the normative text of spec 0143 or of its delta-01. This spec
-  supplies the evidence that the delta's requirement 8 admits; it does not
-  amend either document.
+- Any change to the normative text of spec 0143. This spec
+  supplies the evidence that its requirement 8 admits; it does not
+  amend it.
 - Restoring a previously removed credential passthrough. No such mechanism was
   ever removed — the repository's history carries no removal — so requirements
   1 through 7 complete and generalise the surface that ADR 0002 Decision 4

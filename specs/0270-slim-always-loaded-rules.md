@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 1727
-version: 1.4.0
+version: 1.4.1
 ---
 
 # Slim the always-loaded rules
@@ -263,7 +263,6 @@ Then  it still finds the exemption from steps 3 and 6, unchanged in meaning
 ## Open questions
 
 - Decision (AUTO): E1 is reported in the logbook, not gated (requirement 15); this spec fixes the hard, testable budgets (requirements 1, 9 and 10). The epic owner's decision on the E1 target stays a matter for the epic.
-- [AUTO-PARKED] Numeric post-trim size of `AGENTS.md` is not fixed here. The candidates named in the ticket total roughly 108 of its 380 lines; the plan stage measures the result and sets requirement 9 from it (expected near 15,000 bytes, threshold near 16,500).
+- Resolved: the threshold of requirement 9 is the constant `THRESHOLD` of `scripts/lib/governance/agents-size.ts`.
 - Decision (AUTO): every relocated block goes to `docs/` (requirement 2b), so the optional store mirror's per-session cost is unchanged.
-- [AUTO-PARKED] Existing tests or specs may assert the presence of the reviewer-seat exemption or other moved text inside `60-tools.md`; the plan stage greps for such assertions before the move and updates them in the same diff.
 - Decision (AUTO): the rules budget check counts only `artifacts/core/rules/*.md` (today a single file), as the ticket specifies; the E1 total across layers is a logbook measurement, not a CI gate.

@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: FULL
 related-issue: 885
-version: 2.0.0
+version: 2.1.0
 ---
 
 # Deferred-findings lane — non-blocking channel with a findings ledger
@@ -25,8 +25,8 @@ named, owned, triggered process so the cost is bounded and visible.
 
 This spec amends:
 
-1. **Spec 0005** (`specs/0005-retroactive-routing-engine.md`) via
-   **delta-02** — adds the ledger as a routing target in R10 (non-
+1. **Spec 0005** (`specs/0005-retroactive-routing-engine.md`) in
+   place — adds the ledger as a routing target in R10 (non-
    blocking conditional routing) and adjusts the termination condition
    (R8) so that a REVIEW pass with zero *blocking* findings and one or
    more ledger-routed non-blocking findings may still terminate.
@@ -34,9 +34,9 @@ This spec amends:
    section and updates *Non-blocking conditional routing* and
    *Termination* to match.
 
-### Background — conflict with spec 0005 R10 delta-01 (#288)
+### Background — conflict with spec 0005 R10 as amended by #288
 
-Spec 0005 R10 (as amended by delta-01 for issue #288) currently reads:
+Before this spec, spec 0005 R10 (as amended for issue #288) read:
 
 > **INTERMEDIATE / MINIMAL / AUTO** — the orchestrator SHALL route
 > every non-blocking finding into the loop using the same matrix as
@@ -48,14 +48,14 @@ left", not "no work the engine bothered to do"*. An on-demand defer
 mechanism without a drain guarantee would launder dropped findings as
 deferred ones — strictly worse than the current auto-route rule.
 
-This spec argues the delta-01 rationale *survives* with the ledger in
+This spec argues the rationale of #288 *survives* with the ledger in
 place, because **the ledger is not on-demand**: it is a named,
 ownership-carrying artifact with a defined, triggered drain process.
 The argument is:
 
 - **deferred ≠ dropped** — a ledger line is a commitment, not a
   bin. It is visible, owned, and periodically reviewed.
-- **on-demand drain means possibly never** (delta-01 risk 1) — so the
+- **on-demand drain means possibly never** (risk 1 of that amendment) — so the
   drain SHALL be a **triggered** operation, not a voluntary one. This
   spec mandates the drain trigger contract before any ledger line may
   be written.
@@ -64,12 +64,12 @@ The argument is:
   existing pattern; this spec either extends it or adopts the same
   shape for product findings.
 
-The prior delta-01 rule treated every non-blocking finding as
+The rule of #288 treated every non-blocking finding as
 effectively blocking, creating loop iterations for findings the
 reviewer themselves flagged as non-blocking. The ledger
 preserves the "deferred ≠ dropped" invariant (R1–R3 enforce a drain
 cycle) while removing a systematic source of spurious loop iterations.
-The two #751 review catches that justified delta-01 (wrong ADR
+The two #751 review catches that justified that rule (wrong ADR
 filename, #880 token-rotation defect) were **blocking** findings and
 would not be affected by this routing change.
 
@@ -158,10 +158,9 @@ would not be affected by this routing change.
     - Update the *Termination* section to reflect the amended R8 /
       R9 of this spec.
 
-14. A delta-spec file `specs/0005-retroactive-routing-engine.delta-02.md`
-    SHALL be authored per `docs/spec-format.md` → *Delta-spec
-    convention*, stating the ADDED, MODIFIED, and REMOVED sections
-    with reference to the R-numbers above.
+14. `specs/0005-retroactive-routing-engine.md` SHALL carry the ledger as
+    a routing target in its R10 and the matching termination condition
+    in its R8, consistent with requirements 8 and 9 above.
 
 15. The findings ledger issue SHALL be opened on GitHub by the
     implementation PR as its first deliverable (before any doc change
@@ -218,7 +217,7 @@ When the orchestrator presents it to the user in FULL mode
 And the user routes it to the loop (chooses "loop" disposition)  
 Then the finding is treated as blocking for the current pass  
 And the orchestrator routes it through the blocking matrix per
-spec 0005 R4 (spec class → SPECS → spec-author in delta-spec mode)  
+spec 0005 R4 (spec class → SPECS → spec-author in amend mode)  
 And termination is not reached on this pass.
 
 ### Failure path — ledger grows past the hard guardrail (20 entries)

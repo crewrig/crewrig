@@ -5,7 +5,7 @@ status: implemented
 complexity: trivial
 interaction-mode: INTERMEDIATE
 related-issue: 426
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Antigravity CLI transcript hooks
@@ -29,7 +29,7 @@ any change to the existing Gemini or Claude hooks.
    `hooks/mempalace-transcript.sh` via a `bash` command.
 4. The hooks file SHALL use the environment variable `$PWD` as the project
    directory prefix in every hook command, until an Antigravity CLI-specific
-   project directory environment variable is confirmed and a delta-spec updates
+   project directory environment variable is confirmed and an amendment updates
    this requirement.
 5. The hooks file `hooks/gemini-transcript-hooks.json` SHALL remain unchanged —
    this change MUST introduce no regression to existing Gemini CLI hook behavior.
@@ -64,9 +64,9 @@ Then `hooks/gemini-transcript-hooks.json` SHALL be byte-for-byte identical to
 
 **Scenario:** Antigravity-specific project dir var is confirmed later
 
-Given a future delta-spec updates R4 to replace `$PWD` with a confirmed
+Given a future amendment of this spec updates R4 to replace `$PWD` with a confirmed
   Antigravity CLI environment variable
-When the hooks file is updated per that delta-spec
+When the hooks file is updated per that amendment
 Then the new variable SHALL appear in all four hook command strings and `$PWD`
   SHALL no longer appear
 
@@ -82,12 +82,12 @@ Then the new variable SHALL appear in all four hook command strings and `$PWD`
   in built outputs — out of scope for this spec.
 - Identification or confirmation of the Antigravity CLI-specific project
   directory environment variable — deferred; captured as an open question
-  below and addressed by a future delta-spec when confirmed.
+  below and addressed by a future amendment when confirmed.
 
 ## Open questions
 
 - [USER-PARKED] What is the Antigravity CLI environment variable equivalent to
   `$GEMINI_PROJECT_DIR` (the variable that resolves to the workspace root at
   runtime)? Until confirmed, R4 mandates `$PWD` as a safe fallback. When the
-  variable is confirmed (e.g., via `agy env` inspection or documentation), a
-  delta-spec SHALL update R4 and R6 accordingly.
+  variable is confirmed (e.g., via `agy env` inspection or documentation), an
+  in-place amendment SHALL update R4 and R6 accordingly.

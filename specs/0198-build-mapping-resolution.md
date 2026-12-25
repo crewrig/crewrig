@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1116
-version: 1.0.1
+version: 1.1.0
 ---
 
 # Build-time resolution of capability profiles against per-CLI model mappings
@@ -48,7 +48,7 @@ or made incomplete by the change this spec specifies. Following the discipline
 that a contradicted document is named rather than silently corrected, each is
 recorded; the first two are repaired by requirements of this spec because they
 are ordinary repository documents, and the third is not, because it sits in a
-merged spec whose body is immutable.
+merged spec whose body was immutable at authoring time.
 
 **Contradiction 1 — `docs/layers.md` says the source of truth for the built
 outputs is `artifacts/` alone.** Its *Built outputs* section states that the
@@ -73,8 +73,8 @@ the checker that verifies compiled outputs against their sources. No such file
 is in the tree; the drift check is `bash scripts/build-components.sh --target
 all --check`, run by the `component-drift` capability. The replaced requirement
 4 is discharged here against the script that exists, and the phantom name is
-named rather than repaired: a merged spec's body is immutable, and correcting
-it is a delta of spec 0143 that this ticket does not open.
+named rather than repaired: a merged spec's body was immutable at authoring
+time, and spec 0143 still names it.
 
 **Decision 1 — the rendered guidance prose is appended to the compiled
 `description`, and the compiled body is left untouched.** Spec 0197's own
@@ -347,7 +347,7 @@ the continuous-integration guards.
     questions* asks for before seam (d) emits — and that observation SHALL be
     recorded on the logbook issue. Where the observation establishes that the
     keys are refused, the emission SHALL NOT be enabled, the correction of the
-    mapping SHALL be a delta of spec 0197 rather than a change to this spec's
+    mapping SHALL be an amendment of spec 0197 rather than a change to this spec's
     rules, and the compiled Gemini outputs SHALL stay byte-identical, which
     requirement 3 already yields for a mapping declaring no such surface.
 23. The GitHub Copilot CLI emission SHALL write nothing into `.github/agents/`
@@ -438,7 +438,7 @@ the continuous-integration guards.
     admits, the five tuning knobs requirement 17 of spec 0195 admits, the closed
     domain of each, the meaning of an absent block, and where the mappings and
     the resolution that consume it live. That documentation SHALL carry the
-    obligation that a later delta of spec 0195 changing one of those domains
+    obligation that a later amendment of spec 0195 changing one of those domains
     updates this section and the check of requirement 36 in the same change —
     the obligation `docs/model-mapping-format.md` → *Domains* already carries
     for the mapping side.
@@ -458,7 +458,7 @@ the continuous-integration guards.
     of requirements 7 through 31: a mapping that declares no guidance surface
     SHALL emit no prose on its target, and the items that surface carried SHALL
     be dropped per requirement 16. Widening the guard of requirement 20 beyond
-    the `model:` field SHALL be a delta of spec 0197 and SHALL likewise reach
+    the `model:` field SHALL be an amendment of spec 0197 and SHALL likewise reach
     the build through the mapping alone.
 45. The `component-drift` capability in `ci/ci-capabilities.yml` SHALL watch
     `model-mappings/**` in its trigger `paths:` sets and in its `cache.files`
@@ -698,8 +698,8 @@ no closure is owed on the logbook issue.
   compiled outputs against their sources, does not exist in the tree. The check
   that exists is `bash scripts/build-components.sh --target all --check`, run by
   the `component-drift` capability, and requirements 26 and 46 are stated
-  against it. Named rather than repaired: a merged spec's body is immutable and
-  the correction is a delta of spec 0143 this ticket does not open.
+  against it. Named rather than repaired: a merged spec's body was immutable at
+  authoring time, and spec 0143 still names it.
 - [GROUNDING:] **audit.** `artifacts/FORMAT.md` → *Build Outputs* → *Agent*
   illustrates the Gemini agent output as carrying a `metadata.provenance`
   frontmatter block. The build emits no such block for that target: it bypasses

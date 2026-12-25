@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1007
-version: 1.0.1
+version: 1.1.0
 ---
 
 # Extension context pivot and per-CLI generation
@@ -44,9 +44,9 @@ and render pipeline that sub-spec S1 fixed.
    name; the invocation reference of a declared command; the invocation
    reference of a declared skill; the extension's own identity; and a block
    that renders only for a named target. A divergence the vocabulary cannot
-   express SHALL be treated as an evolution of this format and recorded as a
-   delta on this spec; it SHALL NOT be met by an ad-hoc per-tool file, and the
-   list above SHALL NOT be read as a ceiling on what a later delta may add.
+   express SHALL be treated as an evolution of this format and recorded as an
+   amendment of this spec; it SHALL NOT be met by an ad-hoc per-tool file, and the
+   list above SHALL NOT be read as a ceiling on what a later amendment may add.
 4. **(Namespacing is the render's own knowledge)** A reference a render
    variable produces SHALL be resolved from the extension's own identity and
    the render's knowledge of the target tool's namespacing and invocation
@@ -203,7 +203,7 @@ And    the capability passes, the declared output set carrying no context entry
 Given an author needs a per-tool difference no render variable can express
 When  the author looks for a place to put a tool-specific override file
 Then  no such place exists in the format
-And    the permitted path is a delta on this spec that extends the vocabulary
+And    the permitted path is an amendment of this spec that extends the vocabulary
 ```
 
 **Scenario:** A context no tool would load becomes a declared gap

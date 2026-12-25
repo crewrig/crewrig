@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 461
-version: 2.2.0
+version: 2.2.1
 ---
 
 # Antigravity CLI — generate ~/.gemini/config/AGENTS.md from context files
@@ -147,8 +147,8 @@ Then `~/.gemini/GEMINI.md` is backed up, then removed,
 
 ## Out of scope
 
-- Modifying `~/.gemini/GEMINI.md` for the Gemini CLI setup path — that
-  script has its own deployment contract and is not affected.
+- Any change to `~/.gemini/GEMINI.md` by the Gemini CLI setup path other than
+  the removal of a marked legacy file that requirement 9 obliges.
 - Merging content from a pre-existing `~/.gemini/config/AGENTS.md` that was not
   produced by this script — the file is overwritten on every generation pass,
   after the backup of requirement 10.

@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 754
-version: 1.0.0
+version: 1.0.1
 ---
 
 # Close the MCP daemon coverage gaps
@@ -119,7 +119,7 @@ And SHALL NOT be left with an HTTP entry pointing at a daemon that did not
 - **Coverage in any suite other than `scripts/tests/test-mcp-daemon.sh`**,
   including `doctor-mempalace.sh` and `test-chroma-server.sh`.
 - **The spec-0103 degraded-path fallback**, which is retained as-is.
-- **Renumbering or editing the requirements of spec 0113 or its delta**. This
+- **Renumbering or editing the requirements of spec 0113**. This
   spec references them and adds its own requirement numbers.
 
 ## Open questions

@@ -5,7 +5,7 @@ status: approved
 complexity: small
 interaction-mode: MINIMAL
 related-issue: 1109
-version: 1.0.1
+version: 1.1.0
 ---
 
 # CLI-agnostic agent capability profile
@@ -255,7 +255,7 @@ drop is visible to whoever ran the resolution.
     `reasoning`, `specialization`, `context`, `speed`, `modalities`,
     `locality` and `tuning`, and the keys admitted under `tuning:` SHALL be
     exactly the five of requirement 17. Admitting a further axis, rung, or
-    knob SHALL require a delta of this spec.
+    knob SHALL require an amendment of this spec.
 20. A declared axis constraint or tuning knob that a target cannot express
     SHALL be dropped. It SHALL NOT be approximated: no clamping to a range the
     target accepts, no substitution of an adjacent rung or value, and no
@@ -430,9 +430,9 @@ And   the constraint is dropped and one drop record is emitted with the reason
   respectively, which is the property seam (f) relies on; performing that
   translation is seam (f)'s work.
 - The compiled-layout convention for agent outputs — seam (g).
-- Any change to the normative text of spec 0143 or of its delta-01. This spec
-  consumes the fallback rule that delta established and amends neither
-  document. In particular, it places no requirement on `model:` emission into
+- Any change to the normative text of spec 0143. This spec
+  consumes the fallback rule that spec establishes and does not amend
+  it. In particular, it places no requirement on `model:` emission into
   any compiled output surface: requirements 1 through 4 and 8 of spec 0143 continue to govern that question alone.
 - Model declaration for skills and commands. The vocabulary is an agent-source
   surface; the `disable-model-invocation` field is untouched.

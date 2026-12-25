@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1004
-version: 2.0.1
+version: 2.0.2
 ---
 
 # Extension declaration model and shared render and drift pipeline
@@ -15,12 +15,11 @@ version: 2.0.1
 An extension author declares everything an extension offers — its identity and
 each declaration subject: commands, skills, agents, hooks, MCP servers, context
 — exactly once, in one generic root manifest, and every file a specific
-command-line tool consumes is produced from that single declaration: committed
-next to its source for the tool that reads the extension tree in place,
-ephemeral for the tools that build a plugin. A file named after a command-line
+command-line tool consumes is produced from that single declaration, as an
+ephemeral build output that is never committed. A file named after a command-line
 tool is always a build output, never a hand-maintained source, and one guard
-proves on every change that each committed generated file still matches its
-declaration. Where a well-formed declaration has no counterpart on a target
+proves on every change that no generated file is committed and that a fresh
+render produces what the declarations declare. Where a well-formed declaration has no counterpart on a target
 tool, the absence surfaces as a build warning and a durable, diff-reviewable
 gap record — never as a silent omission and never as a broken build. This
 first sub-spec of the issue #725 redesign (second child family of the spec

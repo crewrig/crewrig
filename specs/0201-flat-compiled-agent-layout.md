@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1127
-version: 2.1.0
+version: 2.2.0
 ---
 
 # Flat compiled layout for Claude Code agents
@@ -161,11 +161,9 @@ extension agents in Claude Code plugins.
     restored from upstream, the retired files are removed as orphans, and a
     locally diverged member is reported rather than halting the synchronization.
 
-29. A delta-spec of
+29. Requirements 2 and 3 of
     [`specs/0007-build-install-spec-author.md`](0007-build-install-spec-author.md)
-    correcting the Claude Code agent path in the replacement text of its
-    requirements 2 and 3 to the path of requirement 1 SHALL be merged before the
-    implementation of this specification merges, at cumulative version `2.0.0`.
+    SHALL name the Claude Code agent path of requirement 1.
 
 30. Every script this change set adds or modifies SHALL pass
     `bash scripts/check-bash32-portability.sh`.

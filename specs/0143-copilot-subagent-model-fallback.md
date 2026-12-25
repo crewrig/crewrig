@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 892
-version: 2.0.0
+version: 2.0.1
 ---
 
 # Copilot subagent model fallback
@@ -63,7 +63,7 @@ And the specification is not approved
 - Modifying upstream `github/copilot-cli` CLI binary behavior (tracked in `github/copilot-cli#4437`).
 - Disabling subagent delegation entirely.
 - The capability-profile vocabulary, the per-CLI mapping files, the org-level override channel, and the build's resolution of them — the spec family of epic #1100.
-- Any change to `scripts/build-components.sh`, to the committed agent outputs, or to the continuous-integration guards: this delta ships normative text only.
+- Any change to `scripts/build-components.sh`, to the committed agent outputs, or to the continuous-integration guards by the amendment that introduced the model-mapping resolution: it shipped normative text only.
 
 ## Open questions
 

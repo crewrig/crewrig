@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: AUTO
 related-issue: 671
-version: 1.3.1
+version: 1.3.2
 ---
 
 # Forge-agnostic curator apply step
@@ -470,8 +470,7 @@ Then  the issue is treated as not open, so it does not skip the cluster
 
 ## Open questions
 
-- [AUTO-PARKED] The `tea issues list --fields` column name for the issue
-  body is not verified against a live Gitea instance by this spec; the
-  implementation plan SHALL confirm it and, if tea cannot return a body in
-  JSON, the Gitea path degrades to R6's fail-open (no citation, filing as
-  today).
+- Accepted, not verified: `apply.py` requests the column `body` (`tea issues list --fields
+  index,title,state,url,body`). No live Gitea instance
+  confirmed it; if tea returns no body, the Gitea path degrades to R6's
+  fail-open (no citation, filing as today).

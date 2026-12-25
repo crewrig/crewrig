@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1340
-version: 1.1.2
+version: 1.1.3
 ---
 
 # Bash tests of hooks, usage and operational commands in TypeScript
@@ -641,7 +641,7 @@ No helper. `spawnSync(process.execPath, [scripts/lib/usage-record-validator.js, 
 | `scripts/tests/lib/usage-mutants.ts` | shared copy-tree helper | ~90 |
 | `usage-attribution-channels.test.ts` | R25 groups 1-13 | ~230 |
 | `usage-attribution-ledger-rollup.test.ts` | R26, R27, R27 failure-record, R28, R29 | ~230 |
-| `usage-attribution-period-rollup.test.ts` | delta-01 groups 19-25 | ~230 |
+| `usage-attribution-period-rollup.test.ts` | groups 19-25 | ~230 |
 | `usage-attribution-prune.test.ts` | prune (a), (b) | ~160 |
 | `usage-attribution-mutations.test.ts` | MUT1-MUT7, static grep, docs path guard, mutation-helper test | ~260 |
 
@@ -780,7 +780,7 @@ No helper. `spawnSync(process.execPath, [scripts/lib/usage-record-validator.js, 
 | `usage-pricing-fx.test.ts` | Cases 6-10 | 200 |
 | `usage-pricing-rollup.test.ts` | Cases 11/12, 13, 16, 17, 18, 19 task-key | 260 |
 | `usage-pricing-prune.test.ts` | Cases 14a-c, 15 | 200 |
-| `usage-pricing-conversion.test.ts` | delta-02 19a-19h + M19-1..5 (one `describe`, sequential, stateful; split `-a`/`-b` if over 300) | 290 |
+| `usage-pricing-conversion.test.ts` | 19a-19h + M19-1..5 (one `describe`, sequential, stateful; split `-a`/`-b` if over 300) | 290 |
 | `usage-pricing-static.test.ts` | structural group S, HOME check, preflight | 90 |
 
 - **Assertion mapping.**
@@ -803,7 +803,7 @@ No helper. `spawnSync(process.execPath, [scripts/lib/usage-record-validator.js, 
 | Case 14 | real two-store registry: after `usage-attribute.ts add` + `usage-prune.ts --force`, price partition and ledger period dir rmdir'd, pruned marker exists, report names `attribution-ledger: N` and `price-store: N`, N>=1 (assert "store" is named, then each with N>=1); 14a/14b/14c mutants | prune::registry end-to-end + 3 mutants | `attribution-ledger`, `price-store` |
 | Case 15 | nothing registered holds data: no store named, `1 record(s) removed`; M15 names stores with `: 0` | prune::no registered store | `1 record(s) removed` |
 | Case 16 (R34, #1194) | `usage-price.ts --period --cli` over captured + uncaptured: rc 0, 2 JSONL lines; captured numeric >0; uncaptured line `uncaptured:true`, `kind`, `amount:null`, `amountUsd:null`, `resolution.step 'uncaptured'`, no `unpriced` key; no price file under `prices/**` for it; `--rollup` unchanged, `uncapturedCount` 1, `unpricedCount` 0; M asserts rc!=0 and stderr contains `toLowerCase` | rollup::uncaptured | `uncaptured`, `toLowerCase` |
-| Case 17 (delta-01 R43-R48) | straddling session placed in LAST snapshot period: 05 sum 0.0015 count 1; 06 sum 0.0027; priced/unpriced 1\|0\|1\|0; `--session` A 0.0015, B 0.0027; R46 0.0042; R47 dashboard + `usage-query.ts` agree (tokens 500/900); M filter-first gives 0.0036; after `usage-prune.ts claude-code 2026-06 --force`: 05 sum 0.0036 count 2 priced 2, dashboard 1200 tokens | rollup::straddle x6, ::prune survival | `0.0015`, `0.0027`, `0.0042`, `0.0036`, `1200` |
+| Case 17 (spec 0209 R43-R48) | straddling session placed in LAST snapshot period: 05 sum 0.0015 count 1; 06 sum 0.0027; priced/unpriced 1\|0\|1\|0; `--session` A 0.0015, B 0.0027; R46 0.0042; R47 dashboard + `usage-query.ts` agree (tokens 500/900); M filter-first gives 0.0036; after `usage-prune.ts claude-code 2026-06 --force`: 05 sum 0.0036 count 2 priced 2, dashboard 1200 tokens | rollup::straddle x6, ::prune survival | `0.0015`, `0.0027`, `0.0042`, `0.0036`, `1200` |
 | Case 18 (R44) | superseded 2026-05 snapshot contributes count 0 priced 0 unpriced 0 sum 0; 2026-06 count 1 unpriced 1 priced 0; dashboard agrees | rollup::superseded x4 | counts |
 | Case 19 (task-key, #1205) | `--period X --task-key c19-task --rollup`: 05 = 0.0009 (K2 300), 06 = 0.0012 (K1 400), count=priced=1; dashboard + query agree. Rename the TS test `task-key` (Bash reuses label "Case 19") | rollup::task-key | `c19-task`, `0.0009`, `0.0012` |
 | Ladder L | `Gemini 3.8 Flash (Medium)` exact `gemini-3.8-flash`; `gpt-5-copilot` family onto `gpt-5`; M-A `REWRITE_GENERATORS` empty; M-B drops `EFFORT_PAREN_RE` leading `\s*` and slug hyphen trim | compute::ladder x2 + 2 mutants | names above, step `exact` |

@@ -5,7 +5,7 @@ status: implemented
 complexity: large
 interaction-mode: INTERMEDIATE
 related-issue: 1777
-version: 1.1.0
+version: 1.2.0
 ---
 
 # Task is the CI contract
@@ -22,7 +22,7 @@ A maintainer who reads a CI job on any engine sees the same three things: the re
 
 3. **R3 (slice 2, uniform verified Task provisioning, issue #1779).** A sub-spec SHALL provide one provisioning mechanism per engine for Task: a pinned version at or above the floor 3.39 of spec 0278 R8, a verified download, and a `task --version` check. On GitHub it SHALL be a local composite action; on GitLab it SHALL be a recipe in `scripts/lib/build-ci/tools.ts`. Every job that runs `task` SHALL use it, and a guard SHALL fail when any job installs Task by another route or by a fail-open command. Acceptance: the guard exits non-zero on a fixture job with an unverified `Install Task` step and exits zero on the repository; the repository holds zero unverified `Install Task` steps.
 
-4. **R4 (slice 3, migrate jobs family by family, issue #1780).** A sub-spec SHALL migrate jobs to `task ci:<id>` in this order: the 22 fast-tier capabilities already mirrored by spec 0279 first, then the remaining Linux jobs, then the Windows jobs under the Windows-command rule of spec 0266. It MAY split into several PRs by family. Acceptance: at the end of the slice every capability `command:` is `task ci:<id>`, or each exception (the closed set R1 allows) is recorded with its evidence in the reference. Because a migrated capability's `command:` is `task ci:<id>`, the sub-spec SHALL amend spec 0279 R3 and R4 by a delta-spec of 0279 (its own spec-PR), as follows: for a migrated capability the parity guard `scripts/check-ci-pre-push-parity.ts` no longer compares command lists and instead fails when the capability's `command:` is not `task ci:<id>` or the task `ci:<id>` does not exist; for a not yet migrated capability, 0279 R3 and R4 apply unchanged, so the guard stays green at every intermediate merge.
+4. **R4 (slice 3, migrate jobs family by family, issue #1780).** A sub-spec SHALL migrate jobs to `task ci:<id>` in this order: the 22 fast-tier capabilities already mirrored by spec 0279 first, then the remaining Linux jobs, then the Windows jobs under the Windows-command rule of spec 0266. It MAY split into several PRs by family. Acceptance: at the end of the slice every capability `command:` is `task ci:<id>`, or each exception (the closed set R1 allows) is recorded with its evidence in the reference. Because a migrated capability's `command:` is `task ci:<id>`, spec 0279 (R3, R4 and R22) SHALL state the following: for a migrated capability the parity guard `scripts/check-ci-pre-push-parity.ts` no longer compares command lists and instead fails when the capability's `command:` is not `task ci:<id>` or the task `ci:<id>` does not exist; for a not yet migrated capability, 0279 R3 and R4 apply unchanged, so the guard stays green at every intermediate merge.
 
 5. **R5 (slice 4, alert on a red scheduled run, issue #1781).** A sub-spec SHALL add the simplest portable mechanism that notifies a human when a scheduled run fails, for example opening or updating an issue on failure. Acceptance: a failing scheduled run produces a visible notification in a test against a forced failure, and a passing run produces none.
 

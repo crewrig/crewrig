@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: AUTO
 related-issue: 974
-version: 1.1.0
+version: 1.1.1
 ---
 
 # Automated Enforcement of Spec Status Transitions
@@ -40,7 +40,7 @@ unrecorded or lagging spec status.
    that the spec file carries `status: approved` before delegating to `gh pr merge`,
    serving as a local fast-fail guard ahead of CI.
 4. **Attribution and bystander rules preservation.** The base-branch status check in
-   `scripts/lib/spec-linter.js` (governed by Spec 0109 Delta-02) SHALL remain
+   `scripts/lib/spec-linter.js` (governed by requirements 9 to 11 of spec 0109) SHALL remain
    non-blocking (`[WARN]`) for unrelated bystander PRs that do not touch or implement
    a pre-existing defective spec, while failing (`[FAIL]`) on any change that modifies
    or introduces the spec as well as on `main`'s own build.
@@ -95,8 +95,8 @@ unrecorded or lagging spec status.
     therefore be a stale one created while the MR was draft. The procedure
     (R14) SHALL consequently require a fresh merge-request pipeline
     after marking an MR ready and before merging it, and SHALL NOT rely on the
-    stale head pipeline. (Verification of the engine behaviour is open question
-    1.)
+    stale head pipeline. (GitLab does not document that marking ready creates a
+    pipeline, and this was not verified on a live instance.)
 13. **R13. Merge safety, stated per forge.** A Draft PR/MR cannot be merged on
     either forge, so the only way to merge is to mark it ready. The guarantee of
     requirement 1 then holds as follows, and this requirement claims no more:
@@ -123,8 +123,7 @@ unrecorded or lagging spec status.
     R12) to be green, and never accept a re-run of a run created while the PR/MR
     was draft; (e) only then merge. The documentation SHALL
     name the Gitea equivalent if one exists, and otherwise state that the
-    Draft-PR path is unavailable there and requirement 1 applies unchanged
-    (open question 2).
+    Draft-PR path is unavailable there and requirement 1 applies unchanged.
 15. **R15. Merge wrapper.** `scripts/merge-spec-pr.ts` SHOULD also refuse, with a
     message naming the readiness step, a PR that is still a Draft PR
     (`gh pr view --json isDraft`). This is not a safety measure, since GitHub
@@ -290,15 +289,13 @@ And the merge waits for the run created by the ready transition.
 
 ## Open questions
 
-1. GitLab: does marking an MR ready create a new pipeline? Requirement 12
-   assumes not; the plan should verify it on a real instance and relax the
-   fresh-pipeline step if it does.
-2. Gitea: `tea pulls create` has no documented `--draft` flag to our knowledge.
-   Should the Gitea path use the `WIP:` title convention, or stay on
-   requirement 1 unchanged?
-3. GitLab: which command re-runs a merge-request pipeline in the procedure
-   (`glab ci run` with MR context, or the "Run pipeline" action)? To be fixed
-   at plan time.
-4. Does `scripts/check-ci-parity.ts` compare `env:` values or only keys? The
-   GitHub value is an expression and the GitLab value a variable reference, as
-   for `BASE_REF`; confirm no parity change is needed.
+None. The four questions of the authoring stage are answered:
+
+- GitLab, whether marking an MR ready creates a pipeline: not documented to do
+  so, and not verified on a live instance; requirement 12 stands.
+- Gitea, draft pull requests: the Draft path is documented as unavailable, with
+  no `WIP:` heuristic, and requirement 1 applies unchanged.
+- GitLab, the command that creates the fresh pipeline: `glab api --method POST
+  projects/:id/merge_requests/<iid>/pipelines` (`docs/spec-pr-workflow.md`).
+- `scripts/check-ci-parity.ts` compares the names of `env:` variables, not
+  their values (`scripts/lib/ci-parity/gha-arm.ts`).

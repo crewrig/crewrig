@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 906
-version: 4.1.0
+version: 4.1.1
 ---
 
 # CI execution speed
@@ -577,7 +577,7 @@ graph.
 
 #### Why this amendment exists
 
-Requirement 5 of the parent spec turns any changed file that falls outside
+Before this amendment, requirement 5 turned any changed file that fell outside
 every changeset-gated `paths:` set into a full serial run of every
 changeset-gated check (about 40 minutes). Measured on `main` at `1e6d886`
 with the matching logic of `scripts/ci-changeset-coverage.sh` (the union of
@@ -585,12 +585,12 @@ the `paths:` of the `changeset-gated: true` capabilities, applied with bash
 `[[ == ]]` glob semantics to the 1,496 tracked files), **191 files are
 unmapped**, among them `package.json`, `package-lock.json`, `tsconfig.json`,
 `renovate.json`, 50 top-level `scripts/*` files, 10 `hooks/*` files and 16
-`.github/workflows/*` files. The TypeScript migration keeps adding files in
-those places, so the fail-safe fires on nearly every implementation pull
-request and dominates the pipeline's critical path.
+`.github/workflows/*` files. The TypeScript migration kept adding files in
+those places, so the fail-safe fired on nearly every implementation pull
+request and dominated the pipeline's critical path.
 
-The fail-safe answers a question that is static: "does every file have a
-declared owner?". It answers it at run time, per pull request, by paying for
+The fail-safe answered a question that is static: "does every file have a
+declared owner?". It answered it at run time, per pull request, by paying for
 the whole suite. This amendment answers it at authoring time, in seconds, and
 makes the answer reviewable.
 

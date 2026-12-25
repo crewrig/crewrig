@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 610
-version: 2.0.0
+version: 2.0.1
 ---
 
 # Record a spec's `draft` → `approved` transition in its own spec-PR
@@ -21,9 +21,8 @@ contract treats every status transition — including the very first one,
 forces that first transition to become a separate follow-up pull request:
 a single spec-approval event then costs two pull requests, two merge
 authorizations, and two worktrees. That second pull request records a
-decision that was already made, because the merge-authorization request
-that every interaction mode fires before a spec-PR merges is itself the
-approval event. This spec closes the gap so that the `draft` → `approved`
+decision that was already made, because the approval event of the interaction
+mode (requirement 4) comes before the spec-PR merges. This spec closes the gap so that the `draft` → `approved`
 transition is recorded together with the spec-PR it approves, a merged
 specification is never at once merged and still `draft`, and no second
 pull request is needed to record a spec's approval.
@@ -306,14 +305,12 @@ Then  the coordinator escalates to the owner and delegates the merge to no
   later, separate event (an implementation PR merging, a superseding spec
   landing, a ticket closed without implementation) that cannot be folded
   into the spec-PR that introduces the spec.
-- Any change to the append-only rule that freezes a merged spec's
+- Any change to the rules that govern an edit of a merged spec's
   normative content. The `draft` → `approved` fold is a lifecycle-metadata
-  transition, not a normative-content edit; the immutability of
-  `## Intent`, `## Requirements`, `## Scenarios`, `## Out of scope`,
-  `## Open questions`, `id`, and `slug` after merge is untouched.
-- Any change to the delta-spec convention. Corrections to a merged spec's
-  normative content still chain through delta-spec files; nothing here lets
-  a normative change ride along with the status flip.
+  transition, not a normative-content edit.
+- Any change to how a merged spec's normative content is corrected. That is
+  an amendment under `docs/spec-format.md` → *Amending a spec*; nothing here
+  lets a normative change ride along with the status flip.
 - Any change to the `spec-author` skill's behavior of writing
   `status: draft` on first write. The spec is authored `draft` and stays
   `draft` throughout authoring and review; only the merge that approves it
@@ -354,7 +351,7 @@ Then  the coordinator escalates to the owner and delegates the merge to no
   standing authorisation. Spec `0006` R3 defines the user gate as the
   request "JUST BEFORE every merge"; it needs **no reconciliation**: it
   names the gate, *when* it fires is owned by `docs/interaction-modes.md`
-  (as already with R9), and `0006` is immutable.
+  (as already with R9).
 - Any change to the Spec-PR workflow *one-file rule*, *ordering rule*,
   or *independence rule* in `docs/spec-pr-workflow.md` beyond
   referencing the one-file rule as the precondition that makes the
@@ -375,19 +372,13 @@ Then  the coordinator escalates to the owner and delegates the merge to no
   pre-merge gate stays true under this spec. They are deliberately not
   amended, so a REVIEW pass SHALL NOT raise a spec-class finding on
   their unchanged invariance mentions.
-- Any amendment to this spec's own `## Open questions` section. Its
-  note that "the rule is mode-independent … the merge-authorization
-  gate that constitutes the approval event is itself invariant across
-  all four modes" records the authoring-time reasoning; Requirement 4 is
-  the operative statement of the approval-event model.
 
 ## Open questions
 
 None outstanding. Two decisions were resolved during authoring rather than
 left open: (1) the rule is mode-independent — it was tempting to condition
-it on solo-authorship or `AUTO`, but the merge-authorization gate that
-constitutes the approval event is itself invariant across all four modes
-(`AUTO` included), so no mode lacks a real approval event to record, and a
+it on solo-authorship or `AUTO`, but every mode has a real approval event to
+record, whichever gate constitutes it (requirement 4), and a
 mode-conditional rule would have no coherent basis; (2) the obligation is a
 `SHALL`, not a `MAY`, because a permissive rule would let the two-PR
 overhead recur and would tolerate a merged-but-`draft` spec, a state the

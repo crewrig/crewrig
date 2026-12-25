@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1111
-version: 3.1.0
+version: 3.2.0
 ---
 
 # Per-CLI model mapping and core default mappings
@@ -66,7 +66,7 @@ the outcome, for one agent and one target, of resolving that agent's capability
 profile against the mapping in force. Its outcome is either a **directed
 declination** — the native values the target is to receive, each on a named
 surface — or **no resolution**, which is the fallback path requirement 6 of
-that delta establishes: the agent runs on the orchestrating session's model, by
+that spec establishes: the agent runs on the orchestrating session's model, by
 transitivity. To **drop** an item is what
 [spec 0195](0195-agent-capability-profile.md) requirement 20 defines: to omit
 it from what the target receives, substituting nothing.
@@ -118,7 +118,7 @@ numeric `thinkingBudget: 0`, not through an enum value. **Consequence:** none
 normative. Spec 0195's `none` rung stands, because a target that expresses the
 state numerically still expresses it; only the rationale's illustration is
 wrong, and a rationale is not a requirement. Named here rather than repaired,
-since a merged spec's body is immutable.
+since a merged spec's body was immutable at authoring time.
 
 A fourth item is a reconciliation rather than a contradiction. The build script,
 `docs/cli-matrix.md` row 4b and the Gemini frontmatter test all assert that
@@ -165,7 +165,7 @@ least one offering.
 output and nowhere else, across two surfaces of it.** Three of the four targets
 express something relevant in a place that is not the compiled agent output:
 Gemini's `settings.json`, Copilot's `~/.copilot/config.json`, Antigravity's
-session flags. Spec 0143 and its delta are written about the compiled agent
+session flags. Spec 0143 is written about the compiled agent
 output and about nothing else, and Copilot's is a user-scope file outside any
 repository build's reach. A mapping therefore **names** an out-of-band surface
 as recorded evidence of where the target expresses an item, and that naming
@@ -178,22 +178,22 @@ surface no build writes.
 **Decision 4 — the guard of spec 0143 requirement 8 withholds the
 frontmatter `model:` field alone, and a Claude Code resolution still applies
 under it.** The first draft of this spec made the guard suppress the whole
-resolution, because the delta's replaced requirement 2 obliges a compiled output
+resolution, because its requirement 2 obliges a compiled output
 to carry the declination "where a resolution does apply", and a resolution whose
 emission was suppressed would have contradicted it. Decision 6 removes the
 dilemma rather than dodging it: the declination can be carried in the compiled
-output as prose instead of as a field. The re-derivation against the delta is
-exact, clause by clause. Its replaced requirement 1 prohibits a `model:`
+output as prose instead of as a field. The re-derivation against spec 0143 is
+exact, clause by clause. Its requirement 1 prohibits a `model:`
 **frontmatter field** whose value has an origin other than a resolution, and
 requirement 8 conditions "`model:` emission into the `.claude/agents/` output
 surface" — both name that field, and prose naming a model is not it. Its
-replaced requirement 2 obliges the compiled output to carry "the declination the
+requirement 2 obliges the compiled output to carry "the declination the
 resolution names" and prescribes no field through which to carry it, so a
 guidance-surface statement discharges it. Its requirement 7 asserts that the
 outputs carry no `model:` frontmatter field while no resolution applies
 anywhere, and a guidance-only direction emits no such field in any case. So
 under the withheld guard a Claude Code resolution applies, its declination
-reaches the compiled output as prose, and every clause of the delta holds
+reaches the compiled output as prose, and every clause of that spec holds
 without strain. What the guard buys is unchanged: no `model:` field enters
 `.claude/agents/`, which is the surface a GitHub Copilot CLI reader consumes and
 the field its routing defect keys on.
@@ -606,12 +606,12 @@ requirement pins a model identifier.
     a proposed change, and its rejection SHALL NOT become a resolution failure:
     a mapping the check would reject SHALL still be resolvable against under
     requirement 15, degrading the cells it cannot read.
-52. A requirement of this spec, or of its deltas, SHALL NOT be the place where a
+52. A requirement of this spec SHALL NOT be the place where a
     model identifier is pinned for a core default mapping. Where a core default
     mapping's offering set changes, the change SHALL be made in
     `model-mappings/<cli>.yml` alone, each added or retained offering carrying its
-    own citation or assumption under requirement 5, and SHALL NOT require a
-    delta-spec. Every `intelligence` rung a core agent declares SHALL resolve to an
+    own citation or assumption under requirement 5, and SHALL NOT require an
+    amendment of this spec. Every `intelligence` rung a core agent declares SHALL resolve to an
     offering, directly or through requirement 17's highest-declared-rung fallback,
     which records no drop on that axis; the check of requirement 49 stays the gate.
 
@@ -851,7 +851,7 @@ When  a maintainer replaces one offering with another in the mapping file
 And   the new offering carries a citation or an assumption and a rank not
       already used
 Then  the check of requirements 46 through 48 accepts the file
-And   no delta-spec is required
+And   no amendment of this spec is required
 ```
 
 **Scenario:** an offering with neither citation nor assumption is rejected

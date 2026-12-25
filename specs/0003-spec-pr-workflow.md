@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 170
-version: 2.0.0
+version: 2.1.0
 ---
 
 # Spec-PR workflow and branching convention
@@ -73,6 +73,9 @@ an auditable artifact on `main` before the PLAN and DEV stages start.
     the tooling until they are folded into their base spec. An amendment
     to a spec that still has legacy delta-spec files SHALL fold them into
     the base first, in the same pull request (fold-on-touch, spec 0009 R14).
+16. In a spec written before ADR-0029, an instruction to change a spec
+    through a delta or a delta-spec SHALL be read as an in-place amendment
+    of that spec under requirements 11 to 13.
 
 ## Scenarios
 

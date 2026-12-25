@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1321
-version: 1.1.0
+version: 1.1.1
 ---
 
 # Shell ratchet and TypeScript toolchain
@@ -304,13 +304,12 @@ Then `ratchet` is skipped at pull-request time and fails the `merge_group` run, 
   (`lint-shell.sh`, `check-bash32-portability.sh`, `check-pipefail-grep.sh`,
   `scripts/lib/bash32-array-guard.sh`) or any other shell script beyond
   what requirement 14 adds. Whether that tooling is later migrated or
-  retired is exactly the question a proposed, unenacted delta to spec 0215
-  is raising in parallel; this spec depends on neither answer and touches
+  retired was an open question of spec 0215 at authoring time, since settled
+  by its requirement 26; this spec depends on neither answer and touches
   none of those files.
-- Reordering the strangler steps of parent spec 0215's requirement 8. A
-  second proposed, unenacted delta to spec 0215 is raised in parallel on
-  that question; this spec does not depend on it and does not implement
-  it.
+- Reordering the strangler steps of parent spec 0215's requirement 8. That
+  question, open at authoring time, is settled by requirement 8 of spec 0215;
+  this spec does not depend on it and does not implement it.
 - Deciding which of the two parallel sets of sub-spec tickets opened under
   issue #1231 is canonical. That is a ticket-hygiene question already
   raised to the ticket owner on issue #1231 and is unrelated to this

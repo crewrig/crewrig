@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 270
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Editorial carve-out for the spec append-only rule
@@ -34,8 +34,8 @@ later, repository-wide orthographic normalization.
    prohibited pending a separate amendment".
 4. The editorial carve-out SHALL be consistent with, and stated alongside, the
    existing lifecycle-metadata carve-out (`status`, `superseded-by`) in
-   `docs/spec-format.md`; substantive corrections SHALL still chain via
-   delta-specs, not in-place edits.
+   `docs/spec-format.md`; substantive corrections SHALL be amendments
+   under *Amending a spec*, never editorial edits.
 
 ## Scenarios
 
@@ -53,8 +53,8 @@ Then  the edit is permitted under the append-only rule
 ```text
 Given a merged spec
 When  an edit changes the substance of a requirement (not merely its spelling)
-Then  it is not permitted by the editorial carve-out; it remains an append-only
-      violation and the correction must chain via a delta-spec
+Then  it is not permitted by the editorial carve-out; the correction must be
+      an amendment of the spec, bumped and traced
 ```
 
 ## Out of scope

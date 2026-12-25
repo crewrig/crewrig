@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 596
-version: 2.0.0
+version: 2.0.1
 ---
 
 # Realign the team protocol on Claude Code's single implicit team model
@@ -130,9 +130,9 @@ is in scope (requirement 10)
 ## Out of scope
 
 - Editing the frozen normative content of `specs/0025-harden-agent-team-protocol.md`
-  or `specs/0034-review-agent-direct-invocation-tolerance.md`; their content is
-  immutable once merged (delta-spec convention). Any reconciliation is carried
-  by this spec's narrative, or by a delta-spec if the REVIEW loop demands it.
+  or `specs/0034-review-agent-direct-invocation-tolerance.md`; their content was
+  immutable once merged under the convention of the time (before ADR-0029). Any
+  reconciliation is carried by this spec's narrative, or by an amendment of this spec.
 - Any runtime or harness change to add, restore, or auto-detect a `TeamCreate`
   capability; this spec is documentation-and-agent-source only.
 - Regenerating built outputs beyond those required by the

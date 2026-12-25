@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 423
-version: 2.1.0
+version: 2.1.1
 ---
 
 # Spec 0053 — Antigravity CLI build pipeline target
@@ -194,10 +194,10 @@ and the Taskfile and assembly-verification test suite are updated to match.
    accompanied by a follow-up issue, opened separately, to probe that effect in
    a signed-in session, and the implementation PR body SHALL state this risk and
    cite the follow-up. This spec does not make the probe a merge precondition.
-28. **(Related specs, effect).** Specs 0265, 0121 delta-01, 0200, 0197
-   delta-01, and 0201 name the nested Antigravity path `.agents/agents/<name>/AGENT.md`
+28. **(Related specs, effect).** Specs 0265, 0121, 0200
+   and 0201 name the nested Antigravity path `.agents/agents/<name>/AGENT.md`
    as illustration or context (0265 in an assembly row and a test line, 0121
-   delta-01, 0200 and 0197 delta-01 in scenarios, 0201 in the statement that
+   and 0200 in scenarios, 0201 in the statement that
    0053 R3 was live and honoured). For Antigravity the path literals in those
    specs are superseded by requirement 11 of this spec; no behaviour those
    specs require changes, and none of them is edited. Spec 0201's decision to
