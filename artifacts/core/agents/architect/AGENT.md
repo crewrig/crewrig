@@ -10,7 +10,7 @@ metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "2.3.0"
+    version: "2.4.0"
 ---
 
 # Architect Agent
@@ -28,4 +28,3 @@ Return the design note, the ADR or the verdict to whoever delegated it, with the
 ## Friction
 
 When something in the workflow misleads or blocks the work, report it with the `harness-report` skill.
-This agent's tool allowlist withholds the MCP tools, so it reports any friction (offender, signal, evidence) in its final reply for the delegating session to tag.

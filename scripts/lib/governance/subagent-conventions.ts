@@ -20,7 +20,7 @@ export interface Io {
 }
 
 export const FRAGMENT_REL = "artifacts/core/fragments/subagent-conventions.md";
-const CEILING = 1500;
+const CEILING = 1700;
 const PROVENANCE = /<!--\s*provenance:|crewrig-provenance/;
 const KEY = "omitClaudeMd: true";
 

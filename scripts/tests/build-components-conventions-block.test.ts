@@ -86,7 +86,8 @@ describe("the block on every CLI and every tier (R6, R13)", () => {
     const t = tree();
     t.artifact("library/agents/lib/AGENT.md", agent("lib"));
     assert.equal(t.run([]).status, 0);
-    const next = `${F.replace(/\n$/, "")}\n7. **A seventh rule.**\n`;
+    const next = F.replace("**Shell.**", "**Shell:**");
+    assert.notEqual(next, F);
     t.write(FRAGMENT_REL, next);
     assert.equal(t.run([]).status, 0);
     for (const f of [
@@ -172,7 +173,7 @@ describe("a fragment the build refuses (R10)", () => {
     ["empty", "", /empty/i],
     ["a frontmatter block", "---\ntitle: x\n---\n## T\n", /heading|frontmatter|##/i],
     ["a level-1 heading", "# T\nbody\n", /heading|##/i],
-    ["1,501 characters", long(1501), /1,?500|ceiling|exceed|too (long|large)/i],
+    ["1,701 characters", long(1701), /1,?700|ceiling|exceed|too (long|large)/i],
     ["a ${KEY} placeholder", "## T\nsee ${X}\n", /\$\{|placeholder/i],
     ["a line that is exactly ---", "## T\nbody\n---\nmore\n", /---|fence|frontmatter/i],
     ["a provenance comment with a space", "## T\n<!-- provenance: x -->\n", /provenance/i],
@@ -193,12 +194,12 @@ describe("a fragment the build refuses (R10)", () => {
     });
   }
 
-  test("the ceiling is inclusive: a 1,500-character fragment builds", () => {
+  test("the ceiling is inclusive: a 1,700-character fragment builds", () => {
     const t = tree([], false);
-    t.write(FRAGMENT_REL, long(1500));
+    t.write(FRAGMENT_REL, long(1700));
     const res = t.run([]);
     assert.equal(res.status, 0, res.stderr);
-    assert.ok(t.read(".claude/agents/ag.md").endsWith(`\n\n${long(1500)}`));
+    assert.ok(t.read(".claude/agents/ag.md").endsWith(`\n\n${long(1700)}`));
   });
 
   test("an invalid fragment stops a --target run of any single CLI that emits agents", () => {
@@ -261,7 +262,7 @@ describe("--check reports stale blocks as drift (R12)", () => {
   test("a fragment edit without a rebuild is DRIFT on every agent file", () => {
     const t = tree();
     assert.equal(t.run([]).status, 0);
-    t.write(FRAGMENT_REL, `${F.replace(/\n$/, "")}\nExtra line.\n`);
+    t.write(FRAGMENT_REL, F.replace("**Shell.**", "**Shell:**"));
     const res = t.run(["--check"]);
     assert.equal(res.status, 1);
     for (const f of FILES)
