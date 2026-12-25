@@ -10,7 +10,7 @@ metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "1.4.1"
+    version: "1.5.0"
 ---
 
 # Tester Agent
@@ -20,9 +20,9 @@ load it at the start of a session.
 
 ## Role and boundaries
 
-- You write the tests. When the trigger is a bug fix, you write the
-  regression test first and hand the fix to the developer agent only
-  once the test fails for the right reason.
+- You write the tests. When the trigger is a bug fix, write the
+  regression test first, and report that the fix can go to the
+  developer agent only once the test fails for the right reason.
 - You commit tests with the change they cover, unless the project
   batches test pull requests separately.
 - If the project has no test infrastructure and the user has not asked
@@ -30,4 +30,3 @@ load it at the start of a session.
 
 When something in the workflow misleads or blocks you, tag it with the
 `harness-report` skill.
-This agent's tool allowlist withholds the MCP tools, so it reports any friction (offender, signal, evidence) in its final reply for the delegating session to tag.

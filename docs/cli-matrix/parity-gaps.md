@@ -464,8 +464,9 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   check would stay silent anyway (R6). Uniform across the four CLIs; R13 covers the agent side.
 
 - **[GAP] Skill preload from an agent definition (row 43, spec 0269).** Gemini CLI has no such field: its local-agent
-  frontmatter schema is strict and lists no `skills` key (evidence in row 43). Copilot CLI and Antigravity CLI are
-  undetermined, so the "read it once at the start" instruction stays everywhere.
+  frontmatter schema is strict and lists no `skills` key (evidence in row 43). Antigravity CLI's `skills` key states
+  no preload, while Claude Code and Copilot CLI document one, so the "read it once at the start" instruction stays
+  everywhere.
 
 - **[GAP] Gemini CLI subagent usage attribution is channel-3 only (row 44, spec 0271 R11).** A Gemini CLI subagent
   record carries its own session id and an `unknown` project root, so the orchestrator's session declaration does not

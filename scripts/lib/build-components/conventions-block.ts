@@ -15,7 +15,7 @@ import type { Ctx } from "./types.ts";
 export const FRAGMENT_REL = "artifacts/core/fragments/subagent-conventions.md";
 
 /** R3: the ceiling in characters, inclusive. */
-export const FRAGMENT_CEILING = 1500;
+export const FRAGMENT_CEILING = 1700;
 
 /** The R4 provenance test: the strip pattern of `provenance.ts` plus the Gemini carrier. */
 const PROVENANCE = /<!--\s*provenance:|crewrig-provenance/;

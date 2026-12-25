@@ -300,9 +300,10 @@ it also withholds `SendMessage`, `ToolSearch` and `TodoWrite` is an
 inference from it, not a statement). An agent whose body requires one of
 the latter three SHALL NOT declare `metadata.tools` until the vocabulary
 covers it, and an agent whose body requires `Skill` or `SendMessage` names
-`skill` or `message` in its allowlist. An agent that declares an allowlist and <!-- org-format: org reports frictions through an MCP tool -->carries a
-`harness-report` paragraph<!-- org-format: end-org --> says, in its body, that it reports a friction in
-its final reply when its tool set withholds the MCP tool that records it.
+`skill` or `message` in its allowlist. An agent with an allowlist needs no
+sentence of its own about the withheld MCP tools: the conventions block that the
+build appends to every agent already tells it to report a friction in its final
+reply.
 
 **The rule:** an allowlist withholds every tool it does not name, so an editing agent's allowlist names skill.
 An allowlist MAY be declared for any agent, whatever its classes. It withholds
@@ -470,7 +471,7 @@ Every compiled agent, on all four CLIs, ends with a blank line and the
 verbatim text of <!-- org-format: org the conventions block of the framework -->`artifacts/core/fragments/subagent-conventions.md` (spec
 0306)<!-- org-format: end-org -->, appended by the build; an agent source never carries it, and a body
 line equal to the fragment's heading fails the build. The `omitClaudeMd` key
-exists on Claude Code only. <!-- org-format: org The six rules are hard-coded in the framework (`gh`, Gitmoji), and a subagent does not load the instruction file of the project. -->Trade-off for adopters: the six rules are
+exists on Claude Code only. <!-- org-format: org The rules of the block are hard-coded in the framework (`gh`, Gitmoji), and a subagent does not load the instruction file of the project. -->Trade-off for adopters: the six rules are
 hard-coded in core (`gh`, Gitmoji), a subagent does not load `AGENTS.org.md`,
 and the fragment path is `strict` in `.crewrig/core-paths.txt`, so a local edit
 is not kept.<!-- org-format: end-org -->

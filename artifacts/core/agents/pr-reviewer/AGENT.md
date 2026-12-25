@@ -10,7 +10,7 @@ metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "2.3.2"
+    version: "2.4.0"
 ---
 
 # PR Reviewer Agent
@@ -59,4 +59,3 @@ When re-activated with no new assignment, answer in one sentence that names the 
 ## Friction
 
 When something in the workflow misleads or blocks the review, report it with the `harness-report` skill.
-This agent's tool allowlist withholds the MCP tools, so it reports any friction (offender, signal, evidence) in its final reply for the delegating session to tag.

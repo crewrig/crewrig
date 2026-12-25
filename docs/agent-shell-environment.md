@@ -12,10 +12,9 @@ empty answer skips the file.
 
 The tool shell may also be zsh. zsh does not split an unquoted variable into
 words the way bash does, so a script written for bash can misbehave there
-without an error. CrewRig's `developer` and `pr-logbook` agents carry the rules
-for both cases in their `Shell hygiene` section
-([developer](../artifacts/core/agents/developer/AGENT.md),
-[pr-logbook](../artifacts/core/agents/pr-logbook/AGENT.md)).
+without an error. CrewRig's conventions block carries the rules for both cases
+(rule 8, *Shell*), and the component build appends it to every agent it compiles
+([the block](../artifacts/core/fragments/subagent-conventions.md)).
 
 ## Check your shell
 
@@ -77,7 +76,6 @@ the aliases, so a plain `task doctor-shell` there still warns.
 - It does not run at setup time or at the start of a session, so it adds no
   output to an ordinary session. You run `task doctor-shell` when you want it.
 - It checks only `cp`, `mv` and `rm`. Other aliases are not its concern.
-- Agents do not need your aliases removed to work. The `developer` and
-  `pr-logbook` agents are told to call `command cp -f`, `command mv -f` and
+- Agents do not need your aliases removed to work. Every agent that the
+  component build compiles is told to call `command cp -f`, `command mv -f` and
   `command rm -f`, which bypass an alias for one command without changing it.
-  Other agents carry no such rule yet.

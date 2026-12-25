@@ -8,7 +8,7 @@ omitClaudeMd: true
 metadata:
   provenance:
     package: "crewrig"
-    version: "2.3.2"
+    version: "2.4.0"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -60,7 +60,6 @@ When re-activated with no new assignment, answer in one sentence that names the 
 ## Friction
 
 When something in the workflow misleads or blocks the review, report it with the `harness-report` skill.
-This agent's tool allowlist withholds the MCP tools, so it reports any friction (offender, signal, evidence) in its final reply for the delegating session to tag.
 
 ## Conventions for CrewRig subagents
 
@@ -70,3 +69,5 @@ This agent's tool allowlist withholds the MCP tools, so it reports any friction 
 4. **No merge, no push to `main`.** Forge operations go through `gh`. Never run `git reset --hard`, `git stash` or `git clean` in a shared worktree.
 5. **No secrets or `.env` in the repository.** A change to a shipped skill or agent bumps its `metadata.provenance.version`; a change runs the build and stages its outputs in the same commit.
 6. **Report a denied action to your caller** instead of re-running it another way or through another agent.
+7. **Friction.** With no MCP tool to record a friction, report it (offender, signal, evidence) in your final reply for your caller to tag.
+8. **Shell.** Yours may be zsh where `cp`, `mv` and `rm` prompt: use `command cp -f`, `command mv -f`, `command rm -f`. zsh does not split unquoted variables: quote them, use arrays or `while read`, never `set -- $pair`. Push as `git push -u <remote> <branch>`, never without the branch; if `gh pr create` fails, stop, report it and push no other ref. After `git fetch <remote>`, compare with `<remote>/main`, not local `main`. No heredocs: write multi-line text to a file and pass `--body-file <file>` or `-F <file>`.

@@ -5,20 +5,20 @@ status: implemented
 complexity: standard
 interaction-mode: AUTO
 related-issue: 1989
-version: 2.0.1
+version: 2.1.0
 ---
 
 # Subagent conventions block inlined into every emitted agent
 
 ## Intent
 
-A CrewRig subagent running on Claude Code stops loading the project and user memory files, which removes roughly 23,000 tokens from the fixed context of every subagent API call. The six rules that a subagent still needs (edit guard, Gitmoji titles, English project content, no merge or push to the primary branch, no secrets plus version-bump and build-output hygiene, report a denied action to the caller) exist once in a single committed source file and appear, byte for byte, at the end of every compiled agent body on every CLI that receives agent bodies. No copy is maintained manually, a committed check proves every compiled body carries the current text, and the CLI parity matrix records what each CLI does with it. This spec qualifies follow-up F2 of ADR-0025 (option O1, Decision 2); the worker settings profile, the rules-file slimming and the tools allowlist are separate tickets.
+A CrewRig subagent running on Claude Code stops loading the project and user memory files, which removes roughly 23,000 tokens from the fixed context of every subagent API call. The rules that a subagent still needs (edit guard, Gitmoji titles, English project content, no merge or push to the primary branch, no secrets plus version-bump and build-output hygiene, report a denied action to the caller, report a friction to the caller without MCP tools, shell facts) exist once in a single committed source file and appear, byte for byte, at the end of every compiled agent body on every CLI that receives agent bodies. No copy is maintained manually, a committed check proves every compiled body carries the current text, and the CLI parity matrix records what each CLI does with it. This spec qualifies follow-up F2 of ADR-0025 (option O1, Decision 2); the worker settings profile, the rules-file slimming and the tools allowlist are separate tickets.
 
 ## Requirements
 
 1. The repository SHALL hold exactly one source of the conventions block, the file `artifacts/core/fragments/subagent-conventions.md`, read from the core tier whatever the tier of the agent being built.
-2. The fragment SHALL be plain Markdown with no frontmatter, LF line endings, exactly one trailing LF, and a first line that is its own level-2 heading (`## ...`). It SHALL state the six rules of ADR-0025 *O1* and nothing else: Pre-Edit Guard (issue, feature branch `<prefix>/<NNNN>-<slug>` never `main`, ticket worktree as working directory); Gitmoji only for commit, issue and PR titles; English for project content with the user's language for dialogue; no merge, no push to `main`, forge operations through `gh`, no `git reset --hard`, `git stash` or `git clean` in a shared worktree; no secrets or `.env` in the repository, a change to a shipped skill or agent bumps `metadata.provenance.version`, a change under `artifacts/` runs the build and stages its outputs; report a denied action to the caller instead of re-running it elsewhere.
-3. The fragment SHALL NOT exceed 1,500 characters. The build and the check of R17 SHALL both enforce this ceiling, so a growing fragment fails loudly instead of eroding the saving.
+2. The fragment SHALL be plain Markdown with no frontmatter, LF line endings, exactly one trailing LF, and a first line that is its own level-2 heading (`## ...`). It SHALL state eight rules and nothing else. Rules 1 to 6 are those of ADR-0025 *O1*: Pre-Edit Guard (issue, feature branch `<prefix>/<NNNN>-<slug>` never `main`, ticket worktree as working directory); Gitmoji only for commit, issue and PR titles; English for project content with the user's language for dialogue; no merge, no push to `main`, forge operations through `gh`, no `git reset --hard`, `git stash` or `git clean` in a shared worktree; no secrets or `.env` in the repository, a change to a shipped skill or agent bumps `metadata.provenance.version`, a change under `artifacts/` runs the build and stages its outputs; report a denied action to the caller instead of re-running it elsewhere. Rules 7 and 8 come from issue #2376, and agent sources stop carrying that text, except the `ci-*` sources, which keep their own withheld-tools sentence until they are retired: (7) with no MCP tool to record a friction, report it (offender, signal, evidence) in the final reply for the caller to tag; (8) the shell facts: zsh with `cp`, `mv` and `rm` aliased (use `command cp -f`, `command mv -f`, `command rm -f`), no word splitting of unquoted variables, a push that names the branch and no other ref after a failed `gh pr create`, comparison with the fetched remote `main`, and no heredocs.
+3. The fragment SHALL NOT exceed 1,700 characters. The build and the check of R17 SHALL both enforce this ceiling, so a growing fragment fails loudly instead of eroding the saving.
 4. The fragment SHALL contain no `${KEY}` build placeholder, no `<!-- provenance:` or `crewrig-provenance` comment and no line that is exactly `---`, so that what the build writes is byte-identical to the file read.
 5. No agent source under `artifacts/*/agents/*/AGENT.md` SHALL carry a copy of the block; the fragment is the only place the text lives. The zone `artifacts/core/fragments/` SHALL be ignored by every component build, as a directory without an `AGENT.md`, `SKILL.md` or command file already is, with no new skip rule.
 
@@ -34,7 +34,7 @@ A CrewRig subagent running on Claude Code stops loading the project and user mem
 13. The block and the key SHALL reach every compiled agent the component build writes: the 22 core agents committed to the four project trees and, for the library tier and every other non-core tier, the staged trees under `dist/<tier>/`.
 14. Plugin and extension packaging (`scripts/lib/extension/plugin-claude.ts`, `plugin-copilot.ts`, `plugin-antigravity.ts`, and the Gemini extension build) copies hand-authored extension agent sources (`extensions/<tier>/<name>/agents/`) and does not pass through the component agent emitter; those outputs SHALL stay unchanged by this ticket, and that boundary SHALL be recorded in the parity matrix row of R19.
 
-15. `docs/cli-matrix/rows/4.md` (agent definitions directory), and `docs/cli-matrix.md` rebuilt from the rows in the same diff, SHALL state the situation per CLI in evidence-of-search wording per `docs/cli-matrix-maintenance.md`: Claude Code receives the key and the block (key verified as file frontmatter by ADR-0025 probe P11); Gemini CLI receives the block, its subagents already running without memory files (source reading of `agents/local-executor.js` in 0.28.2, not a run), so they gain the six rules they currently lack; Copilot CLI receives the block with no per-agent switch found in `copilot --help` or `copilot help config`, and the block duplicates about 300 tokens when instructions are present; Antigravity CLI receives the block with no per-agent frontmatter surface found (row 33) and behaviour not verified. None of the three non-Claude cells SHALL be recorded as a confirmed gap, since "not found" is evidence-of-search.
+15. `docs/cli-matrix/rows/4.md` (agent definitions directory), and `docs/cli-matrix.md` rebuilt from the rows in the same diff, SHALL state the situation per CLI in evidence-of-search wording per `docs/cli-matrix-maintenance.md`: Claude Code receives the key and the block (key verified as file frontmatter by ADR-0025 probe P11); Gemini CLI receives the block, its subagents already running without memory files (source reading of `agents/local-executor.js` in 0.28.2, not a run), so they gain the rules of R2 that they currently lack; Copilot CLI receives the block with no per-agent switch found in `copilot --help` or `copilot help config`, and the block duplicates about 450 tokens when instructions are present; Antigravity CLI receives the block with no per-agent frontmatter surface found (row 33) and behaviour not verified. None of the three non-Claude cells SHALL be recorded as a confirmed gap, since "not found" is evidence-of-search.
 16. The row SHALL also record the boundary of R14 (extension-packaged agents carry neither the key nor the block) and the asymmetry deliberately kept: the key is a Claude Code feature, the block is for all.
 
 17. A new script `scripts/check-subagent-conventions.ts` SHALL verify, without reusing the emitter's code (so the check is not a tautology of the build), that: (a) the fragment satisfies R2 to R4; (b) every file under the four committed agent trees, and under any `dist/*/` agent trees present, ends with `\n\n` plus the fragment bytes; (c) every Claude Code agent file has `omitClaudeMd: true` exactly once inside its frontmatter; (d) no Gemini, Copilot or Antigravity agent file has an `omitClaudeMd` key; (e) no agent source carries the block (R11's line test). On an absent agent tree the check SHALL pass that tree (nothing to verify) and print an OK line.
@@ -73,7 +73,7 @@ A CrewRig subagent running on Claude Code stops loading the project and user mem
 
 ### Failure path: invalid fragment
 
-- **Given** the fragment starts with a frontmatter block, or is empty, or exceeds 1,500 characters,
+- **Given** the fragment starts with a frontmatter block, or is empty, or exceeds 1,700 characters,
 - **When** the build is run for any CLI that emits agents,
 - **Then** it exits non-zero naming the fragment path and the broken rule, and no agent file is written; the check exits 1 with `fragment-invalid` (or 2 when the file is absent).
 
@@ -95,8 +95,8 @@ A CrewRig subagent running on Claude Code stops loading the project and user mem
 - Any change to files in user homes (`~/.claude`, `~/.gemini`, `~/.copilot`) and to the repository's `.claude/` outside what the build regenerates.
 - Adding the block or the key to extension-packaged agents (`extensions/*/agents/`) and to the Claude, Copilot and Antigravity plugin trees built from them (R14).
 - A per-agent memory switch on Copilot CLI or Antigravity CLI, or any run-time probe of their behaviour; recorded as evidence-of-search only (R15).
-- Any change to the wording of the six rules beyond their transcription from ADR-0025 into the fragment, and any additional rule.
-- Editing the 22 core agent sources, including their `metadata.provenance.version`.
+- Any change to the wording of rules 1 to 6 beyond their transcription from ADR-0025 into the fragment, and any rule beyond the eight of R2.
+- Editing the 22 core agent sources, including their `metadata.provenance.version`, in the original delivery of this spec (#1989).
 
 ## Open questions
 

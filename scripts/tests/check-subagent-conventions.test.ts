@@ -164,10 +164,10 @@ describe("edge cases on a copy of the pass root (R17)", () => {
     assert.equal(r.status, 0, r.stderr);
   });
 
-  test("a fragment of 1,501 characters is fragment-invalid (R3)", () => {
+  test("a fragment of 1,701 characters is fragment-invalid (R3)", () => {
     const root = copyOf("pass");
     const frag = path.join(root, "artifacts", "core", "fragments", "subagent-conventions.md");
-    fs.writeFileSync(frag, `## T\n${"x".repeat(1501 - 6)}\n`);
+    fs.writeFileSync(frag, `## T\n${"x".repeat(1701 - 6)}\n`);
     const r = run(root);
     assert.equal(r.status, 1);
     assert.match(r.stderr, /subagent-conventions\.md: fragment-invalid$/m);

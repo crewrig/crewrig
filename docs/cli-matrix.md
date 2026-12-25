@@ -124,12 +124,12 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 - **Subagent memory and conventions block (spec 0306):** every compiled agent ends with a blank line and
   `artifacts/core/fragments/subagent-conventions.md`; only Claude Code also gets `omitClaudeMd: true` (a Claude Code
   key; the block is for all). Claude Code: key verified as file frontmatter (ADR-0025 P11). Gemini CLI: subagents
-  already run without memory files (source reading of `agents/local-executor.js`, 0.28.2, not a run); they gain the six
+  already run without memory files (source reading of `agents/local-executor.js`, 0.28.2, not a run); they gain its
   rules. At v0.74.1 (source, read 2026-12-23) a subagent receives the global and project context files, so there the
-  block duplicates rules already loaded. Copilot CLI: for the session agent (`--agent`), about 300 duplicated
+  block duplicates rules already loaded. Copilot CLI: for the session agent (`--agent`), about 450 duplicated
   tokens when instructions load; `--agent developer` 38.8k against 49.0k (C5), cause unresolved; a custom subagent
   receives no repository instructions unless its frontmatter sets `include-custom-instructions: true` (vendor
-  reference, read 2026-12-23; the switch is not in `copilot --help` or `copilot help config`), so there the block is its only carrier of the six rules; it also reads
+  reference, read 2026-12-23; the switch is not in `copilot --help` or `copilot help config`), so there the block is its only carrier of these rules; it also reads
   `.claude/agents/` and meets the key there (not probed). Antigravity CLI: no per-agent frontmatter surface found
   (row 33), behaviour not verified. Not-found is evidence-of-search: no gap recorded. Extension-packaged agents and
   plugin trees carry neither (R14).
@@ -2463,18 +2463,22 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 
 - **Feature:** Skill preload from an agent definition (spec 0269 R9/R10, ticket #1726) — whether an agent definition
   can load a named skill at start, so the AGENT.md sentence "read the skill once at the start" could be dropped for that
-  CLI. **Evidence:** Claude Code documents subagent frontmatter `skills:` upstream (not observed in this session);
-  Gemini CLI 0.28.2 validates local agent frontmatter with a strict schema in `agentLoader.js` (`name`, `description`,
-  `display_name`, `tools`, `model`, `temperature`, `max_turns`, `timeout_mins`; the `tools` key it admits is now emitted
-  from `metadata.tools`, row 4c, spec 0291) and `docs/core/subagents.md` never
-  mentions skills; Copilot CLI and Antigravity CLI were not determined (the Copilot binary was not inspected,
-  Antigravity CLI is not installed here). **Decision:** KEEP the instruction in every AGENT.md and emit no field, since
-  a per-CLI conditional would need a new emitter mechanism, which spec 0269 excludes.
+  CLI. **Evidence** (vendor pages read 2026-12-25, none observed in a run): Claude Code injects the full content of
+  each skill named in subagent frontmatter `skills:` (<https://code.claude.com/docs/en/sub-agents>, *Preload skills
+  into subagents*); Copilot CLI's changelog gives custom agents a `skills` field that loads skill content at startup
+  (1.0.22, 2026-04-09, <https://github.com/github/copilot-cli/blob/main/changelog.md>), which its configuration
+  reference does not list; Gemini CLI validates local agent frontmatter with a strict schema in `agentLoader.js`
+  (0.28.2: `name`, `description`, `display_name`, `tools`, `model`, `temperature`, `max_turns`, `timeout_mins`) and
+  `docs/core/subagents.md` lists no `skills` key; Antigravity CLI's `skills` key lists paths of customizations the
+  agent depends on and states no preload (<https://antigravity.google/docs/subagents>). **Decision:** KEEP the
+  instruction in every AGENT.md and emit no field (#2376): two CLIs document preload and two do not, so the sentence
+  would have to stay, and the field would need a new source key and a per-CLI emitter mechanism, which spec 0269
+  excludes.
 - **Source of truth:** `artifacts/*/agents/*/AGENT.md`, `scripts/lib/build-components/emit-agents.ts`
 - **Claude Code:** ✅ `skills:` documented upstream, not verified here
 - **Gemini CLI:** ❌ strict schema, no `skills` key (`agentLoader.js`, 0.28.2)
-- **Copilot CLI:** ❓ not determined
-- **Antigravity CLI:** ❓ not determined
+- **Copilot CLI:** ✅ `skills` field in the changelog (1.0.22), not verified here
+- **Antigravity CLI:** ❓ a `skills` key of dependency paths, preload not stated
 
 ### 44 — Subagent usage attribution
 
@@ -3141,8 +3145,9 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   check would stay silent anyway (R6). Uniform across the four CLIs; R13 covers the agent side.
 
 - **[GAP] Skill preload from an agent definition (row 43, spec 0269).** Gemini CLI has no such field: its local-agent
-  frontmatter schema is strict and lists no `skills` key (evidence in row 43). Copilot CLI and Antigravity CLI are
-  undetermined, so the "read it once at the start" instruction stays everywhere.
+  frontmatter schema is strict and lists no `skills` key (evidence in row 43). Antigravity CLI's `skills` key states
+  no preload, while Claude Code and Copilot CLI document one, so the "read it once at the start" instruction stays
+  everywhere.
 
 - **[GAP] Gemini CLI subagent usage attribution is channel-3 only (row 44, spec 0271 R11).** A Gemini CLI subagent
   record carries its own session id and an `unknown` project root, so the orchestrator's session declaration does not
