@@ -10,20 +10,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, test } from "node:test";
-import { REPO, trackRigs, trackServers } from "./lib/launcher-rig.ts";
+import { trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import { AGENT_MD, IGNORE_TEXT, archiveOfVersion, newWorld } from "./lib/org-rig.ts";
+import { profiledLibraryFiles } from "./lib/profiled-library-agent.ts";
 
 const rigs = trackRigs();
 const servers = trackServers();
 const POSIX =
   process.platform === "win32" ? "skipped: links are not modelled on Windows" : undefined;
-
-const CURATOR = "artifacts/library/agents/harness-curator/AGENT.md";
-
-/** The shipped library agent given a model profile, so the recompile resolves a model and so merges the mapping. */
-const WITH_PROFILE = fs
-  .readFileSync(path.join(REPO, ...CURATOR.split("/")), "utf8")
-  .replace(/^metadata:\n/m, "metadata:\n  model:\n    intelligence: medium\n");
 
 const OVERRIDE = "target: claude\nremove:\n  - offerings/haiku\n";
 
@@ -32,7 +26,7 @@ describe("setup with an unusable merge root (issue #2273)", { skip: POSIX }, () 
     const world = await newWorld(
       rigs,
       servers,
-      archiveOfVersion("1.0.0-test.1", { replace: { [CURATOR]: WITH_PROFILE } }),
+      archiveOfVersion("1.0.0-test.1", { replace: profiledLibraryFiles() }),
     );
     const dir = world.makeOrg({
       files: {

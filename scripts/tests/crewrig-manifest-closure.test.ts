@@ -629,7 +629,11 @@ describe("delta-04 R22, R27, R10: the archive ships the sources of the library t
       testManifestEntries().includes("artifacts/library"),
       "manifest.txt lists artifacts/library",
     );
-    assert.ok(files.has("artifacts/library/agents/harness-curator/AGENT.md"));
+    assert.ok(files.has("artifacts/library/skills/harness-curator/SKILL.md"));
+    assert.ok(
+      !files.has("artifacts/library/agents/harness-curator/AGENT.md"),
+      "the retired agent is not shipped",
+    );
     assert.deepEqual(missingLibrarySources(files), []);
   });
 

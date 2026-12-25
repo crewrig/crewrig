@@ -65,7 +65,6 @@ capabilities:
       - "crewrig.config.toml"
       - "model-mappings/**"
       - "artifacts/core/**"
-      - "artifacts/library/agents/harness-curator/**"
       - "artifacts/library/skills/harness-curator/**"
       - "artifacts/library/skills/harness-report/**"
       - "artifacts/library/skills/user-validate/**"
@@ -76,7 +75,7 @@ capabilities:
       - "scripts/lib/taskfile-tree-parse.ts" # gap
       - "scripts/lib/governance/taskfile-tree-guard.ts" # gap
     portability: portable
-    select: {mode: shadow, reads: ["model-mappings/**", "hooks/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml", "artifacts/core/**", "artifacts/library/agents/harness-curator/**", "artifacts/library/skills/harness-curator/**", "artifacts/library/skills/harness-report/**", "artifacts/library/skills/user-validate/**", "taskfiles/**"]}
+    select: {mode: shadow, reads: ["model-mappings/**", "hooks/**", "Taskfile.yml", "ci/capabilities/**", "ci/task-pin.json", "ci/yq-pin.json", ".gitlab-ci.yml", "artifacts/core/**", "artifacts/library/skills/harness-curator/**", "artifacts/library/skills/harness-report/**", "artifacts/library/skills/user-validate/**", "taskfiles/**"]}
     requires:
       runtime: node@24
       tools: [jq, yq, task]

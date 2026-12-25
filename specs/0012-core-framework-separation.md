@@ -5,7 +5,7 @@ status: implemented
 complexity: large
 interaction-mode: INTERMEDIATE
 related-issue: 224
-version: 3.0.0
+version: 4.0.0
 ---
 
 # Core Framework Separation
@@ -50,8 +50,7 @@ land cleanly on the core layer without touching their overlay.
    and the operational role skills and agents enumerated in R8; and the
    `artifacts/library/` directory containing the harness skill set
    (`artifacts/library/skills/harness-report/`,
-   `artifacts/library/skills/harness-curator/`) and the harness agent set
-   (`artifacts/library/agents/harness-curator/`).
+   `artifacts/library/skills/harness-curator/`).
 7. The overlay layer SHALL provide designated locations for: organization
    identity (`crewrig.config.toml`, `config/ORGANIZATION.md`, `config/TOOLS.md`),
    CLI-specific overlay configuration (`config/claude/`, `config/gemini/`,
@@ -76,7 +75,7 @@ land cleanly on the core layer without touching their overlay.
    directories, and serve as reference implementations that adopting
    organizations may copy into their `artifacts/community/` or
    `artifacts/organisation/` tiers. `artifacts/library/` SHALL contain
-   exclusively the harness skill set and harness agent set enumerated in R6.
+   exclusively the harness skill set enumerated in R6.
 9. The assembled deployed configuration SHALL integrate content from both the
    core layer and the overlay layer, such that an adopting organization's
    installed CLI tools receive both framework-provided and

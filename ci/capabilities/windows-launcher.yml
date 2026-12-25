@@ -108,6 +108,8 @@ capabilities:
       - "scripts/worktree-claim.ts" # gap
       - "scripts/tests/fixtures/org-hooks/probe/org-hook-probe.ts" # gap
       - "scripts/doctor-shell.ts" # gap
+      - "scripts/tests/fixtures/build-components/entry-kit.ts" # gap
+      - "scripts/tests/fixtures/build-components/model-resolve-kit.ts" # gap
       - "artifacts/core/skills/init-expertise/scripts/scaffold-config-file.ts" # gap
       - "artifacts/core/skills/init-team/scripts/scaffold-config-file.ts" # gap
       - "scripts/import-claude-history.ts" # gap
@@ -247,6 +249,8 @@ capabilities:
       - "scripts/worktree-claim.ts" # gap
       - "scripts/tests/fixtures/org-hooks/probe/org-hook-probe.ts" # gap
       - "scripts/doctor-shell.ts" # gap
+      - "scripts/tests/fixtures/build-components/entry-kit.ts" # gap
+      - "scripts/tests/fixtures/build-components/model-resolve-kit.ts" # gap
       - "artifacts/core/skills/init-expertise/scripts/scaffold-config-file.ts" # gap
       - "artifacts/core/skills/init-team/scripts/scaffold-config-file.ts" # gap
       - "scripts/import-claude-history.ts" # gap
@@ -393,6 +397,8 @@ capabilities:
       - "scripts/worktree-claim.ts" # gap
       - "scripts/tests/fixtures/org-hooks/probe/org-hook-probe.ts" # gap
       - "scripts/doctor-shell.ts" # gap
+      - "scripts/tests/fixtures/build-components/entry-kit.ts" # gap
+      - "scripts/tests/fixtures/build-components/model-resolve-kit.ts" # gap
       - "artifacts/core/skills/init-expertise/scripts/scaffold-config-file.ts" # gap
       - "artifacts/core/skills/init-team/scripts/scaffold-config-file.ts" # gap
       - "scripts/import-claude-history.ts" # gap

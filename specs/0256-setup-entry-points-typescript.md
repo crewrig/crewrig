@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1335
-version: 1.8.0
+version: 1.10.0
 ---
 
 # Setup entry points in TypeScript
@@ -837,8 +837,11 @@ again.
     backs up what it did not write, as requirement 46 says, where the shell deleted
     every file matching the pattern with no copy; the message that follows the answer
     `refresh` says that the CrewRig files are refreshed, not that the existing files
-    were removed. Letters (v) onward are reserved for deviations a later differential test
-    discovers and an amendment of this spec records.
+    were removed; (w) a retired `library` agent is not installed, and a copy that an
+    earlier setup installed is backed up and removed, as requirement 48 says, where the
+    shell installed whatever the compiled tier held and removed nothing. Letters (x)
+    onward are reserved for deviations a later differential test discovers and an
+    amendment of this spec records.
 
 45. **Pull-request staging and branch prefix.** The PLAN fixes the real split; the
     principle is: oracle hardening (requirement 7, shell untouched) -> dark modules in
@@ -896,6 +899,35 @@ again.
     because its source is versioned. The last copy of a team, expertise or level file
     that was never committed, or of an uncommitted change to `ORGANIZATION.md` or
     `TOOLS.md`, is therefore lost when its clone no longer exists.
+
+48. **Retired `library` agents.** The framework keeps a list of the `library` agents it no
+    longer ships (today `harness-curator`). On the four CLIs, in a checkout and in a
+    two-root run:
+    - (a) A retired agent found in the compiled `library` tier, as in a `dist/library`
+      built before the retirement, SHALL NOT be installed. The `community` and `org` tiers
+      are not filtered.
+    - (b) After the tiers are installed, the setup SHALL look in the CLI's agents
+      directory for `<name>.md` and, except on Copilot CLI, which never had it, for the
+      older layout `<name>/`. A copy is CrewRig's when it is a regular file that carries
+      CrewRig provenance, in the frontmatter or, on Gemini CLI, in the
+      `crewrig-provenance` comment that follows it, or a directory that holds only such an
+      `AGENT.md`. Each such copy, edited or not, SHALL be backed up as requirement 46 (f)
+      says and then removed. Every backup SHALL precede the first removal.
+    - (c) The output SHALL name each copy removed, say that the skill of the same name
+      stays, and say that an edited copy has to be restored under another name, because the
+      next setup would move it again.
+    - (d) Anything else at those paths (no provenance, a link, a directory with another
+      entry) SHALL stay, and the output SHALL name it.
+    - (e) An agent of that name that the `community` or `org` tier holds compiled, or that
+      the install record lists, SHALL stay, with no line. A directory reached through a
+      link is skipped as every placement is.
+    - (f) When a backup fails, the setup SHALL exit 1 naming the file and SHALL have
+      removed nothing.
+    - (g) No question and no answer id SHALL be added, and a home with no such copy gets no
+      line.
+
+    This differs from spec 0313 requirement 10, which gives setup no deletion step for the
+    web components: their names were generic and no backup existed then.
 
 ### Decision record
 
@@ -1182,6 +1214,21 @@ Given an edited CrewRig rule file and a `~/.crewrig/backups` where no directory 
 created
 When the answer to `rules-action` is `refresh`
 Then the setup exits 1 naming the file, and every rule file is still in place, unchanged.
+
+**Scenario:** A retired library agent leaves the home with a backup
+
+Given a home where an earlier setup installed `harness-curator.md`, which the user edited,
+and a `dist/library` built before that agent was retired
+When the setup of that CLI runs
+Then the edited file is copied to `~/.crewrig/backups/<cli>/`, it is removed from the agents
+directory and not installed again, and the output names the copy; a second run prints
+nothing about it.
+
+**Scenario:** A file of the user under a retired name stays
+
+Given a file without CrewRig provenance at the path of a retired agent
+When the setup runs
+Then the file is unchanged and the output names it.
 
 **Scenario:** A directory at the profile destination reaches the profile question
 

@@ -185,6 +185,7 @@ capabilities:
       - "scripts/lib/setup/org-roots.ts" # gap
       - "scripts/lib/setup/prompt-queue.ts" # gap
       - "scripts/lib/setup/prompt.ts" # gap
+      - "scripts/lib/setup/retired-agents.ts" # gap
       - "scripts/lib/setup/tier-authored-route.ts" # gap
       - "scripts/lib/setup/tier-authored.ts" # gap
       - "scripts/lib/setup/tier-build.ts" # gap

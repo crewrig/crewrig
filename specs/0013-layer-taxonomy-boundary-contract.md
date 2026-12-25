@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 227
-version: 3.0.0
+version: 4.0.0
 ---
 
 # Layer Taxonomy and Boundary Contract
@@ -54,8 +54,7 @@ the organization.
    `frontend-developer`, `regression-sentinel`, `scenario-author`,
    `security`, `seo-specialist`, `tester`, `visual-regression-tester`,
    `web-conformity-checker`; and the harness skill set under
-   `artifacts/library/skills/` (`harness-report`, `harness-curator`) and the
-   harness agent set under `artifacts/library/agents/` (`harness-curator`).
+   `artifacts/library/skills/` (`harness-report`, `harness-curator`).
 7. `docs/layers.md` SHALL classify as `overlay`, at minimum, paths covering the
    categories named in spec 0012 R7:
    `crewrig.config.toml`, `config/ORGANIZATION.md`, `config/TOOLS.md`,

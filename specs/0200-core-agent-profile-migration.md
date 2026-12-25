@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1123
-version: 2.0.0
+version: 3.0.0
 ---
 
 # Migration of the core agent sources to capability profiles
@@ -248,7 +248,8 @@ and a need nothing evidences is not declared.
 **Decision 4 — `harness-curator` stays profile-less, deliberately.** It is
 the one agent source that never carried a tier, so there is nothing to
 translate; inventing one would be Decision 1's rejected re-tiering under
-another name. Keeping it profile-less also keeps a live witness in the tree
+another name. (The agent has since been retired, #2375; a build fixture is
+now the witness.) Keeping it profile-less also keeps a live witness in the tree
 for two merged requirements that would otherwise have none: spec 0195 R3
 (session-model inheritance for a source that declares nothing) and spec 0198
 R26 (byte-identity of a profile-less source's compiled outputs). A test that
@@ -349,10 +350,11 @@ integration guards.
    `context`, `speed`, `modalities` or `locality` axis, and no agent source
    SHALL declare a `tuning:` mapping. A later change MAY declare any of them
    on a source, and SHALL carry evidence for the value it declares.
-5. `artifacts/library/agents/harness-curator/AGENT.md` SHALL carry no
-   `metadata.model:` mapping after this change set, and SHALL remain the
-   tree's witness that a profile-less agent source keeps session-model
-   inheritance (requirement 3 of spec 0195).
+5. A test SHALL build a fixture agent that carries no `metadata.model:`
+   mapping, as the witness that a profile-less agent source keeps
+   session-model inheritance (requirement 3 of spec 0195) and that its
+   compiled outputs carry no model key and no guidance prose. The former
+   witness, the `harness-curator` agent, is retired (#2375).
 6. No component source outside `artifacts/core/agents/` SHALL acquire a
    `metadata.model:` mapping in this change set.
 7. No component source under `artifacts/core/` or `artifacts/library/` SHALL
@@ -409,9 +411,7 @@ integration guards.
     frontmatter fence and the body on the Gemini CLI target. Every compiled
     skill output and compiled command output SHALL likewise be
     byte-identical to its content at `723ad8f`.
-20. The four compiled outputs of `artifacts/library/agents/harness-curator/AGENT.md`
-    SHALL be byte-identical to their content at `723ad8f`, so that
-    requirement 26 of spec 0198 keeps a witness in the committed tree.
+20. **Removed** (the `harness-curator` agent is retired, see #2375).
 21. A build over the migrated tree SHALL emit, on its diagnostic stream, one
     guard-withheld note per migrated agent for the Claude Code target and
     one `unsupported-on-cli` drop record per migrated agent for the GitHub
@@ -421,8 +421,7 @@ integration guards.
     `metadata.provenance.version` by a MINOR increment in the same diff, per
     `AGENTS.md` → *Version Bump Convention*, an added profile being an
     additive metadata change.
-23. `artifacts/library/agents/harness-curator/AGENT.md` SHALL NOT be
-    modified and SHALL NOT bump its version.
+23. **Removed** (the `harness-curator` agent is retired, see #2375).
 24. `bash scripts/check-skill-versions.sh` SHALL pass on the change set, and
     `scripts/check-extension-version-bump.sh` SHALL be unaffected, no
     extension component source being touched.
@@ -474,7 +473,7 @@ integration guards.
     epic #1100 later moves those files, and that the move regenerates the
     same content at a different path rather than re-deciding any profile.
 35. `bash scripts/check-agent-profiles.sh` SHALL report every migrated
-    source clean, and SHALL report `harness-curator` clean.
+    source clean.
 36. The change set SHALL carry a test asserting that the committed compiled
     agent outputs equal what a fresh build produces from the sources and the
     mappings in force — the invariant that replaces requirement 26 of spec
@@ -523,14 +522,10 @@ And   .agents/agents/developer/AGENT.md carries the guidance prose naming
 **Scenario:** the profile-less source is untouched
 
 ```text
-Given artifacts/library/agents/harness-curator/AGENT.md declares no
-      capability profile
-When  the migration is applied and the build runs
-Then  that source carries no metadata.model mapping and its
-      metadata.provenance.version is unchanged
-And   its four compiled outputs are byte-identical to their content at
-      723ad8f
-And   bash scripts/check-agent-profiles.sh reports it clean
+Given a fixture agent source that declares no capability profile
+When  the build runs
+Then  its four compiled outputs carry no model key and no guidance prose
+And   the build prints no model note and no model drop record
 ```
 
 **Scenario:** the committed tree is derivable from its sources

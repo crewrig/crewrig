@@ -596,6 +596,19 @@ A copy in your home stays until you delete it: `agents/<name>.md` under `~/.clau
 `task install-workspace` or `link-workspace` before 7 June 2026. `task unlink-component TYPE=agents NAME=<name>`
 removes the latter, without checking for local edits.
 
+## The `harness-curator` agent was retired (#2375)
+
+The skill of the same name stays, and it holds the whole method. The next setup of each CLI removes the agent it had
+installed: `agents/harness-curator.md`, or the older directory `agents/harness-curator/`, under `~/.claude`, `~/.gemini`,
+`~/.copilot` or `~/.gemini/config`.
+
+- **Nothing is lost.** Setup first copies the file, edited or not, to `~/.crewrig/backups/<cli>/<timestamp>/` and prints
+  where. If that copy fails, setup stops and removes nothing.
+- **To keep an edited copy,** restore it under another file name and change its `name:` too. Under the old name, the next
+  setup moves it again.
+- **What setup leaves in place:** a file without CrewRig provenance, a link, or a directory that holds other files (it
+  prints one line), and an agent of that name that your `community` or `org` tier ships.
+
 ## Enabling GitLab release publishing (optional)
 
 A GitLab-hosted fork can publish extension releases the same way the

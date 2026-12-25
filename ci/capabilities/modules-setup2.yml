@@ -204,6 +204,8 @@ capabilities:
       - "scripts/lib/governance/git-run.ts"
       - "tests/e2e/lib/llm_judge.ts"
       - "scripts/tests/setup-home-backup.test.ts"
+      - "scripts/tests/setup-retired-agents-fixtures.ts"
+      - "scripts/tests/setup-retired-agents.test.ts"
       - "scripts/tests/setup-rule-digests.test.ts"
       - "scripts/tests/setup-rules-refresh-fixtures.ts"
       - "scripts/tests/setup-rules-refresh-personal.test.ts"
@@ -375,7 +377,10 @@ capabilities:
       - "scripts/tests/setup-steps-hooks-fixtures.ts" # gap
       - "scripts/tests/setup-steps-rules-fixtures.ts" # gap
       - "scripts/tests/setup-writer-stage-export.test.ts" # gap
+      - "scripts/tests/fixtures/build-components/entry-kit.ts" # gap
+      - "scripts/tests/fixtures/build-components/model-resolve-kit.ts" # gap
       - "scripts/tests/lib/build-fixture-tree.ts" # gap
+      - "scripts/tests/lib/build-sandbox.ts" # gap
       - "scripts/tests/lib/capability-path-scan.ts" # gap
       - "scripts/tests/lib/chroma-install-harness.ts" # gap
       - "scripts/tests/lib/ci-reference-fixtures.ts" # gap
@@ -390,6 +395,7 @@ capabilities:
       - "scripts/tests/lib/launcher-rig.ts" # gap
       - "scripts/tests/lib/mcp-member-rows.ts" # gap
       - "scripts/tests/lib/mcp-neutral-rig.ts" # gap
+      - "scripts/tests/lib/mutation-copy.ts" # gap
       - "scripts/tests/lib/org-checkout-steps.ts" # gap
       - "scripts/tests/lib/org-rig.ts" # gap
       - "scripts/tests/lib/org-toolchain.ts" # gap

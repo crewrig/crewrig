@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: INTERMEDIATE
 related-issue: 423
-version: 2.0.0
+version: 2.1.0
 ---
 
 # Spec 0053 — Antigravity CLI build pipeline target
@@ -128,7 +128,8 @@ and the Taskfile and assembly-verification test suite are updated to match.
    (requirement 26), and SHALL print `Migrated away: <path>` for each removal. When that
    directory holds anything else, the setup SHALL leave it and print a warning
    naming the path. The setup SHALL NOT touch any entry whose name is not that
-   of an agent installed in the same run. This rule is stated on its
+   of an agent installed in the same run, except a retired `library` agent,
+   which spec 0256 R48 handles. This rule is stated on its
    own and refines spec 0123 requirements 8 and 9: framework-installed content
    at the superseded location goes, content the framework did not install
    stays.
