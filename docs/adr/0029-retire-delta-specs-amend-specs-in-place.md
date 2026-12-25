@@ -28,3 +28,7 @@ Delta-specs are retired: a spec stays the single, self-contained source of truth
 - Let amendments stack on unfolded legacy deltas: rejected, because two sources of truth would coexist with no precedence rule (the version is read from the highest delta); fold-on-touch leaves one file per touched spec.
 - Give the folded base the lowest status of its files: rejected, because it regresses an `implemented` base, which `docs/spec-format.md` prohibits.
 - Exempt the REVIEW pass after an amendment from the pass cap: rejected, because it would hide in the implementation PR the cost the separate spec-PR used to show, and the existing coordinator decision beyond the cap already covers the exceptional case.
+
+## Amendment (2026-12-25, #2333): a base less advanced than its deltas
+
+The *Decision* asks every file of the id to carry the same `status`, which no flip can reach when requirements of the base itself have not shipped while some deltas are `implemented`. In that case the folded spec keeps the status of the base, and the trace records the status and the evidence of each delta. The status line of the base does not change, so no status regresses, and the rejection of "the lowest status of its files" stands: an `implemented` base is never lowered. The rule is in `docs/spec-format.md` → *Fold status rule*.
