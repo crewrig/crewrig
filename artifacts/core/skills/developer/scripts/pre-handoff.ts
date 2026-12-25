@@ -46,8 +46,9 @@ Findings (error unless stated):
   mode-lost        a file went from executable (100755) to a non-executable mode
   scope-empty      (warning, --only-scope) no changed file matches a --scope entry, but some were
                    left out: check that the --scope paths name your own files
-  scope-unmatched  (warning, --only-scope) a --scope entry matches no tracked or changed file: an
-                   absolute path, "." or a path relative to a subdirectory never matches
+  scope-unmatched  (warning, --only-scope) a --scope entry matches no tracked or changed file.
+                   Entries are read from the repository root: an absolute path or "." never
+                   matches, and a subdirectory-relative path names the root path of the same spelling
 
 data: {base, scope, changed: [{path, status}]}; with --only-scope also excluded: <n>, the number of
 changed files left out (changed lists the examined files only).
