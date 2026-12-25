@@ -2,7 +2,7 @@
 name: init-expertise
 description: "Creates a new expertise (role) file under config/expertise/ through a guided interview and a bundled scaffold script that derives the filename and refuses to overwrite. Use when an adopter wants a domain-expertise or persona profile for a role the catalog lacks, adds a role to config/expertise, or types /init-expertise. Trigger terms: new role file, expertise profile, persona, config/expertise, init expertise. Not for team profiles (init-team) or personal profiles."
 license: Apache-2.0
-compatibility: "Requires Node.js 24 (scripts run as node scripts/<name>.ts) and a host CLI with a structured-question tool (AskUserQuestion on Claude Code). Writes one Markdown file under config/."
+compatibility: "Requires Node.js 24 (scripts run as node <skill-dir>/scripts/<name>.ts) and a host CLI with a structured-question tool (AskUserQuestion on Claude Code). Writes one Markdown file under config/."
 allowed-tools:
   - Read
   - Write
@@ -12,7 +12,7 @@ user-invocable: true
 metadata:
   provenance:
     package: "crewrig"
-    version: "2.1.2"
+    version: "2.1.3"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -59,16 +59,17 @@ The file is the organization's own, so upstream sync never touches it.
 
 ## Scripts
 
-Run `node scripts/<name>.ts` from the skill directory; paths you pass stay relative to the
-repository root. Both scripts take `--json` and exit `0` (ok), `1` (finding), `2` (usage error) or
+Run each script from the repository root as `node <skill-dir>/scripts/<name>.ts`, `<skill-dir>`
+being this skill's base directory. The scripts take the current directory as the repository root and
+read the paths you pass from it. Both scripts take `--json` and exit `0` (ok), `1` (finding), `2` (usage error) or
 `3` (precondition failed: unreadable input, `--root` not a directory).
 
 | When | Command | Exit `1` means |
 |---|---|---|
-| After the name is known, and again after any rename | `node scripts/scaffold-config-file.ts --kind expertise --name "<role name>" --json` | Never used here. Read `data.file` and `data.exists`. |
-| To show the draft, then to save it | `node scripts/scaffold-config-file.ts --kind expertise --answers <answers.json> --dry-run` (draft in `data.content`), then the same without `--dry-run` | `target-exists`: the file exists and was not written. Any other rule names an answers field to fix. |
-| After saving | `node scripts/lint-config-file.ts --kind expertise <path>` | A section is missing, out of order, empty or still a placeholder. Fix the answers and write again with `--force`, which is allowed here because this run created the file. |
+| After the name is known, and again after any rename | `node <skill-dir>/scripts/scaffold-config-file.ts --kind expertise --name "<role name>" --json` | Never used here. Read `data.file` and `data.exists`. |
+| To show the draft, then to save it | `node <skill-dir>/scripts/scaffold-config-file.ts --kind expertise --answers <answers.json> --dry-run` (draft in `data.content`), then the same without `--dry-run` | `target-exists`: the file exists and was not written. Any other rule names an answers field to fix. |
+| After saving | `node <skill-dir>/scripts/lint-config-file.ts --kind expertise <path>` | A section is missing, out of order, empty or still a placeholder. Fix the answers and write again with `--force`, which is allowed here because this run created the file. |
 
 Add `--force` to the save command only after the user has chosen to overwrite. Add `--root <dir>`
 when the repository root is not the current directory. The answers file is JSON; the field list is
-in `node scripts/scaffold-config-file.ts --help`.
+in `node <skill-dir>/scripts/scaffold-config-file.ts --help`.

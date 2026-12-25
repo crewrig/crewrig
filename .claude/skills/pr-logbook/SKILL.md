@@ -2,7 +2,7 @@
 name: pr-logbook
 description: "Composes PR titles and bodies, logbook entries and a PR's squash-merge message, and marks a spec implemented in its PR. Use when opening or updating a PR, logging to an issue, writing a PR squash-merge message, or flipping a spec to implemented. Not for local commit messages."
 license: Apache-2.0
-compatibility: "Requires Node.js 24 (scripts run as node scripts/<name>.ts), git, and the forge CLI (gh for GitHub, glab for GitLab, tea for Gitea)."
+compatibility: "Requires Node.js 24 (scripts run as node <skill-dir>/scripts/<name>.ts), git, and the forge CLI (gh for GitHub, glab for GitLab, tea for Gitea)."
 allowed-tools:
   - Read
   - Bash
@@ -10,7 +10,7 @@ user-invocable: true
 metadata:
   provenance:
     package: "crewrig"
-    version: "1.9.1"
+    version: "1.9.2"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -24,18 +24,19 @@ checks live in bundled scripts; you supply the judgement.
 
 ## Scripts
 
-Run `node <skill-dir>/scripts/<name>.ts` from wherever the input files are;
-paths you pass stay relative to your current directory. Each takes `--json` for a machine-readable
+Run `node <skill-dir>/scripts/<name>.ts` from the repository root, `<skill-dir>`
+being this skill's base directory; paths you pass stay relative to your current
+directory. Each takes `--json` for a machine-readable
 result and exits `0` (ok), `1` (finding), `2` (usage error) or `3`
 (precondition failed). Conventions shared by all scripts are in
 [`references/script-contract.md`](references/script-contract.md).
 
 | When | Command | Exit `1` means |
 |---|---|---|
-| After drafting a title and body, before opening or editing the PR | `node scripts/lint-pr-body.ts --title-file <file> --body-file <file>` (add `--title-style gitmoji` when the project uses Gitmoji; `--template <file>` when it has its own body template) | A rule is broken: title over 70 characters or ending in a period, a missing, duplicated or misordered section, an empty preamble, or a CI skip directive. Fix the draft and rerun until clean. |
-| After drafting a PR body or a logbook entry, before posting it | `node scripts/check-references.ts --body-file <file> --base <remote>/<default branch>`, run from the repository with the change's branch checked out (use the local default branch when there is no remote) | A code reference names nothing the repository holds at the head or the base: a path, an identifier or a commit, or a task, make or npm run target. Replace each by the real name, found with a command, or remove it with the claim it supports, then rerun until clean. |
-| Before writing the logbook entry | `node scripts/resolve-logbook-target.ts --body-file <file>` | Never used. Read `data.mode`: `feature-issue` means comment on `data.issue`; `standalone` means create a logbook issue with the `logbook` label. |
-| When the PR implements a spec, before it merges | `node scripts/flip-spec-status.ts <spec-file>` (use `--dry-run` to preview) | The spec has a status other than `approved` or `implemented`. Stop and tell the orchestrator; do not edit the status by hand. |
+| After drafting a title and body, before opening or editing the PR | `node <skill-dir>/scripts/lint-pr-body.ts --title-file <file> --body-file <file>` (add `--title-style gitmoji` when the project uses Gitmoji; `--template <file>` when it has its own body template) | A rule is broken: title over 70 characters or ending in a period, a missing, duplicated or misordered section, an empty preamble, or a CI skip directive. Fix the draft and rerun until clean. |
+| After drafting a PR body or a logbook entry, before posting it | `node <skill-dir>/scripts/check-references.ts --body-file <file> --base <remote>/<default branch>`, run from the repository with the change's branch checked out (use the local default branch when there is no remote) | A code reference names nothing the repository holds at the head or the base: a path, an identifier or a commit, or a task, make or npm run target. Replace each by the real name, found with a command, or remove it with the claim it supports, then rerun until clean. |
+| Before writing the logbook entry | `node <skill-dir>/scripts/resolve-logbook-target.ts --body-file <file>` | Never used. Read `data.mode`: `feature-issue` means comment on `data.issue`; `standalone` means create a logbook issue with the `logbook` label. |
+| When the PR implements a spec, before it merges | `node <skill-dir>/scripts/flip-spec-status.ts <spec-file>` (use `--dry-run` to preview) | The spec has a status other than `approved` or `implemented`. Stop and tell the orchestrator; do not edit the status by hand. |
 
 Exit `2` or `3` means the call or the environment is wrong, not the draft.
 Fix the invocation; do not work around it by skipping the script.
@@ -202,9 +203,9 @@ Every technical claim (file counts, line counts, assertion lists, pass
 deltas, exit codes, CI step names, invariants such as "idempotent") needs a
 verifiable source: a path with line range, a command output, or a sentence
 from your brief. Without one, write "see diff" or omit it; never estimate.
-Re-read the draft once before returning and strip any number or invariant
-you cannot trace, since a fabricated claim that reaches a reviewer is
-costly.
+`check-references.ts` covers code references
+only, so cut any figure or invariant you cannot trace: a fabricated claim that
+reaches a reviewer is costly.
 
 ## Output hygiene
 

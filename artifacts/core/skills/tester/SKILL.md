@@ -3,12 +3,12 @@ name: tester
 description: "Writes high-signal tests and plans test strategy: a regression test for a bug fix verified failing-then-passing, the priority edge cases of a behaviour, integration tests against real dependencies, and the check that a tool is really unavailable before a test is skipped. Use when asked to write tests, add a regression test, plan a test strategy, enumerate edge cases, review whether a change has adequate coverage, or decide whether to skip a test for a missing tool. Not for web end-to-end tests with Playwright or RobotFramework or accessibility scans (a project that needs them supplies its own web testing components), for fixing the code under test (developer), or for reviewing a pull request (pr-reviewer)."
 type: skill
 license: Apache-2.0
-compatibility: "Requires Node.js 24 (the script runs as node scripts/probe-tool.ts) and the project's own test runner."
+compatibility: "Requires Node.js 24 (the script runs as node <skill-dir>/scripts/probe-tool.ts) and the project's own test runner."
 metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "1.3.1"
+    version: "1.3.2"
 claude:
   allowed-tools:
     - Read
@@ -110,10 +110,11 @@ A test skipped because a tool, binary, subcommand or service is
 than anyone's memory of them, so a skip rationale resting on a guess gets
 the test attempted again later at the user's expense.
 
-Before declaring the skip, run the probe:
+Before declaring the skip, run the probe from the repository root (`<skill-dir>` is this skill's base
+directory):
 
 ```sh
-node scripts/probe-tool.ts <tool> [<subcommand>] [--timeout <seconds>] [--json]
+node <skill-dir>/scripts/probe-tool.ts <tool> [<subcommand>] [--timeout <seconds>] [--json]
 ```
 
 It runs the tool's help flag, then its version flag, directly and not

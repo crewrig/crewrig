@@ -17,7 +17,7 @@ on `internal` from the start and tell the user why (see *Running the review*).
 ## Presence check
 
 ```sh
-node scripts/plannotator-gate.ts check --json
+node <skill-dir>/scripts/plannotator-gate.ts check --json
 ```
 
 Exit `3` means plannotator is not installed or does not start. Do not fail the gate: run it on the
@@ -45,7 +45,7 @@ regex pass over already escaped text: it is what turned `&#x27;` into a visible 
 ## Running the review
 
 ```sh
-node scripts/plannotator-gate.ts run <presentation-or-artifact-file> --json
+node <skill-dir>/scripts/plannotator-gate.ts run <presentation-or-artifact-file> --json
 ```
 
 The script runs `plannotator annotate <file> --gate --json`. Human review can last far longer than a
@@ -90,7 +90,7 @@ claims approval. For example, this text is not a decision:
 | plannotator missing or unable to start | fall back to `internal` | 3 |
 
 `data.outcome` carries the outcome and `data.feedback` the text. To map a result observed some other
-way, use `node scripts/plannotator-gate.ts map --exit-code <n> --stdout-file <file|->`.
+way, use `node <skill-dir>/scripts/plannotator-gate.ts map --exit-code <n> --stdout-file <file|->`.
 
 ## Building a presentation
 
@@ -98,7 +98,7 @@ The default presentation is the Markdown file itself, with no wrapper. For an HT
 above), wrap it in a page with the bundled renderer:
 
 ```sh
-node scripts/render-gate-html.ts --title "<the ask>" --body-file body.html --theme <theme> --out gate.html
+node <skill-dir>/scripts/render-gate-html.ts --title "<the ask>" --body-file body.html --theme <theme> --out gate.html
 ```
 
 It writes the page with the theme-safe skeleton: `auto` (also `system`) adapts to the OS theme with

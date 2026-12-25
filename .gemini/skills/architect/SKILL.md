@@ -6,7 +6,7 @@ compatibility: "Requires Node >= 24 (scripts/measure-span.ts is a TypeScript fil
 metadata:
   provenance:
     package: "crewrig"
-    version: "2.0.2"
+    version: "2.0.3"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -51,7 +51,7 @@ The build script is `scripts/build-components.ts`; it exists only in the CrewRig
 
 When a plan claims to bring something under a size, byte or token budget by moving, trimming or rewriting content, every savings figure comes from a measurement of the exact span, taken before the figure goes into the plan. Line counts and prose heuristics are not measurements, and a figure that is only a scoping estimate is labelled as one.
 
-Run `node scripts/measure-span.ts <file> <first>-<last>... --current <bytes> --budget <bytes> --margin <bytes>` on the spans to move: it prints the exact bytes of each range, the total, the projected size and the margin. Exit `0` means the margin clears the threshold you set; exit `1` means a finding, either over budget or a margin thinner than the threshold, so add headroom (another candidate span) or flag the risk in the plan; exit `2` is a usage mistake; exit `3` means the file is unreadable or a range goes past its last line. State the threshold in the plan: a plan that lands 3 bytes under budget has no room for the next edit.
+Run `node <skill-dir>/scripts/measure-span.ts <file> <first>-<last>... --current <bytes> --budget <bytes> --margin <bytes>` on the spans to move: it prints the exact bytes of each range, the total, the projected size and the margin. Exit `0` means the margin clears the threshold you set; exit `1` means a finding, either over budget or a margin thinner than the threshold, so add headroom (another candidate span) or flag the risk in the plan; exit `2` is a usage mistake; exit `3` means the file is unreadable or a range goes past its last line. `<skill-dir>` is this skill's base directory; run the command from the repository root. State the threshold in the plan: a plan that lands 3 bytes under budget has no room for the next edit.
 
 ### 5. Output formats
 
@@ -65,7 +65,7 @@ The layout and numbering of an ADR come from the `doc-writer` skill: its `new-ad
 
 ### 6. Briefing sub-agents
 
-When delegating a focused task (tester, security, doc-writer) put the call-graph context of each file in the brief: the entry points that invoke it in production, the sibling scripts that share its lifecycle (pre-checks, cleanup, idempotency guards) and the preconditions the harness provides without enforcing them. Copy the relevant blast-radius rows verbatim. A brief that names one file in isolation produces false positives, such as a missing guard that an upstream sibling already provides; that is a brief defect, not a sub-agent defect.
+A brief for another agent (tester, security, doc-writer) carries the call-graph context of each file: the entry points that invoke it in production, the sibling scripts that share its lifecycle (pre-checks, cleanup, idempotency guards) and the preconditions the harness provides without enforcing them. Copy the relevant blast-radius rows verbatim. A brief that names one file in isolation produces false positives, such as a missing guard that an upstream sibling already provides; that is a brief defect, not a sub-agent defect. When you cannot start an agent yourself, put that brief in your final reply for your caller to pass on.
 
 ## Grounding discipline
 
@@ -77,10 +77,14 @@ Read `references/shared-finding-class-taxonomy.md`. When this skill reviews a pl
 
 ## Reviewer seat
 
-Plan and spec reviews are seated: every pass is attributed to one seat, carries a `seat:` line and, from its second pass, reads a bounded scope (`docs/reviewer-seat.md`). Two facts are specific to this skill:
+Plan and spec reviews are seated: every pass is attributed to one seat, carries a `seat:` line and, from its second pass, reads a bounded scope. Two facts are specific to this skill:
 
 - **Plan reviewer** (`plan/<ticket>`): the `seat:` line goes right after the `### Verdict: …` line; identifiers are `v<N>-F<M>`; from pass two the verdict opens with a traceability audit of every prior identifier; plan `v2` and later are posted as deltas with a cumulative table.
 - **Spec reviewer** (`specs/<ticket>`): identifiers are `s<N>-F<M>`, where `<N>` counts the seat's passes across every artifact; a fresh spec pull request is a replaced artifact, examined in full while every prior finding is still audited.
+
+<!-- crewrig-repo-only:start -->
+CrewRig repository only: the full seat contract is `docs/reviewer-seat.md`.
+<!-- crewrig-repo-only:end -->
 
 A plan or verdict comment stays within 12288 bytes: check it with `wc -c < comment.md`, and where the `pr-reviewer` skill is installed also with its `check-comment-size.ts` script. Check the verdict's format with the `lint-verdict.ts` script of the `pr-reviewer` skill, run as `node <that skill's scripts directory>/lint-verdict.ts --surface plan --transport plan --ordinal <N> [--prior-ids <ids>] <file>`: exit `1` lists malformed tags, identifiers or a misplaced seat line to fix before posting.
 

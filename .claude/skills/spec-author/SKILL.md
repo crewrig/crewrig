@@ -2,7 +2,7 @@
 name: spec-author
 description: "Qualifies a ticket's intent and drafts one specification file under specs/ (frontmatter, Intent, Requirements, Scenarios, Out of scope, Open questions), or amends an existing spec in place for a spec-class review finding, with a bundled script that secures the spec id first. Use when a non-trivial ticket needs a spec before planning, or the user asks to write, draft or specify a feature, requirements or Given/When/Then scenarios, or to amend a spec. Not for implementation plans, ADRs, PR descriptions or commit messages."
 license: Apache-2.0
-compatibility: "Requires Node.js 24 (scripts run as node scripts/<name>.ts) and git. In the CrewRig repository the script wraps scripts/ticket-pickup.ts and scripts/reserve-spec-id.ts; elsewhere it falls back to a manual id."
+compatibility: "Requires Node.js 24 (scripts run as node <skill-dir>/scripts/<name>.ts) and git. In the CrewRig repository the script wraps scripts/ticket-pickup.ts and scripts/reserve-spec-id.ts; elsewhere it falls back to a manual id."
 allowed-tools:
   - Read
   - Glob
@@ -12,7 +12,7 @@ user-invocable: true
 metadata:
   provenance:
     package: "crewrig"
-    version: "2.0.1"
+    version: "2.0.2"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -94,9 +94,11 @@ implementation branch's worktree and edit the base spec
 `specs/<NNNN>-<slug>.md`. You create no file, no branch and no spec-PR: a
 delta-spec is retired (ADR-0029; `docs/spec-format.md` → *Amending a spec*).
 
-1. **Ownership.** In the CrewRig repository run `task -x ticket-pickup -- --issue <N>`
-   and stop on any non-zero exit; elsewhere read the issue's assignees and stop
-   if someone else owns it.
+1. **Ownership.** Read the issue's assignees and stop if someone else owns it.
+   <!-- crewrig-repo-only:start -->
+   CrewRig repository only: run `task -x ticket-pickup -- --issue <N>` for this
+   check and stop on any non-zero exit.
+   <!-- crewrig-repo-only:end -->
 2. **Ground.** Read `references/pre-write-grounding.md` → *Volatile figures and
    carried-over content* (its amend-mode paragraph) before editing.
 3. **Classify.** Choose the bump. `PATCH`: a clarification, a wording fix, an
@@ -112,10 +114,13 @@ delta-spec is retired (ADR-0029; `docs/spec-format.md` → *Amending a spec*).
    Never reuse or renumber a requirement id: a removed requirement becomes a
    tombstone line in its numbering style, and a new one takes the next free
    number. Set `version` strictly higher, in the same edit.
-6. **Self-check.** Run `task spec:lint -- specs/<NNNN>-<slug>.md`. The linter
-   rejects a missing version bump, a removed number left as a gap and an unfolded
-   legacy delta. Then check the null case of each changed
-   requirement (*Self-check on every requirement*).
+6. **Self-check.** Confirm that the version moved up, that no requirement number
+   left a gap and that no legacy delta stays unfolded. Then check the null case
+   of each changed requirement (*Self-check on every requirement*).
+   <!-- crewrig-repo-only:start -->
+   CrewRig repository only: `task spec:lint -- specs/<NNNN>-<slug>.md` checks the
+   first three.
+   <!-- crewrig-repo-only:end -->
 7. **Report.** Return the amendment report: the trace block of
    `references/output-contract.md` → *Amend mode*. The orchestrator posts it on
    the logbook issue. A shared-contract amendment waits for the gate of
@@ -141,15 +146,11 @@ leaves the implementer to guess the legal route.
 
 ## Review findings
 
-You take part in the review loop at both ends. See
-`references/shared-finding-class-taxonomy.md` for the `class:` tag rule.
+See `references/shared-finding-class-taxonomy.md` for the `class:` tag rule.
 
-- **As reviewer** of a new spec's spec-PR, every finding carries one `class:`
-  tag, and the pass runs on the `specs/<ticket>` seat described in
-  `docs/reviewer-seat.md` (the `seat:` line, `s<N>-F<M>` identifiers). A fresh
-  spec PR is a replaced artifact: examine it in full. An amendment is reviewed
-  inside its implementation PR, on the `review` seat.
-- **As the target** of a `spec` finding, amend the spec in place (*Amend mode*).
+- A spec-PR is reviewed by a cold `pr-reviewer`, not by this skill. An amendment
+  is reviewed inside its implementation PR.
+- As the target of a `spec` finding, amend the spec in place (*Amend mode*).
 
 ## Friction
 

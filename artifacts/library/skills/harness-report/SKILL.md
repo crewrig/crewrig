@@ -8,7 +8,7 @@ metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "2.1.3"
+    version: "2.1.4"
 claude:
   allowed-tools:
     - Read
@@ -24,7 +24,7 @@ right offender, build a valid payload, file it, and go back to the task.
 
 ## Recognition signals
 
-Tag before resuming work, not when convenient: a tag costs seconds, a lost signal is lost for good.
+Tag before resuming work: a tag costs seconds.
 
 - **User pushback:** the user contests, corrects or reverts what you just did, or restates the same intent
   because your answer missed.
@@ -47,16 +47,18 @@ Build the payload with the flags `resolve` printed. Read `references/provenance-
 `resolve` exits `1`, when its flags leave a field empty, or when you must choose a value (`canonical`,
 `feedback`, `severity`, `subcategory`) that no flag supplies:
 
+`<skill-dir>` is this skill's base directory; run the script from the repository root.
+
 ```sh
-node scripts/friction.ts resolve <offender path> [--hook <id> | --server <name>]
-node scripts/friction.ts build --title "<one line>" --room <room> --writer-agent <your id> \
+node <skill-dir>/scripts/friction.ts resolve <offender path> [--hook <id> | --server <name>]
+node <skill-dir>/scripts/friction.ts build --title "<one line>" --room <room> --writer-agent <your id> \
   --evidence "<commit>:<path>:<line>" [--package <name> --extension <name> --version <semver>] \
   [--canonical <repo url>] [--feedback <repo url>] [--severity low|med|high] \
   [--subcategory <anchor>] [--suggestion "<fix idea>"]
 ```
 
 `build` prints the payload on stdout. Exit `0` is a valid payload, `1` an error finding whose message states
-the fix, `2` a usage error. Use `node scripts/friction.ts validate <file|->` for a payload written by hand.
+the fix, `2` a usage error. Use `node <skill-dir>/scripts/friction.ts validate <file|->` for a payload written by hand.
 
 ## Step 3: file it
 

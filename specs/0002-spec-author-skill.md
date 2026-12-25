@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 168
-version: 3.0.0
+version: 4.0.0
 ---
 
 # `spec-author` skill
@@ -36,10 +36,11 @@ that the rest of the lifecycle can consume without rework.
    `INTERMEDIATE`, `MINIMAL`, and `AUTO`, and SHALL select the mode in
    priority order: explicit invocation flag, parent ticket's declared
    mode, framework default `INTERMEDIATE`.
-4. The skill MUST conduct a mode-keyed interview: zero questions in
-   `AUTO`, three questions in `MINIMAL`, six questions in
-   `INTERMEDIATE`, and `INTERMEDIATE` plus per-section sign-off in
-   `FULL`.
+4. The skill MUST conduct a mode-keyed interview that asks only what the
+   ticket leaves open: no question in `AUTO`, at most three in `MINIMAL`,
+   at most six in `INTERMEDIATE` (the open-questions review counts once,
+   however many items it covers), and `INTERMEDIATE` plus per-section
+   sign-off in `FULL`.
 5. The skill SHALL emit or amend exactly one Markdown file per invocation:
    `/specs/<NNNN>-<slug>.md` for an original spec, or, when a parent spec
    for the ticket already exists, that parent spec amended in place (amend

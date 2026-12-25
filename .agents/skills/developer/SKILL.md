@@ -6,7 +6,7 @@ compatibility: "Requires Node.js 24 (the bundled script runs as node <skill-base
 metadata:
   provenance:
     package: "crewrig"
-    version: "1.4.0"
+    version: "1.4.1"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -32,14 +32,17 @@ the change touches auth, secrets, crypto, or external input handling.
 
 ### 1. Branch setup
 
-Cut the branch from the remote ref, after a fetch:
+If you are already on the ticket's branch (a spawned developer usually is), do
+not cut one. Otherwise cut it from the remote ref, after a fetch:
 
 ```sh
 git fetch origin
 git checkout -b <branch-name> origin/main
 ```
 
-A local `main` can be behind `origin/main`. A branch cut from it misses
+Where the project's rules require a worktree, use
+`git worktree add -b <branch-name> <dir> origin/<base>` instead of the second
+command. A local `main` can be behind `origin/main`. A branch cut from it misses
 recently merged work and costs a rebase round-trip later.
 
 ### 2. Read before writing
@@ -120,12 +123,10 @@ script cannot see it. After such a push, check
 
 ### 5. Parallelisable work
 
-When a task decomposes into independent subtasks (the same fix in
-several files), run them concurrently rather than serially. State the
-decomposition in one line, then dispatch.
-
-Two subtasks that share a file or a contract are not independent:
-serialize them.
+When a task splits into independent edits (the same fix in several files),
+state the split in one line and do them together: batch the tool calls in one
+turn, or delegate when you can start an agent. Two subtasks that share a file
+or a contract are not independent: serialise them.
 
 ## Output expectations
 

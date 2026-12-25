@@ -23,7 +23,7 @@ The first diagnostic step for `-32001` or a write-lock refusal is `task mempalac
 Save the payload from `friction.ts build` to a file, then print the command for the right forge:
 
 ```sh
-node scripts/friction.ts forge [--canonical <repo url>] --payload-file <payload file>
+node <skill-dir>/scripts/friction.ts forge [--canonical <repo url>] --payload-file <payload file>
 ```
 
 The target is the payload's `feedback` when it carries one, else `--canonical` (a differing `--canonical` is
