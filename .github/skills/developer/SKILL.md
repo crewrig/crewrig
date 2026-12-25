@@ -2,7 +2,7 @@
 name: developer
 description: "Implements a code change with the smallest correct diff: fixes a bug, refactors a bounded piece of code or makes a small change in one or a few files, then reviews its own diff before reporting done. Use when asked to implement, fix, modify, refactor, rename or change code that stays inside existing contracts, or when re-spawned to fix the findings of a review pass (review brief, tech-class findings). Not for designing a new abstraction or changing a shared contract (architect), writing tests or test plans (tester), reviewing a pull request (pr-reviewer) or writing documentation (doc-writer)."
 license: Apache-2.0
-compatibility: "Requires Node.js 24 (the bundled script runs as node <skill-base-dir>/scripts/pre-handoff.ts) and git."
+compatibility: "Requires Node.js 24 (the bundled script runs as node <skill-dir>/scripts/pre-handoff.ts) and git."
 metadata:
   provenance:
     package: "crewrig"
@@ -87,13 +87,13 @@ report. A verification you did not do must not be claimed.
 #### `scripts/pre-handoff.ts`
 
 The script is bundled in the `scripts/` directory of this skill, next to this
-`SKILL.md`: `<skill-base-dir>` below is that directory (the one the harness
+`SKILL.md`: `<skill-dir>` below is that directory (the one the harness
 gives as the skill's base directory). It is not at the repository root, so a
 bare `scripts/pre-handoff.ts` fails with `MODULE_NOT_FOUND`. Run it last, from
 the repository, before the report, with the full path:
 
 ```sh
-node <skill-base-dir>/scripts/pre-handoff.ts --scope <path-or-glob> [--scope ...] [--base <ref> | --since <ref>] [--json]
+node <skill-dir>/scripts/pre-handoff.ts --scope <path-or-glob> [--scope ...] [--base <ref> | --since <ref>] [--json]
 ```
 
 `--scope` lists the paths the task covers. `--base` defaults to `HEAD`,
