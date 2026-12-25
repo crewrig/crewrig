@@ -16,6 +16,7 @@ import { parse } from "../yq-accessors/index.ts";
 import { entriesOf } from "./entries.ts";
 import { closureOfEntries, createEdgeContext, parseOverrides } from "./gap-classes.ts";
 import {
+  type Analysis,
   type Base,
   DECLARATIONS_FILE,
   OVERRIDE_FILE,
@@ -131,6 +132,14 @@ export function closuresOf(repo: string): Map<string, string[]> {
   );
 }
 
+/** The summary line of an analysis: its plan, and the uncovered and unneeded paths its units hold (the counts of the check). */
+function summaryLine(a: Analysis): string {
+  const members = a.units.flatMap((u) => u.check.members);
+  const uncovered = members.reduce((n, m) => n + m.missing, 0);
+  const unneeded = members.reduce((n, m) => n + m.unneeded, 0);
+  return summaryOf(a.plan, uncovered, unneeded);
+}
+
 /** The gap listing of the repository at `repo`: prints the summary, and checks, writes, replans or explains the paths. */
 export function runGapGlobs(repo: string, req: GapRequest): number {
   try {
@@ -164,15 +173,12 @@ export function runGapGlobs(repo: string, req: GapRequest): number {
       const doc = readOr(repo, DOC_FILE);
       if (doc === undefined) throw new Error(`${DOC_FILE}: cannot be read`);
       fs.writeFileSync(path.join(repo, DOC_FILE), spliceLedger(doc, b.ledger));
-      process.stdout.write(`${PREFIX}: ${summaryOf(b.plan, 0, 0)}\n`);
+      process.stdout.write(`${PREFIX}: ${summaryLine(b)}\n`);
       return 0;
     }
     const findings: string[] = [...a.findings];
     const pathFindings = a.units.flatMap((u) => findingLines(u.check));
-    const members = a.units.flatMap((u) => u.check.members);
-    const uncovered = members.reduce((n, m) => n + m.missing, 0);
-    const unneeded = members.reduce((n, m) => n + m.unneeded, 0);
-    process.stdout.write(`${PREFIX}: ${summaryOf(a.plan, uncovered, unneeded)}\n`);
+    process.stdout.write(`${PREFIX}: ${summaryLine(a)}\n`);
     if (req.mode === "print") {
       for (const f of findings) process.stderr.write(`test-select-replay: ${f}\n`);
       return findings.length > 0 ? 1 : 0;

@@ -504,6 +504,11 @@ test("--write --replan <capability> succeeds while another unit has a path findi
 
   const r = run(repo, "--write", "--replan", "lin-a");
   assert.equal(r.status, 0, r.err);
+  assert.match(
+    r.out,
+    /uncovered paths 0; unneeded generated paths 1;/,
+    "the summary counts the finding that the other unit keeps",
+  );
   assert.deepEqual(markedOf(read(repo, CAPS), "lin-a").sort(), [
     "scripts/lib/a.ts",
     "scripts/lib/shared.ts",
