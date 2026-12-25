@@ -223,8 +223,9 @@ implementing commit when one is found, with a `Verdict` of `flip-implemented`
 report only; the flip stays a manual `flip-spec-status.ts` commit, and the
 ambiguous cases still need a human reading of the shipped artifact.
 
-If the evidence cannot be established, or the content was abandoned, the
-amendment is escalated to the user in every interaction mode. The user either
+Two cases are escalated to the user in every interaction mode: content that was
+abandoned, and a delta that the base is ahead of and whose evidence cannot be
+established. A base that is behind its deltas is not one of them. The user either
 confirms that the content is abandoned, in which case the fold drops it as a
 removal and tombstones its requirement ids, or keeps the amendment waiting. A
 fold never lowers a status: apart from the flips, the status line of the base does
