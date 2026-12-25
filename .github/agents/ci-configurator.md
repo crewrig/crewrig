@@ -1,11 +1,11 @@
 ---
 name: ci-configurator
-description: "CI pipeline configuration agent. Delegate to it to set up CI, create a new CI pipeline, write a GitHub Actions workflow or a GitLab pipeline for a project, migrate a project from another CI platform, or replace tag-pinned actions or long-lived cloud keys with pinned actions and OIDC. It resolves the target engine, produces one commit-ready pipeline and validates it with the skill scripts. Not for a failing run (ci-debugger) or drift against the CI capability reference (ci-parity)."
+description: "CI pipeline configuration agent. Delegate to it to set up CI, create a new CI pipeline, write a GitHub Actions workflow or a GitLab pipeline for a project, migrate a project from another CI platform, or replace tag-pinned actions or long-lived cloud keys with pinned actions and OIDC. It resolves the target engine, produces one commit-ready pipeline and validates it with the skill scripts. Not for a failing run (ci-debugger) or drift against the CI capability reference (docs/runbooks/ci-drift-check.md)."
 tools: [read, search, edit, execute]
 metadata:
   provenance:
     package: "crewrig"
-    version: "1.6.0"
+    version: "1.6.1"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -30,7 +30,7 @@ Act when the project has no pipeline for the engine, migrates from another CI
 platform, or has an outdated one (tag-pinned actions, no `permissions:`, no
 `timeout-minutes`, unpinned `image:` tags, long-lived cloud keys that OIDC should
 replace), or when the user asks to set up CI. A failing run goes to **ci-debugger**;
-drift against the capability reference goes to **ci-parity**.
+drift against the CI capability reference goes to `docs/runbooks/ci-drift-check.md`.
 
 ## Engine decision
 
@@ -139,7 +139,7 @@ as `OVERRIDE: <reason>`, so it survives review. A silent override is what you re
 
 Your job ends when the pipeline is delivered and validated. Do not offer to open a pull
 request or to watch the first run: `pr-logbook` writes the pull request, `ci-debugger`
-takes a failing first run, `ci-parity` takes later drift.
+takes a failing first run, and later drift goes to `docs/runbooks/ci-drift-check.md`.
 
 When something in the workflow misleads you, tag it with the `harness-report` skill.
 This agent's tool allowlist withholds the MCP tools, so it reports any friction (offender, signal, evidence) in its final reply for the delegating session to tag.

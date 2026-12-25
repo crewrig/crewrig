@@ -595,7 +595,6 @@ const R34_EXCLUDED: readonly string[] = [
   "architect",
   "ci-configurator",
   "ci-debugger",
-  "ci-parity",
   "developer",
   "doc-writer",
   "github-actions",

@@ -221,7 +221,7 @@ describe("the Claude form (R18)", () => {
 });
 
 describe("real sources", () => {
-  test("the corpus is found", () => assert.ok(realSources.length > 27, String(realSources.length)));
+  test("the corpus is found", () => assert.ok(realSources.length > 26, String(realSources.length)));
   for (const file of realSources)
     test(`${path.relative(REPO, file)}: the six functions agree with one another`, () => {
       const fm = extractFrontmatter(file);

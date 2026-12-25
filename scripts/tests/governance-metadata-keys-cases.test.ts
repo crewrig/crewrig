@@ -4,9 +4,10 @@
 // stderr, the OK line on stdout; the streams are never merged. The entry loads js-yaml from
 // the checkout's own node_modules.
 //
-// S3's literal 28 is a forcing function: update it when a governed source is legitimately added
+// S3's literal 27 is a forcing function: update it when a governed source is legitimately added
 // or removed (#2569 removed doc-writer, 30 before; #2577 removed spec-author, 29 before; #2591 added
-// org-authoring, 28 before; #2375 removed harness-curator, 29 before).
+// org-authoring, 28 before; #2375 removed harness-curator, 29 before; #2375 removed ci-parity, 28
+// before).
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -191,10 +192,10 @@ describe("S4 — metadata.tools on agents only, and the rule of R17 as amended (
 });
 
 describe("S3 — default glob over the real checkout, and prerequisite failure", () => {
-  test("S3 default glob: no arguments reports 28 sources, clean", () => {
+  test("S3 default glob: no arguments reports 27 sources, clean", () => {
     const r = runEntry(ENTRY, { env: { CREWRIG_REPO_DIR: undefined } });
     assert.equal(r.status, 0, r.stderr);
-    assert.match(r.stdout, /^OK: 28 source\(s\) checked/m);
+    assert.match(r.stdout, /^OK: 27 source\(s\) checked/m);
   });
 
   test("S3 exit 2: a named argument that does not exist is a prerequisite failure", () => {

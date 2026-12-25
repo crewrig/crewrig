@@ -44,7 +44,7 @@ const readText = (name: string, text: string): Profile => {
 describe("profileRead on the real core agent sources", () => {
   const agentsDir = path.join(REPO, "artifacts", "core", "agents");
   const agents = fs.readdirSync(agentsDir).sort();
-  test("there are core agents to read", () => assert.ok(agents.length >= 9));
+  test("there are core agents to read", () => assert.ok(agents.length >= 8));
 
   for (const agent of agents) {
     test(`${agent}: a profile is present with an intelligence rung from the ladder`, () => {
