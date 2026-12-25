@@ -96,11 +96,14 @@ capabilities:
       - "scripts/lib/framework-release/vendor.ts" # gap
       - "scripts/lib/setup/chroma-install.ts" # gap
       - "scripts/lib/setup/org-mcp-claude-argv.ts" # gap
+      - "scripts/lib/skill-evals/model.ts" # gap
+      - "scripts/lib/skill-evals/settings.ts" # gap
       - "scripts/lib/usage-price/store.js" # gap
       - "scripts/lib/worktree-claim/gate.ts" # gap
       - "scripts/tests/rules-split-ab-budget.test.ts" # gap
       - "scripts/tests/rules-split-ab-criteria.test.ts" # gap
       - "scripts/tests/rules-split-ab-exec.test.ts" # gap
+      - "scripts/tests/rules-split-ab-model.test.ts" # gap
       - "scripts/tests/rules-split-ab-orchestrate.test.ts" # gap
       - "scripts/tests/rules-split-ab-report.test.ts" # gap
       - "scripts/tests/rules-split-ab-rescore.test.ts" # gap

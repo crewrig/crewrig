@@ -79,7 +79,7 @@ const stream = (...events: object[]) =>
     .join("\n");
 const assistant = (text: string) => ({
   type: "assistant",
-  message: { content: [{ type: "text", text }] },
+  message: { model: "claude-sonnet-5-5", content: [{ type: "text", text }] },
 });
 const result = (extra: object = {}) => ({
   type: "result",
@@ -246,7 +246,7 @@ test("a turn is one assistant message: events sharing a message.id count once", 
   const dir = tmpDir();
   const ev = (id: string, text: string) => ({
     type: "assistant",
-    message: { id, content: [{ type: "text", text }] },
+    message: { id, model: "claude-sonnet-5-5", content: [{ type: "text", text }] },
   });
   const bin = stub(
     dir,
@@ -348,6 +348,7 @@ ${stream(
   {
     type: "assistant",
     message: {
+      model: "claude-sonnet-5-5",
       content: [
         { type: "text", text: "the quick brown fox" },
         { type: "tool_use", name: "Skill", input: { skill: "demo" } },
@@ -379,7 +380,10 @@ ${stream(
     const judgeCfg = path.join(dir, "judge.json");
     fs.writeFileSync(
       judgeCfg,
-      JSON.stringify({ judge: { backend: "anthropic", api_key_env: "JUDGE_TEST_KEY" } }),
+      JSON.stringify({
+        // #2614: the anthropic backend needs an explicit model id, the alias is refused there
+        judge: { backend: "anthropic", api_key_env: "JUDGE_TEST_KEY", model: "claude-sonnet-5-5" },
+      }),
     );
     const r = await rig.run({
       executor: undefined,
@@ -494,12 +498,16 @@ test("skillsLoaded: Skill tool_use names are collected; text-only runs yield non
   const skillUse = (skill: string) => ({
     type: "assistant",
     message: {
+      model: "claude-sonnet-5-5",
       content: [{ type: "tool_use", name: "Skill", input: { skill } }],
     },
   });
   const otherUse = {
     type: "assistant",
-    message: { content: [{ type: "tool_use", name: "Bash", input: { skill: "nope" } }] },
+    message: {
+      model: "claude-sonnet-5-5",
+      content: [{ type: "tool_use", name: "Bash", input: { skill: "nope" } }],
+    },
   };
   const bin = stub(
     dir,

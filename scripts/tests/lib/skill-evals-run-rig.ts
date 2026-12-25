@@ -38,6 +38,10 @@ export interface RigOptions {
   readonly change?: (repo: Repo) => void;
   readonly script?: MockScript;
   readonly evalsCount?: number;
+  /** Expectations per eval (default 1); 0 gives evals with no judge call. */
+  readonly expectations?: number;
+  /** The `evals/results.json` committed at `origin/main` (the base of the comparison). */
+  readonly baseResults?: Record<string, unknown>;
   readonly skills?: string[];
   readonly newSkill?: boolean;
   readonly mock?: boolean;
@@ -61,17 +65,39 @@ export function evalsWith(name: string, count: number, expectations = 1): string
   return `${JSON.stringify({ skill_name: name, evals, trigger_probes: [{ query: "q", should_trigger: true }] }, null, 2)}\n`;
 }
 
+/**
+ * The judge override of the rigs that pass `--use-api-key` (#2614): the Messages API with an explicit
+ * model, since the alias is refused on that backend. A stub `fetch` answers it.
+ */
+export const RIG_JUDGE_OVERRIDE = (() => {
+  const dir = tmpDir("skill-evals-judge-override-");
+  const file = path.join(dir, "judge.json");
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      judge: { backend: "anthropic", api_key_env: "ANTHROPIC_API_KEY", model: "claude-sonnet-5-5" },
+    }),
+  );
+  process.on("exit", () => fs.rmSync(dir, { recursive: true, force: true }));
+  return file;
+})();
+
 export function makeRig(opts: RigOptions = {}): Rig {
   const repo = makeRepo();
   const skills = opts.skills ?? ["demo"];
   for (const s of skills)
-    writeSkill(repo, s, { "evals/evals.json": evalsWith(s, opts.evalsCount ?? 1) });
+    writeSkill(repo, s, {
+      "evals/evals.json": evalsWith(s, opts.evalsCount ?? 1, opts.expectations ?? 1),
+      ...(opts.baseResults !== undefined
+        ? { "evals/results.json": `${JSON.stringify(opts.baseResults, null, 2)}\n` }
+        : {}),
+    });
   commitAll(repo, "base");
   markOrigin(repo);
   if (opts.newSkill === true)
     for (const s of skills)
       writeSkill(repo, `${s}-new`, {
-        "evals/evals.json": evalsWith(`${s}-new`, opts.evalsCount ?? 1),
+        "evals/evals.json": evalsWith(`${s}-new`, opts.evalsCount ?? 1, opts.expectations ?? 1),
       });
   for (const s of skills) {
     if (opts.change !== undefined) opts.change(repo);
@@ -91,6 +117,8 @@ export function makeRig(opts: RigOptions = {}): Rig {
           out,
           mock: opts.mock ?? true,
           useApiKey: opts.useApiKey ?? false,
+          // a rig that passes --use-api-key judges through the Messages API (its stub fetch), not claude-cli
+          ...(opts.useApiKey === true ? { judgeConfigFile: RIG_JUDGE_OVERRIDE } : {}),
           ...(opts.tempRoot !== undefined ? { tempRoot: opts.tempRoot } : {}),
           env: cleanEnv(opts.env as Record<string, string>),
           fetchImpl: throwingFetch,
@@ -143,7 +171,10 @@ export function judgeFetch(failMarker = "BROKEN"): {
       (JSON.parse(init.body) as { messages: { content: string }[] }).messages[0]?.content ?? "";
     requests.push({ url, headers: init.headers, message });
     const text = judgeAnswerFor(message, message.includes(failMarker));
-    return new Response(JSON.stringify({ content: [{ type: "text", text }] }), { status: 200 });
+    return new Response(
+      JSON.stringify({ content: [{ type: "text", text }], model: "claude-sonnet-5-5" }),
+      { status: 200 },
+    );
   }) as unknown as typeof fetch;
   return { fetch: f, requests };
 }

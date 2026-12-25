@@ -134,9 +134,10 @@ test("declared defaults: each field of DEFAULT_SETTINGS is its settings.ts const
   assert.equal(DEFAULT_SETTINGS.failBlocking, false, "#1973: an unloaded skill is a warning");
   assert.equal(DEFAULT_SETTINGS.passThreshold, 0.8);
   assert.equal(DEFAULT_SETTINGS.effort, "medium");
-  assert.match(DEFAULT_SETTINGS.executorModel, /sonnet/i);
-  assert.equal(DEFAULT_SETTINGS.executorModel, "claude-sonnet-5-5", "delta-03 model pin");
-  assert.equal(S.JUDGE_MODEL, "claude-sonnet-5-5");
+  // #2614: the runner asks for the alias; the id that answers is recorded, not requested
+  assert.equal(DEFAULT_SETTINGS.executorModel, "sonnet", "the alias, not a pinned id");
+  assert.equal(S.JUDGE_MODEL, "sonnet");
+  assert.equal(S.MODEL_ALIAS, "sonnet");
 });
 
 test("the executor model and the per-run limits come from the settings: every run, metrics.json and results.json carry them (R27, R31)", async () => {

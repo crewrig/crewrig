@@ -10,6 +10,10 @@ export interface AttemptRecord {
   /** What the ledger was charged for this attempt. */
   charged: number;
   firstCallTokens: number | null;
+  /** #2614: the model id(s) that answered this attempt, joined with `, `; null when none. Absent in a ledger written before it. */
+  model?: string | null;
+  /** #2614: a family refusal: its cost is charged and nothing is scored from it. Absent in a ledger written before it. */
+  refused?: boolean;
 }
 
 export interface RunRecord {
@@ -20,6 +24,13 @@ export interface RunRecord {
   status: Status;
   /** The run and its single rerun were both truncated (non-success result subtype). */
   truncatedTwice: boolean;
+  /** #2614: a paid answer from outside the Sonnet family stopped the run on this cell: unfinished, so a resume reruns it. */
+  refused?: boolean;
+  /**
+   * #2614: a cost-guard stop left this cell unfinished after a charged attempt, so a resume runs it again.
+   * Absent in an older ledger, where the attempt count decides.
+   */
+  unfinished?: boolean;
   /**
    * Re-scored from an earlier invocation's first attempt (`--seed-arm-a`, spec 0308 as amended): its cost
    * was paid and is not charged to the ledger of this one.

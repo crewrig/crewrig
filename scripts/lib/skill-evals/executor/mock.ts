@@ -10,6 +10,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { mockAnswerModel } from "../model.ts";
 import type { ExecOutcome, ExecRequest, Executor, LimitName } from "./types.ts";
 
 export interface MockResult {
@@ -25,6 +26,8 @@ export interface MockResult {
   readonly skillsLoaded?: readonly string[];
   /** Resolve after this many milliseconds (concurrency tests). */
   readonly delayMs?: number;
+  /** The model ids that answered (default: the requested model; the alias answers a Sonnet id). */
+  readonly models?: readonly string[];
 }
 
 /** The skills installed in the run's workspace, when the request is an eval run rather than a probe. */
@@ -72,6 +75,7 @@ export class MockExecutor implements Executor {
           turns: 0,
           seconds: 0,
           skillsLoaded: [],
+          models: [],
           aborted: true,
         };
       for (const [rel, content] of Object.entries(r.files ?? {})) {
@@ -87,6 +91,7 @@ export class MockExecutor implements Executor {
         turns: r.turns ?? 1,
         seconds: 0,
         skillsLoaded: r.skillsLoaded ?? installedSkills(req),
+        models: r.models ?? [mockAnswerModel(req.model)],
         ...(r.limit !== undefined ? { limit: r.limit } : {}),
         ...(r.failure !== undefined ? { failure: r.failure } : {}),
       };

@@ -8,9 +8,11 @@
 //
 // COST: the paid mode makes real model calls (about 0.2-0.4 USD). It REFUSES to run when `CI`
 // is set and is wired in no workflow and not in `ci:pre-push`.
-// Output: one JSON document on stdout (measures, threshold, breaches). Exit 0 within the
+// Output: one JSON document on stdout (the model that answered, measures, threshold, breaches). The paid
+// run asks for the `sonnet` alias (#2614); the id that answered is the model of its first assistant call,
+// and an id outside the Sonnet family fails the run unless --model was given. Exit 0 within the
 // threshold, 1 on a breach (0 with --warn-only, which prints a WARN line on stderr), 2 usage,
-// 3 CI refusal or probe failure.
+// 3 CI refusal, probe failure or a model outside the family.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -21,10 +23,13 @@ import { fileURLToPath } from "node:url";
 import {
   compare,
   findTranscript,
+  firstCallModel,
   measureSession,
   parseThreshold,
   refuseInCi,
 } from "./lib/fixed-context-probe.ts";
+import { answerRefusal } from "./lib/skill-evals/model.ts";
+import { MODEL_ALIAS } from "./lib/skill-evals/settings.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const PROMPT =
@@ -61,6 +66,7 @@ const threshold = parseThreshold(
 
 let transcript: string | null;
 let cost: number | null = null;
+let paidRun = false;
 if (typeof opts.transcript === "string") {
   transcript = opts.transcript;
 } else if (typeof opts.session === "string") {
@@ -69,11 +75,12 @@ if (typeof opts.transcript === "string") {
 } else {
   const refusal = refuseInCi(process.env);
   if (refusal !== null) fail(refusal);
+  paidRun = true;
   const cmd = [
     "-p",
     PROMPT,
     "--model",
-    String(opts.model ?? "claude-sonnet-5-5"),
+    String(opts.model ?? MODEL_ALIAS),
     "--output-format",
     "json",
     "--allowedTools",
@@ -100,10 +107,16 @@ if (typeof opts.transcript === "string") {
 
 const measures = measureSession(transcript);
 if (!measures.some((m) => m.kind === "worker")) fail(`no assistant call in ${transcript}`);
+// #2614: the id that answered is read from the transcript, which stays on disk whatever it says
+const model = firstCallModel(fs.readFileSync(transcript, "utf8"));
+if (paidRun && opts.model === undefined) {
+  const refusal = answerRefusal(MODEL_ALIAS, model === null ? [] : [model]);
+  if (refusal !== undefined) fail(`${refusal}; the transcript is kept in ${transcript}`);
+}
 const breaches = compare(measures, threshold);
 const warnOnly = opts["warn-only"] === true;
 process.stdout.write(
-  `${JSON.stringify({ settings: opts.settings ?? null, cost_usd: cost, threshold, measures, breaches }, null, 2)}\n`,
+  `${JSON.stringify({ settings: opts.settings ?? null, model, cost_usd: cost, threshold, measures, breaches }, null, 2)}\n`,
 );
 for (const b of breaches) {
   process.stderr.write(

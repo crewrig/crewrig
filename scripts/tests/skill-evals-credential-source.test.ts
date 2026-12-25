@@ -13,7 +13,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { DEFAULT_SETTINGS } from "../lib/skill-evals/run.ts";
-import { readCalls } from "./lib/skill-evals-fixtures.ts";
+import { readCalls, tmpDir } from "./lib/skill-evals-fixtures.ts";
 import type { StubCall } from "./lib/skill-evals-fixtures.ts";
 import {
   credentialVars,
@@ -178,6 +178,37 @@ test("s3-F1: --use-api-key with the token and the key both set: the executor chi
     assert.doesNotMatch(r.text + r.stderr, /tok-secret|sk-key/);
   } finally {
     t.cleanup();
+  }
+});
+
+test("#2614, R33, R43: --use-api-key with an override that sets only api_key_env (backend claude-cli): the eval, probe and judge children each hold ANTHROPIC_API_KEY as their only credential variable, and no login probe is made", async () => {
+  const dir = tmpDir("skill-evals-override-");
+  const override = path.join(dir, "judge.json");
+  fs.writeFileSync(override, JSON.stringify({ judge: { api_key_env: "ANTHROPIC_JUDGE_API_KEY" } }));
+  const t = stubRig(
+    { loggedIn: true },
+    { ANTHROPIC_API_KEY: "sk-key", CLAUDE_CODE_OAUTH_TOKEN: "tok-secret" },
+    { useApiKey: true, probes: [{ query: "an unrelated request", should_trigger: false }] },
+  );
+  try {
+    const r = await t.run({ judgeConfigFile: override });
+    assert.equal(r.results[0]?.status, "pass", r.text + r.stderr);
+    assert.equal(r.credentialSource, "api-key");
+    const calls = readCalls(t.bin);
+    assert.equal(calls.filter((c) => c.kind === "auth").length, 0, "the key needs no login probe");
+    const isProbe = (c: StubCall) => c.argv[c.argv.indexOf("--tools") + 1] === "Skill";
+    const executors = calls.filter((c) => c.kind === "executor");
+    assert.equal(executors.filter((c) => !isProbe(c)).length, 1, "the eval child");
+    assert.equal(executors.filter(isProbe).length, 1, "the probe child");
+    assert.equal(calls.filter((c) => c.kind === "judge").length, 1, "the judge child");
+    for (const c of calls) {
+      assert.deepEqual(credentialVars(c), ["ANTHROPIC_API_KEY"], c.kind);
+      assert.equal(c.env["ANTHROPIC_API_KEY"], "sk-key", c.kind);
+    }
+    assert.doesNotMatch(r.text + r.stderr, /sk-key|tok-secret/);
+  } finally {
+    t.cleanup();
+    fs.rmSync(dir, { recursive: true, force: true });
   }
 });
 

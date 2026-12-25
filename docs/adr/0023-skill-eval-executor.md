@@ -2,7 +2,7 @@
 
 <!-- crewrig-doc: section=architecture-adr nav_order=230 published=true title="ADR 0023 — Skill eval executor, judge routing and attestation" -->
 
-**Status:** Accepted (issue #1849); amended (issues #1874 and #1884). Decided by [spec 0290](../../specs/0290-skill-eval-runner.md), as amended by its former deltas 01 to 04 (since folded into it); the #1874 amendment moves the executor from a throwaway home to isolation by flags on the logged-in session, the #1884 amendment reduces the runner to one run and one judge call per eval. Operating guide: [`docs/skill-evals.md`](../skill-evals.md).
+**Status:** Accepted (issue #1849); amended (issues #1874, #1884 and #2614). Decided by [spec 0290](../../specs/0290-skill-eval-runner.md), as amended by its former deltas 01 to 04 (since folded into it); the #1874 amendment moves the executor from a throwaway home to isolation by flags on the logged-in session, the #1884 amendment reduces the runner to one run and one judge call per eval. Operating guide: [`docs/skill-evals.md`](../skill-evals.md).
 
 ## Context
 
@@ -17,6 +17,12 @@ A maintainer who changes a skill should learn, before the change merges, whether
 5. **Judging through the shared library, in a single call.** An evidence-mode entry point (`llmJudgeEvidence`) lives in `tests/e2e/lib/llm_judge.ts`. It makes one model call per eval, covering all of the eval's expectations, answered as one `<n> VERDICT=<PASS|FAIL> EVIDENCE=<JSON string>` line per expectation; the `max_calls` cap and the mock mode are inherited. The runner is its only caller, so there is no quorum parameter. `llmJudge` keeps its three-call quorum, and its output, exit codes and request bytes stay pinned by the existing differential goldens. Lines, not one JSON answer, so that a missing verdict is a per-expectation failure instead of a parse failure of the whole answer.
 6. **Evals run on the contributor's machine; CI verifies a committed, content-hashed attestation.** A real run writes `evals/results.json` holding a SHA-256 content hash; the pipeline recomputes the hash and compares. The pipeline makes no model call and holds no secret.
 7. **Caps.** Per skill: 20 executor runs (evals plus probes) and 20 judge calls; per invocation: 100 US dollars of worst-case executor cost; 4 runs in flight; per run: 25 turns, 300 seconds, 1 dollar. All provisional, to be recalibrated from the measured costs of the `pr-logbook` pilot (issue #1852). A migration pull request whose worst case exceeds the invocation cap is refused by default and must be split or the setting raised.
+
+### Amendment of 2026-12-25 (issue #2614): decisions 2 and 4
+
+- **Decision 2: the model is the latest Sonnet, not a pinned version.** The executor, the probes and the judge ask `claude` for the `sonnet` alias, and the results file records the identifier that answered. A pin went stale at each release, and measuring on the current Sonnet needed a waiver and an uncommitted edit. An answer from another family makes the run an `error`, because managed settings or an automatic fallback can redirect the alias. Accepted trade-off: two runs made months apart may use two models, so their scores are not strictly comparable; the recorded identifier and a report line make that visible. The effort is unchanged.
+- **Decision 4: the judge goes through `claude -p` for every credential source, `--use-api-key` included.** There is then one way to resolve the model, and the cost and the effort level are known on every path. The `anthropic` driver remains available through a judge override that names a full model id. Per the API reference read on that date, the driver's request (`temperature: 0`, first content block read as the answer) does not suit the current Sonnet; this was not tested live.
+- **Rejected:** resolving the newest Sonnet through the Models API, because the driver would still send that request; refusing `--use-api-key`, because the key already works for `claude`; reading the judge's identifier from `modelUsage`, because it can list several models without saying which one answered.
 
 ## Trust model
 

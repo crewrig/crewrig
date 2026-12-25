@@ -5,6 +5,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { eventModel } from "./skill-evals/model.ts";
+
 export interface Threshold {
   worker: number;
   subagent: number;
@@ -54,6 +56,25 @@ export function firstCallTokens(jsonl: string): number | null {
       (usage.cache_read_input_tokens ?? 0) +
       (usage.cache_creation_input_tokens ?? 0)
     );
+  }
+  return null;
+}
+
+/**
+ * The model of the first assistant call of a transcript (#2614): the `message.model` of the first
+ * `assistant` line that names one (`<synthetic>` and other lines are skipped). Null when none does.
+ */
+export function firstCallModel(jsonl: string): string | null {
+  for (const line of jsonl.split("\n")) {
+    if (line.trim() === "") continue;
+    let entry: unknown;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const id = eventModel(entry);
+    if (id !== undefined) return id;
   }
   return null;
 }

@@ -6,7 +6,7 @@
 //   node scripts/rules-split-ab.ts --dry-run                       # print the plan, no model call
 //   node scripts/rules-split-ab.ts [--arm-a-ref origin/main] [--out DIR]
 //   node scripts/rules-split-ab.ts --arm-a-rule A.md --arm-b-rule B1.md --arm-b-rule B2.md
-//   node scripts/rules-split-ab.ts --resume DIR --approved-cap 15  # after a cost-guard stop
+//   node scripts/rules-split-ab.ts --resume DIR --approved-cap 15  # after a cost-guard stop or a family refusal
 //   node scripts/rules-split-ab.ts --rescore DIR [DIR ...] --scenario 1   # offline, no model call
 //   node scripts/rules-split-ab.ts --scenarios 5 --arms A --runs 6 --cap 2.4 --out FRESH_DIR
 //   node scripts/rules-split-ab.ts --scenarios 5 --runs 5 --cap 1.1 --seed-arm-a OLD_DIR --out FRESH_DIR
@@ -35,8 +35,10 @@
 // claudeMdExcludes holds <real home>/.claude/** (no personal CLAUDE.md, RTK.md or rule), merged with
 // the worker profile in scenario 2. `auto` tries scratch and falls back to real on an auth failure.
 // Nothing is written under the real ~/.claude by the runner.
-// Exit: 0 done, 1 regression, 2 usage, 3 refused under CI, 4 cost guard stop, 5 auth error, 6 blocked
-// (an invalid or truncated run prevents a conclusion).
+// Exit: 0 done, 1 regression, 2 usage, 3 refused under CI, 4 cost guard stop or family refusal, 5 auth
+// error, 6 blocked (an invalid or truncated run prevents a conclusion). A family refusal (#2614: with the
+// alias requested, an answer from outside the Sonnet family) stops on its cell and keeps its spend; the
+// next --resume runs that cell again.
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -48,6 +50,7 @@ import { fileURLToPath } from "node:url";
 import { refuseInCi } from "./lib/fixed-context-probe.ts";
 import type { RunRecord, ScenarioVerdict } from "./lib/rules-split-ab/compare.ts";
 import { AuthError, makeClaudeExecutor } from "./lib/rules-split-ab/exec.ts";
+import { MODEL_ALIAS } from "./lib/skill-evals/settings.ts";
 import { runExperiment } from "./lib/rules-split-ab/orchestrate.ts";
 import { renderReport } from "./lib/rules-split-ab/report.ts";
 import { formatRescore, rescoreDirs, seedArmA } from "./lib/rules-split-ab/rescore.ts";
@@ -117,7 +120,8 @@ function main(): void {
   const armsArg = values.arms ?? "A,B";
   if (!["A", "B", "A,B", "B,A"].includes(armsArg)) usage("--arms must be A, B or A,B");
   const arms = armsArg.split(",") as Array<"A" | "B">;
-  const model = values.model ?? "claude-sonnet-5-5";
+  // #2614: the alias by default; the id that answers is checked and recorded per attempt
+  const model = values.model ?? MODEL_ALIAS;
   const runs = Number(values.runs ?? "2");
   const maxRuns = arms.length === 1 ? 6 : 5;
   if (!Number.isInteger(runs) || runs < 1 || runs > maxRuns)
@@ -206,6 +210,7 @@ function main(): void {
     skillDirs: [skillDir],
     keepScratch: values["keep-scratch"],
     authHome,
+    checkFamily: values.model === undefined,
   });
 
   const persist = (

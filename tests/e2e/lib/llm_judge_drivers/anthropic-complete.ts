@@ -6,8 +6,9 @@
 // spec 0290 R15 bars changes to the existing drivers): this module reuses its preflight and its
 // exported POST helper, and is resolved only by `evidenceDriverFor`, never by `driverFor`.
 
+import { mockAnswerModel } from "../../../../scripts/lib/skill-evals/model.ts";
 import { dig, parseJson, str } from "../llm_judge.ts";
-import type { Ctx, Driver } from "../llm_judge.ts";
+import type { Ctx, Driver, JudgeReply } from "../llm_judge.ts";
 import { anthropicDriver, postWithRetry } from "./anthropic.ts";
 
 async function complete(
@@ -15,8 +16,14 @@ async function complete(
   token: string,
   message: string,
   maxTokens: number,
-): Promise<string | undefined> {
-  if (ctx.mock) return ctx.deps.env["E2E_JUDGE_MOCK_RESPONSE"] ?? "";
+): Promise<JudgeReply> {
+  // the Messages API reports no cost: the judge cost of this transport is unknown (null)
+  if (ctx.mock)
+    return {
+      text: ctx.deps.env["E2E_JUDGE_MOCK_RESPONSE"] ?? "",
+      models: [mockAnswerModel(ctx.cfg.model)],
+      costUsd: 0,
+    };
   const body = JSON.stringify({
     model: ctx.cfg.model,
     max_tokens: maxTokens,
@@ -42,8 +49,14 @@ async function complete(
     { "x-api-key": token, "anthropic-version": "2023-06-01", "content-type": "application/json" },
     body,
   );
-  if (raw === undefined) return undefined;
-  return str(dig(parseJson(raw), "content", 0, "text"));
+  if (raw === undefined) return { text: "", models: [], costUsd: null };
+  const doc = parseJson(raw);
+  const model = str(dig(doc, "model"));
+  return {
+    text: str(dig(doc, "content", 0, "text")),
+    models: model === "" ? [] : [model],
+    costUsd: null,
+  };
 }
 
 export const anthropicCompleteDriver: Driver = {

@@ -208,9 +208,10 @@ export interface SessionStubOptions {
 }
 
 /**
- * A stub that plays all three children of the runner: the probe (per `auth`), the executor (argv holds
- * `stream-json`: writes answer.md, answers "the quick brown fox") and the judge (one numbered PASS line
- * per listed expectation, quoting it). A probe run is an executor run whose `--tools` is `Skill`. Every
+ * A stub that plays all three children of the runner: the probe (per `auth`), the executor (any child
+ * whose argv lacks `--disable-slash-commands`: writes answer.md, answers "the quick brown fox") and the
+ * judge (the child with `--disable-slash-commands`: one numbered PASS line per listed expectation, quoting
+ * it, carried by its result event). A probe run is an executor run whose `--tools` is `Skill`. Every
  * call is recorded in `<bin>.calls.jsonl` (see `readCalls`).
  */
 export function writeSessionStub(
@@ -226,7 +227,7 @@ const __opts = ${JSON.stringify(opts)};
 let __input = "";
 process.stdin.on("data", (d) => (__input += d));
 process.stdin.on("end", () => {
-  const __exec = __argv.includes("stream-json");
+  const __exec = !__argv.includes("--disable-slash-commands");
   const __probe = __exec && __argv[__argv.indexOf("--tools") + 1] === "Skill";
   __log({ kind: __exec ? "executor" : "judge", argv: __argv, env: process.env, cwd: process.cwd(), input: __input, listing: __exec ? __fs.readdirSync(".", { recursive: true }).map(String).sort() : undefined });
   if (__exec) {
@@ -235,7 +236,7 @@ process.stdin.on("end", () => {
     // an eval run loads the installed skill by default (the gate fails a skill that never loads); a probe stays text-only
     if (!__probe && !__opts.loadSkill && __fs.existsSync(".claude/skills")) for (const __n of __fs.readdirSync(".claude/skills")) __content.push({ type: "tool_use", id: "t0", name: "Skill", input: { skill: __n } });
     if (__opts.loadSkill) __content.push({ type: "tool_use", id: "t1", name: "Skill", input: { skill: __opts.loadSkill } });
-    process.stdout.write(JSON.stringify({ type: "assistant", message: { id: "m1", content: __content } }) + "\\n");
+    process.stdout.write(JSON.stringify({ type: "assistant", message: { id: "m1", model: "claude-sonnet-5-5", content: __content } }) + "\\n");
     const __maxTurns = __probe && __opts.probeMaxTurns;
     process.stdout.write(JSON.stringify({ type: "result", subtype: __maxTurns ? "error_max_turns" : "success", is_error: __maxTurns ? true : false, total_cost_usd: 0.1, usage: { input_tokens: 1, output_tokens: 1 }, num_turns: 1, result: "done" }) + "\\n");
   } else {
@@ -245,7 +246,9 @@ process.stdin.on("end", () => {
     if ((__opts.judgeFailCalls || []).includes(__n)) { process.stderr.write("transient judge failure\\n"); process.exit(1); }
     const __block = /EXPECTATIONS:\\n([\\s\\S]*?)\\n\\nTRANSCRIPT:/.exec(__input);
     const __count = __block ? __block[1].split("\\n").filter((l) => /^\\d+\\. /.test(l)).length : 1;
-    process.stdout.write(__opts.judgeAnswer !== undefined ? __opts.judgeAnswer : Array.from({ length: __count }, (_, i) => (i + 1) + ' VERDICT=PASS EVIDENCE="the quick brown fox"').join("\\n") + "\\n");
+    const __answer = __opts.judgeAnswer !== undefined ? __opts.judgeAnswer : Array.from({ length: __count }, (_, i) => (i + 1) + ' VERDICT=PASS EVIDENCE="the quick brown fox"').join("\\n") + "\\n";
+    process.stdout.write(JSON.stringify({ type: "assistant", message: { id: "j1", model: "claude-sonnet-5-5", content: [{ type: "text", text: "judging" }] } }) + "\\n");
+    process.stdout.write(JSON.stringify({ type: "result", subtype: "success", is_error: false, total_cost_usd: 0.02, num_turns: 1, result: __answer }) + "\\n");
   }
 });`,
     name,

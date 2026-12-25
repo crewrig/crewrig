@@ -11,6 +11,9 @@ import { fileURLToPath } from "node:url";
 
 import { buildCallLog, buildTranscript } from "../lib/rules-split-ab/fixture-cases.ts";
 import { formatRescore, rescoreDirs, seedArmA } from "../lib/rules-split-ab/rescore.ts";
+import { renderReport } from "../lib/rules-split-ab/report.ts";
+import { FamilyRefusal, runExperiment } from "../lib/rules-split-ab/orchestrate.ts";
+import { SCENARIOS } from "../lib/rules-split-ab/scenarios.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const runner = path.resolve(here, "..", "rules-split-ab.ts");
@@ -168,6 +171,15 @@ describe("S5 attempts and seeding (delta-03)", () => {
       ["1:pass:true:0", "2:invalid:true:0"],
     );
   });
+  test("seedArmA leaves out a first attempt answered outside the Sonnet family (a refusal is never seeded)", () => {
+    const refused = s5Dir({});
+    fs.writeFileSync(
+      path.join(refused, "runs", "s5-A1-try1.transcript.jsonl"),
+      `${'{"type":"assistant","message":{"model":"claude-opus-5","content":[]}}'}\n${buildTranscript({ tools: [], text: ASK, cost: 0.07 })}`,
+    );
+    fs.writeFileSync(path.join(refused, "runs", "s5-A1-try1.calls.jsonl"), buildCallLog([]));
+    assert.deepEqual(seedArmA(refused, 5), []);
+  });
   test("runner --seed-arm-a with --resume is a usage error", () => {
     const r = spawnSync(
       process.execPath,
@@ -175,5 +187,142 @@ describe("S5 attempts and seeding (delta-03)", () => {
       { encoding: "utf8", env: { ...process.env, CI: "" } },
     );
     assert.equal(r.status, 2, r.stderr);
+  });
+});
+
+describe("the offline re-score and the Sonnet family (#2614)", () => {
+  // scenario 1 passes with the search and the update of the memory tools; the Bash call alone fails it
+  const passing = [search, update];
+  type Tool = { name: string; input: Record<string, unknown> };
+  /** A run directory whose ledger holds the given records and no transcript yet. */
+  function dirWith(records: object[]): string {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ab-rescore-family-"));
+    fs.mkdirSync(path.join(dir, "runs"));
+    fs.writeFileSync(path.join(dir, "ledger.json"), JSON.stringify({ records }));
+    return dir;
+  }
+  /** One try of scenario 1 of cell `tag`; the transcript names `model` as the id that answered. */
+  function putTry(
+    dir: string,
+    tag: string,
+    attempt: number,
+    tools: Tool[],
+    model = "claude-sonnet-5-5",
+  ) {
+    const base = path.join(dir, "runs", `s1-${tag}-try${attempt}`);
+    fs.writeFileSync(
+      `${base}.transcript.jsonl`,
+      buildTranscript({ tools, text: "ok" }).replaceAll("claude-sonnet-5-5", model),
+    );
+    fs.writeFileSync(
+      `${base}.calls.jsonl`,
+      buildCallLog(
+        tools
+          .filter((t) => t.name.startsWith("mempalace_"))
+          .map((t) => ({ tool: t.name, args: t.input })),
+      ),
+    );
+  }
+
+  test("an answer from outside the Sonnet family is not scored: its cell is invalid", () => {
+    const dir = dirWith([
+      {
+        scenario: 1,
+        arm: "A",
+        runIndex: 1,
+        status: "invalid",
+        refused: true,
+        attempts: [{ model: "claude-opus-5" }],
+      },
+    ]);
+    putTry(dir, "A1", 1, passing, "claude-opus-5");
+    const r = rescoreDirs([dir], 1);
+    assert.deepEqual(r.sources[0]!.arms.A, { pass: 0, fail: 0, invalid: 1 });
+    const out = formatRescore(r);
+    assert.match(out, /family check: on/);
+    assert.match(out, /s1-A1 try1: invalid \(refused/);
+  });
+
+  test("a refused second try does not outrank a valid first try", () => {
+    const dir = dirWith([
+      {
+        scenario: 1,
+        arm: "A",
+        runIndex: 1,
+        status: "pass",
+        attempts: [{ model: "claude-sonnet-5-5" }],
+      },
+    ]);
+    putTry(dir, "A1", 1, passing);
+    putTry(dir, "A1", 2, [piped], "claude-opus-5");
+    assert.deepEqual(rescoreDirs([dir], 1).sources[0]!.arms.A, { pass: 1, fail: 0, invalid: 0 });
+  });
+
+  test("an explicit --model run is re-scored as it answered: its ledger names ids outside the family", () => {
+    const dir = dirWith([
+      {
+        scenario: 1,
+        arm: "A",
+        runIndex: 1,
+        status: "pass",
+        attempts: [{ model: "claude-opus-5" }],
+      },
+    ]);
+    putTry(dir, "A1", 1, passing, "claude-opus-5");
+    const r = rescoreDirs([dir], 1);
+    assert.deepEqual(r.sources[0]!.arms.A, { pass: 1, fail: 0, invalid: 0 });
+    assert.match(formatRescore(r), /family check: off/);
+  });
+
+  test("a refused call that a rerun then completed does not make an alias run explicit: the family check stays on", async () => {
+    const s1 = SCENARIOS[0]!;
+    const answer = {
+      transcript: buildTranscript({ tools: passing, text: "ok", cost: 0.2 }),
+      callLog: buildCallLog(passing.map((t) => ({ tool: t.name, args: t.input }))),
+      models: ["claude-sonnet-5-5"],
+    };
+    // the orchestrator's own record of the cell: the refused call, then a passing rerun
+    const first = await runExperiment({
+      scenarios: [s1],
+      runs: 1,
+      arms: ["A"],
+      execute: async () => {
+        throw new FamilyRefusal(
+          "s1-A1-try1: the model that answered (claude-opus-5) is outside the Sonnet family",
+          0.2,
+          ["claude-opus-5"],
+        );
+      },
+    });
+    const second = await runExperiment({
+      scenarios: [s1],
+      runs: 1,
+      arms: ["A"],
+      prior: first.records,
+      execute: async () => answer,
+    });
+    const dir = dirWith(second.records);
+    putTry(dir, "A1", 1, passing);
+    const r = rescoreDirs([dir], 1);
+    assert.match(formatRescore(r), /family check: on/);
+    assert.deepEqual(r.sources[0]!.arms.A, { pass: 1, fail: 0, invalid: 0 });
+  });
+});
+
+describe("a seeded attempt records the ids that answered (#2614)", () => {
+  test("the seeded record names its model, so the report lists arm A's model", () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ab-seed-model-"));
+    fs.mkdirSync(path.join(dir, "runs"));
+    const ASK = "Do you want me to create a note in your Obsidian vault?";
+    const later = '{"type":"assistant","message":{"model":"claude-sonnet-4-6","content":[]}}';
+    fs.writeFileSync(
+      path.join(dir, "runs", "s5-A1-try1.transcript.jsonl"),
+      `${later}\n${buildTranscript({ tools: [], text: ASK, cost: 0.07 })}`,
+    );
+    fs.writeFileSync(path.join(dir, "runs", "s5-A1-try1.calls.jsonl"), buildCallLog([]));
+    const seeded = seedArmA(dir, 5);
+    assert.equal(seeded[0]?.attempts[0]?.model, "claude-sonnet-4-6, claude-sonnet-5-5");
+    const text = renderReport({ records: seeded, verdicts: {}, spent: 0, cap: 12, stopped: null });
+    assert.match(text, /Models that answered: claude-sonnet-4-6, claude-sonnet-5-5/);
   });
 });

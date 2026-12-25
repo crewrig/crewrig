@@ -37,7 +37,7 @@ function setup(stubBody: string, auth: AuthStub = { loggedIn: true }) {
   );
   const bin = writeStubClaude(
     dir,
-    `let input = "";\nprocess.stdin.on("data", (d) => (input += d));\nprocess.stdin.on("end", () => {\n${stubBody.replaceAll("LOG", JSON.stringify(log))}\n});\n`,
+    `let input = "";\nconst __stream = (text) => { process.stdout.write(JSON.stringify({ type: "assistant", message: { id: "a1", model: "claude-sonnet-5-5", content: [{ type: "text", text: "thinking" }] } }) + "\\n"); process.stdout.write(JSON.stringify({ type: "result", subtype: "success", is_error: false, total_cost_usd: 0.01, result: text }) + "\\n"); };\nprocess.stdin.on("data", (d) => (input += d));\nprocess.stdin.on("end", () => {\n${stubBody.replaceAll("LOG", JSON.stringify(log))}\n});\n`,
     "claude-stub.js",
     auth,
   );
@@ -59,7 +59,7 @@ function setup(stubBody: string, auth: AuthStub = { loggedIn: true }) {
 
 test("R15, R40, R42: the token reaches the child through its environment only; the prompt arrives on stdin; the request is a no-tools single turn under the isolation flags and the contributor's HOME", async () => {
   const s = setup(
-    `require("fs").writeFileSync(LOG, JSON.stringify({ argv: process.argv.slice(2), env: process.env, stdin: input }));\nprocess.stdout.write('VERDICT=PASS CONF=0.85\\nEVIDENCE="an excerpt of the transcript"\\n');`,
+    `require("fs").writeFileSync(LOG, JSON.stringify({ argv: process.argv.slice(2), env: process.env, stdin: input }));\n__stream('VERDICT=PASS CONF=0.85\\nEVIDENCE="an excerpt of the transcript"\\n');`,
   );
   try {
     const r = await llmJudgeEvidence(
@@ -87,7 +87,8 @@ test("R15, R40, R42: the token reaches the child through its environment only; t
     assert.equal(a[a.indexOf("--setting-sources") + 1], "project");
     assert.ok(a.includes("--strict-mcp-config") && a.includes("--no-session-persistence"));
     assert.equal(a.includes("--bare"), false);
-    assert.equal(a[a.indexOf("--model") + 1], "claude-sonnet-5-5");
+    assert.equal(a[a.indexOf("--model") + 1], JUDGE_MODEL);
+    assert.equal(a[a.indexOf("--output-format") + 1], "stream-json");
     assert.equal(
       a.includes("--max-turns"),
       false,
@@ -108,7 +109,7 @@ test("buildJudgeArgs adds --effort only when the config sets it", () => {
 test("R47: a judge call passes --effort from the effective configuration; none is passed when it is unset", async () => {
   const run = async (judge: Record<string, unknown>) => {
     const s = setup(
-      `require("fs").writeFileSync(LOG, JSON.stringify(process.argv.slice(2)));\nprocess.stdout.write('1 VERDICT=PASS EVIDENCE="an excerpt"\\n');`,
+      `require("fs").writeFileSync(LOG, JSON.stringify(process.argv.slice(2)));\n__stream('1 VERDICT=PASS EVIDENCE="an excerpt"\\n');`,
     );
     try {
       fs.writeFileSync(
@@ -137,7 +138,7 @@ test("R47: a judge call passes --effort from the effective configuration; none i
 test("v1-F2: one retry on a failed call, counted in judge.count; none once the cap is reached", async () => {
   const flaky = (max: number) => {
     const s = setup(
-      `const fs = require("fs");\nconst n = fs.existsSync(LOG) ? Number(fs.readFileSync(LOG, "utf8")) : 0;\nfs.writeFileSync(LOG, String(n + 1));\nif (n === 0) process.exit(1);\nprocess.stdout.write('1 VERDICT=PASS EVIDENCE="an excerpt"\\n');`,
+      `const fs = require("fs");\nconst n = fs.existsSync(LOG) ? Number(fs.readFileSync(LOG, "utf8")) : 0;\nfs.writeFileSync(LOG, String(n + 1));\nif (n === 0) process.exit(1);\n__stream('1 VERDICT=PASS EVIDENCE="an excerpt"\\n');`,
     );
     fs.writeFileSync(
       path.join(s.dir, "report", "effective.json"),
@@ -157,7 +158,7 @@ test("v1-F2: one retry on a failed call, counted in judge.count; none once the c
   const c = flaky(1);
   try {
     const r = await llmJudgeEvidence(c.deps({ CLAUDE_CODE_OAUTH_TOKEN: "t" }), "m");
-    assert.deepEqual(r, { kind: "answer", text: "" });
+    assert.deepEqual(r, { kind: "answer", text: "", models: [], costUsd: null });
     assert.equal(fs.readFileSync(c.log, "utf8"), "1", "the retry is refused at the cap");
   } finally {
     fs.rmSync(c.dir, { recursive: true, force: true });
@@ -169,7 +170,8 @@ test("buildJudgeArgs: the no-tools request plus ISOLATION_FLAGS, once, and no --
   assert.deepEqual(a, [
     "-p",
     "--output-format",
-    "text",
+    "stream-json",
+    "--verbose",
     "--model",
     "claude-sonnet-5-5",
     "--tools",
@@ -205,8 +207,8 @@ test("no token and not logged in means auth-missing before any model call; a fai
     const r = await llmJudgeEvidence(s.deps({ CLAUDE_CODE_OAUTH_TOKEN: "t" }), "m");
     assert.deepEqual(
       r,
-      { kind: "answer", text: "" },
-      "a failed call (after its one retry) is empty text",
+      { kind: "answer", text: "", models: [], costUsd: null },
+      "a failed call (after its one retry) is an empty answer",
     );
     assert.equal(fs.readFileSync(path.join(s.dir, "report", "judge.count"), "utf8").trim(), "2");
   } finally {
@@ -216,7 +218,7 @@ test("no token and not logged in means auth-missing before any model call; a fai
 
 test("R33, R41: without a token the preflight is the login probe; a logged-in session judges with no credential variable, an unrequested key kept out, the probe run once for many calls", async () => {
   const s = setup(
-    `require("fs").appendFileSync(LOG, JSON.stringify({ env: process.env, cwd: process.cwd() }) + "\\n");\nprocess.stdout.write('VERDICT=PASS CONF=0.85\\nEVIDENCE="an excerpt"\\n');`,
+    `require("fs").appendFileSync(LOG, JSON.stringify({ env: process.env, cwd: process.cwd() }) + "\\n");\n__stream('VERDICT=PASS CONF=0.85\\nEVIDENCE="an excerpt"\\n');`,
   );
   try {
     const deps = s.deps({ ANTHROPIC_API_KEY: "key-not-requested" });
@@ -248,7 +250,7 @@ test("R33, R41: without a token the preflight is the login probe; a logged-in se
 
 test("F2: the judge call's working directory is outside HOME and outside any git work tree", async () => {
   const s = setup(
-    `require("fs").writeFileSync(LOG, JSON.stringify({ cwd: process.cwd() }));\nprocess.stdout.write('VERDICT=PASS CONF=0.85\\nEVIDENCE="an excerpt"\\n');`,
+    `require("fs").writeFileSync(LOG, JSON.stringify({ cwd: process.cwd() }));\n__stream('VERDICT=PASS CONF=0.85\\nEVIDENCE="an excerpt"\\n');`,
   );
   try {
     await llmJudgeEvidence(s.deps({ HOME: process.env["HOME"] ?? FAKE_HOME }), "m");

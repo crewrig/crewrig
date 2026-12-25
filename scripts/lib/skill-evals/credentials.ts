@@ -4,14 +4,14 @@
 // passes `--use-api-key` (an explicit opt-in); else `CLAUDE_CODE_OAUTH_TOKEN` when set; else the
 // contributor's logged-in Claude Code session, which needs no variable (its presence is the login
 // probe of claude-child.ts, run by the runner). Without `--use-api-key` the key is never used and
-// never reaches a child. The judge follows the source: the token or the session goes to headless
-// `claude -p` (backend `claude-cli`); the key under `--use-api-key` goes to the `anthropic` driver
-// with `api_key_env = ANTHROPIC_API_KEY`. The runner builds the effective judge configuration
-// itself. A contributor override (`--judge-config <file>`, or the file named by
+// never reaches a child. The judge follows the source (#2614): every source goes through headless
+// `claude -p` (backend `claude-cli`), with the one granted credential in the child's environment
+// (judgeEnv). A contributor override (`--judge-config <file>`, or the file named by
 // SKILL_EVALS_JUDGE_CONFIG, a JSON `{"judge": {...}}`) is honoured, except an effective
 // configuration that would send the subscription credential to the Messages API (backend
-// `claude-code`, or any `api_key_env` naming CLAUDE_CODE_OAUTH_TOKEN), or that would use
-// ANTHROPIC_API_KEY with the `anthropic` backend without `--use-api-key`: refused (exit 3).
+// `claude-code`, or any `api_key_env` naming CLAUDE_CODE_OAUTH_TOKEN), that would use
+// ANTHROPIC_API_KEY with the `anthropic` backend without `--use-api-key` (exit 3), or that would name
+// the alias on the `anthropic` backend, which the Messages API does not know (exit 3).
 // No other credential variable is read; ANTHROPIC_EXECUTOR_API_KEY, SKILL_EVALS_PR_NUMBER and
 // SKILL_EVALS_REPO do not exist in this design (R39).
 //
@@ -23,7 +23,7 @@
 import fs from "node:fs";
 
 import { childBaseEnv } from "./claude-child.ts";
-import { API_KEY_VAR, JUDGE_MAX_TOKENS, JUDGE_MODEL, TOKEN_VAR } from "./settings.ts";
+import { API_KEY_VAR, JUDGE_MAX_TOKENS, JUDGE_MODEL, MODEL_ALIAS, TOKEN_VAR } from "./settings.ts";
 
 export interface Credential {
   readonly name: typeof TOKEN_VAR | typeof API_KEY_VAR;
@@ -96,24 +96,14 @@ export function planCredentials(input: {
       : source === "token"
         ? { name: TOKEN_VAR, value: token }
         : undefined;
-  const tokenPath = source !== "api-key";
-  const judge: JudgeSection = tokenPath
-    ? {
-        backend: "claude-cli",
-        model: JUDGE_MODEL,
-        api_key_env: "ANTHROPIC_JUDGE_API_KEY",
-        auth_mode: "api_key",
-        max_tokens: JUDGE_MAX_TOKENS,
-        strict: false,
-      }
-    : {
-        backend: "anthropic",
-        model: JUDGE_MODEL,
-        api_key_env: API_KEY_VAR,
-        auth_mode: "api_key",
-        max_tokens: JUDGE_MAX_TOKENS,
-        strict: false,
-      };
+  const judge: JudgeSection = {
+    backend: "claude-cli",
+    model: JUDGE_MODEL,
+    api_key_env: source === "api-key" ? API_KEY_VAR : "ANTHROPIC_JUDGE_API_KEY",
+    auth_mode: "api_key",
+    max_tokens: JUDGE_MAX_TOKENS,
+    strict: false,
+  };
   for (const k of OVERRIDE_KEYS) {
     const v = input.override[k];
     if (typeof v === "string" && v !== "") (judge as unknown as Record<string, string>)[k] = v;
@@ -132,6 +122,14 @@ export function planCredentials(input: {
     return {
       ok: false,
       message: `judge api_key_env ${TOKEN_VAR} would send the subscription credential to the Messages API; refused. No model call was made.`,
+    };
+  // #2614: with backend claude-cli the driver grants the API key only when api_key_env names it (its
+  // grantedCredential), so after the overrides the name follows the source: the key under --use-api-key
+  if (judge.backend === "claude-cli" && source === "api-key") judge.api_key_env = API_KEY_VAR;
+  if (judge.backend === "anthropic" && judge.model === MODEL_ALIAS)
+    return {
+      ok: false,
+      message: `judge backend anthropic cannot use the alias ${MODEL_ALIAS}: the Messages API does not know it; set judge.model to a full model id in the judge override. No model call was made.`,
     };
   if (!EVIDENCE_BACKENDS.includes(judge.backend))
     return {
@@ -166,7 +164,8 @@ export function judgeEnv(opts: {
     return out;
   }
   if (opts.judge.backend === "claude-cli") {
-    if (opts.credential?.name === TOKEN_VAR) out[TOKEN_VAR] = opts.credential.value;
+    // the one credential the runner grants: the token, or the key under --use-api-key, never both
+    if (opts.credential !== undefined) out[opts.credential.name] = opts.credential.value;
   } else {
     const name = opts.judge.api_key_env;
     const v = opts.base[name];

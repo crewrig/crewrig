@@ -106,15 +106,20 @@ const mockDeps = (
   sleep: async () => undefined,
 });
 
-test("llmJudgeEvidence in mock mode: one call, the raw text, counted", async () => {
+test("llmJudgeEvidence in mock mode: one call, the raw text, counted; the mock names the default model and costs nothing (#2614)", async () => {
   const dir = tmpDir();
   try {
     const text = '1 VERDICT=PASS EVIDENCE="The title is a single gitmoji."';
     const r = await llmJudgeEvidence(mockDeps(dir, text), "msg");
-    assert.deepEqual(r, { kind: "answer", text });
+    assert.deepEqual(r, { kind: "answer", text, models: ["claude-sonnet-4-6"], costUsd: 0 });
     assert.equal(fs.readFileSync(path.join(dir, "judge.count"), "utf8").trim(), "1");
     const again = await llmJudgeEvidence(mockDeps(dir, "whatever"), "msg");
-    assert.deepEqual(again, { kind: "answer", text: "whatever" });
+    assert.deepEqual(again, {
+      kind: "answer",
+      text: "whatever",
+      models: ["claude-sonnet-4-6"],
+      costUsd: 0,
+    });
     assert.equal(fs.readFileSync(path.join(dir, "judge.count"), "utf8").trim(), "2");
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -178,10 +183,12 @@ test("a numbered answer is graded per expectation: PASS with bad evidence is uns
       '2 VERDICT=FAIL EVIDENCE="ignored: the first line wins"',
       "4 VERDICT=UNCERTAIN EVIDENCE=unsure",
     ].join("\n");
+    // the Messages API names the model that answered (#2614): an answer without one is an error
     const fetchImpl = (async () =>
-      new Response(JSON.stringify({ content: [{ type: "text", text: answer }] }), {
-        status: 200,
-      })) as unknown as typeof fetch;
+      new Response(
+        JSON.stringify({ content: [{ type: "text", text: answer }], model: "claude-sonnet-5-5" }),
+        { status: 200 },
+      )) as unknown as typeof fetch;
     const judge = createJudge({
       dir,
       judge: {

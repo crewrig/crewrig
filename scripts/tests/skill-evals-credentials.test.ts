@@ -11,7 +11,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 import * as credentials from "../lib/skill-evals/credentials.ts";
-import { planCredentials } from "../lib/skill-evals/credentials.ts";
+import { judgeEnv, planCredentials } from "../lib/skill-evals/credentials.ts";
 import { CREDENTIAL_LABELS, formatReport } from "../lib/skill-evals/report.ts";
 import { readCalls, tmpDir, writeSessionStub } from "./lib/skill-evals-fixtures.ts";
 import { decoy, evalsOnly, judgeCfg, noResults, stubRig } from "./lib/skill-evals-stub-rig.ts";
@@ -178,7 +178,11 @@ test("a judge override is honoured; one that would send the subscription credent
     try {
       const ok = await env2.run({
         fetchImpl: j.fetch,
-        judgeConfigFile: cfg({ model: "claude-haiku-x" }),
+        judgeConfigFile: cfg({
+          backend: "anthropic",
+          api_key_env: "ANTHROPIC_API_KEY",
+          model: "claude-haiku-x",
+        }),
       });
       assert.equal(ok.exitCode, 0, ok.text + ok.stderr);
       assert.equal(judgeCfg(env2.out).model, "claude-haiku-x");
@@ -220,9 +224,8 @@ test("planCredentials: the source is the key under --use-api-key, else the token
   const key = p({ ANTHROPIC_API_KEY: "k", CLAUDE_CODE_OAUTH_TOKEN: "t" }, { useApiKey: true });
   assert.ok(key.ok && key.source === "api-key" && key.credential?.name === "ANTHROPIC_API_KEY");
   assert.ok(key.ok && key.credential?.value === "k");
-  assert.ok(
-    key.ok && key.judge.backend === "anthropic" && key.judge.api_key_env === "ANTHROPIC_API_KEY",
-  );
+  // #2614: the judge runs through claude-cli for every source, the key included
+  assert.ok(key.ok && key.judge.backend === "claude-cli" && key.judge.model === "sonnet");
   // the flag with no key
   for (const env of [{}, { ANTHROPIC_API_KEY: "" }] as Record<string, string>[]) {
     const none = p(env, { useApiKey: true });
@@ -246,11 +249,59 @@ test("planCredentials: the source is the key under --use-api-key, else the token
   assert.equal(
     p(
       { ANTHROPIC_API_KEY: "k" },
-      { override: { backend: "anthropic", api_key_env: "ANTHROPIC_API_KEY" }, useApiKey: true },
+      {
+        override: {
+          backend: "anthropic",
+          api_key_env: "ANTHROPIC_API_KEY",
+          model: "claude-sonnet-5-5",
+        },
+        useApiKey: true,
+      },
     ).ok,
     true,
+    "#2614: an explicit model is needed on the anthropic backend",
   );
   assert.equal("MISSING_MESSAGE" in credentials, false, "the neither-variable message is gone");
+});
+
+test("#2614: --use-api-key with an override that sets only api_key_env (backend claude-cli): the judge follows the key, so its child environment holds ANTHROPIC_API_KEY and no token", () => {
+  const env = { ANTHROPIC_API_KEY: "sk-key", CLAUDE_CODE_OAUTH_TOKEN: "tok" };
+  const plan = planCredentials({
+    env,
+    override: { api_key_env: "ANTHROPIC_JUDGE_API_KEY" },
+    mock: false,
+    useApiKey: true,
+  });
+  assert.ok(plan.ok, plan.ok ? "" : plan.message);
+  assert.equal(plan.judge.backend, "claude-cli");
+  assert.equal(plan.judge.api_key_env, "ANTHROPIC_API_KEY", "the granted credential's name");
+  const child = judgeEnv({
+    base: env,
+    judge: plan.judge,
+    credential: plan.credential,
+    reportDir: "/report",
+    mock: false,
+  });
+  assert.equal(child["ANTHROPIC_API_KEY"], "sk-key");
+  assert.equal(child["CLAUDE_CODE_OAUTH_TOKEN"], undefined, "exactly one credential variable");
+  // the token source: the child holds the token only, even with an api_key_env naming the key
+  const tok = planCredentials({
+    env,
+    override: { api_key_env: "ANTHROPIC_API_KEY" },
+    mock: false,
+    useApiKey: false,
+  });
+  assert.ok(tok.ok, tok.ok ? "" : tok.message);
+  assert.equal(tok.source, "token");
+  const tokChild = judgeEnv({
+    base: env,
+    judge: tok.judge,
+    credential: tok.credential,
+    reportDir: "/report",
+    mock: false,
+  });
+  assert.equal(tokChild["CLAUDE_CODE_OAUTH_TOKEN"], "tok");
+  assert.equal(tokChild["ANTHROPIC_API_KEY"], undefined, "never both");
 });
 
 test("R43: the report names each credential source by its label and ends there; no source in mock mode", () => {

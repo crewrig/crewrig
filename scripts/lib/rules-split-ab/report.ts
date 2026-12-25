@@ -3,6 +3,8 @@
 
 import { CONTROL_GATE_SCENARIO, controlGate } from "./compare.ts";
 import type { RunRecord, ScenarioVerdict } from "./compare.ts";
+import { isComplete } from "./orchestrate.ts";
+import { distinctModels } from "../skill-evals/model.ts";
 
 export interface ReportInput {
   records: RunRecord[];
@@ -22,7 +24,15 @@ export function renderReport(r: ReportInput): string {
       "",
     );
   }
+  // #2614: the ids that answered, so a reader knows which model the numbers come from
+  const ids = distinctModels(
+    r.records.flatMap((rec) =>
+      rec.attempts.map((a) => a.model ?? "").flatMap((m) => m.split(", ")),
+    ),
+  ).filter((id) => id !== "");
   out.push(
+    `Models that answered: ${ids.length > 0 ? ids.join(", ") : "none recorded"}`,
+    "",
     "| Scenario | Arm | Run | Status | Attempts (status, subtype, cost USD) | First-call tokens |",
     "|---|---|---|---|---|---|",
   );
@@ -71,11 +81,9 @@ export function renderReport(r: ReportInput): string {
     out.push(
       `| ${id} | ${v.verdict === "control-failed" ? "control-failed (S5 verdict withheld: arm A did not pass 4 of 5)" : v.verdict} |`,
     );
+  // the gate counts the completed runs only, the same records as the experiment loop (#2614)
   const armA = r.records.filter(
-    (x) =>
-      x.scenario === CONTROL_GATE_SCENARIO &&
-      x.arm === "A" &&
-      (x.status !== "invalid" || x.attempts.length >= 2),
+    (x) => x.scenario === CONTROL_GATE_SCENARIO && x.arm === "A" && isComplete(x),
   );
   if (armA.length > 0) {
     const g = controlGate(armA.map((x) => x.status));

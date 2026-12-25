@@ -2,13 +2,13 @@
 
 <!-- crewrig-doc: section=reference nav_order=165 published=true title="Skill evals" -->
 
-A skill owns a small set of evaluation cases next to its `SKILL.md`. One command runs each case once, non-interactively, on Claude Code with Sonnet 5.5 at effort `medium`, and compares the answer with what the case expects. A passing run writes a committed, content-hashed `evals/results.json`; the pull-request pipeline only checks that this file is fresh. The rules a skill and its evals follow are in the [Skill authoring standard](skill-authoring-standard.md). Specification: [spec 0290](../specs/0290-skill-eval-runner.md), as amended (one run and one judge call per eval; the skill is measured as shipped, shared references included); decisions: [ADR 0023](adr/0023-skill-eval-executor.md).
+A skill owns a small set of evaluation cases next to its `SKILL.md`. One command runs each case once, non-interactively, on Claude Code with the latest Sonnet at effort `medium`, and compares the answer with what the case expects. A passing run writes a committed, content-hashed `evals/results.json`; the pull-request pipeline only checks that this file is fresh. The rules a skill and its evals follow are in the [Skill authoring standard](skill-authoring-standard.md). Specification: [spec 0290](../specs/0290-skill-eval-runner.md), as amended (one run and one judge call per eval; the skill is measured as shipped, shared references included); decisions: [ADR 0023](adr/0023-skill-eval-executor.md).
 
 ## What a run costs
 
 - **Executor runs** = evals + trigger probes, one run each, with the skill installed. Nothing runs without the skill or on the base revision.
 - **Judge calls** = evals that have at least one expectation, one call each, plus at most 25 percent of retries. Probes are never judged.
-- **Order of magnitude.** An isolated Sonnet 5.5 run measured about 0.03 US dollars in the issue #1874 smoke run, so 3 evals and 5 probes (8 runs, at most 3 judge calls) cost well under one dollar. The effect of `--effort medium` on cost is not measured yet; the `pr-logbook` pilot measures it.
+- **Order of magnitude.** An isolated run measured about 0.03 US dollars in the issue #1874 smoke run, so 3 evals and 5 probes (8 runs, at most 3 judge calls) cost well under one dollar. The effect of `--effort medium` on cost is not measured yet; the `pr-logbook` pilot measures it.
 - **Hard bounds.** At most 20 executor runs and 20 judge calls per skill, 1 US dollar and 300 seconds per run, 100 US dollars of worst-case cost per invocation. See [Budget](#budget).
 
 ## Run it
@@ -27,7 +27,7 @@ Everything runs on your machine. No CI job runs an eval, holds a model credentia
 
 ## Requirements and scope of the measurement
 
-- **Prerequisite.** Claude Code must be installed (the `claude` binary on your `PATH`) and you must be logged in to it (run `claude` once and log in). The binary is the executor of every run and, except under `--use-api-key`, the judge. A missing binary is reported with an install hint and exit 3. Unix only (macOS and Linux): the executor needs process groups.
+- **Prerequisite.** Claude Code must be installed (the `claude` binary on your `PATH`) and you must be logged in to it (run `claude` once and log in). The binary is the executor of every run and the judge, unless you override the judge's backend. A missing binary is reported with an install hint and exit 3. Unix only (macOS and Linux): the executor needs process groups.
 - The eval measures a skill **on Claude Code**, not on each of the four CLIs the skill ships to. The executor is Claude Code only (spec 0290 R26). The runner is a repository development tool and deploys nothing to a CLI target, so no row under `docs/cli-matrix/rows/` exists for it.
 - Each run starts from an empty conversation, in a throwaway workspace, and is isolated by flags rather than by a throwaway home: every `claude` child keeps your real `HOME` (and your `CLAUDE_CONFIG_DIR` when set) and receives `--setting-sources project --strict-mcp-config --no-session-persistence`, so no user or local settings, hooks, `CLAUDE.md`, MCP servers or user-scope skills are loaded and no session transcript is left behind. `--bare` is never used: it never reads the OAuth login or the keychain. The executor and the judge driver share this flag set.
 - The workspace is a temporary directory outside any repository and outside `HOME`, so no repository rule and no memory file of an ancestor directory is loaded. When the temporary directory resolves inside `HOME` or inside a git work tree, the runner makes no model call, names `TMPDIR` and exits 3: point `TMPDIR` elsewhere.
@@ -40,7 +40,7 @@ The default is your logged-in Claude Code session: no variable is needed. Two op
 
 | Order | Source | Use |
 |---|---|---|
-| 1 | `ANTHROPIC_API_KEY`, only with `--use-api-key` | Explicit opt-in. The executor uses the key; the judge uses the existing `anthropic` driver with it. With the option and an unset or empty variable the runner makes no model call, names the variable and exits 3. |
+| 1 | `ANTHROPIC_API_KEY`, only with `--use-api-key` | Explicit opt-in. The executor and the judge (headless `claude -p`) use the key. With the option and an unset or empty variable the runner makes no model call, names the variable and exits 3. |
 | 2 | `CLAUDE_CODE_OAUTH_TOKEN` | Optional override: a subscription token produced by `claude setup-token`. Given to the executor; the judge makes its calls through headless `claude -p` with the same token. |
 | 3 | Logged-in Claude Code session | The default. The executor and the judge (headless `claude -p`) use the login; no credential variable is passed. |
 
@@ -50,7 +50,7 @@ Without `--use-api-key`, `ANTHROPIC_API_KEY` is never used and is removed from t
 
 A token or key reaches the executor child through its environment only; it is never put on argv or in a file, and it is scrubbed from `transcript.md`. `exit_code` checks run with no credential in their environment and a throwaway `HOME`.
 
-**The subscription token is never sent to the Messages API.** A judge configuration override is honoured (backend, model, `api_key_env`, `auth_mode`, `endpoint`) when supplied as a JSON file `{"judge": {...}}` through `--judge-config <file>` or the `SKILL_EVALS_JUDGE_CONFIG` variable, except that an effective configuration with backend `claude-code` (either authentication mode) or with an `api_key_env` of `CLAUDE_CODE_OAUTH_TOKEN` is refused with exit 3, naming the backend or variable. The supported judge backends are `claude-cli` (the default with the logged-in session or the token) and `anthropic` (used only under `--use-api-key`); the runner writes the effective judge configuration itself in `<out>/<skill>/.judge/effective.json`.
+**The subscription token is never sent to the Messages API.** A judge configuration override is honoured (backend, model, `api_key_env`, `auth_mode`, `endpoint`) when supplied as a JSON file `{"judge": {...}}` through `--judge-config <file>` or the `SKILL_EVALS_JUDGE_CONFIG` variable, except that an effective configuration with backend `claude-code` (either authentication mode) or with an `api_key_env` of `CLAUDE_CODE_OAUTH_TOKEN` is refused with exit 3, naming the backend or variable. The supported judge backends are `claude-cli` (the default for every credential source) and `anthropic` (with `ANTHROPIC_API_KEY`, only under `--use-api-key`). The `anthropic` backend needs an explicit `model`, because the Messages API does not know the `sonnet` alias; without one the runner exits 3 before any model call. It reports no cost, so `cost_usd` is then unknown, and its request may be refused by recent models. In every case the runner writes the effective judge configuration itself in `<out>/<skill>/.judge/effective.json`.
 
 Whether a `setup-token` value may be used outside the `claude` binary is a terms-of-use question that is deliberately not answered here; the runner routes around it by judging through `claude -p`. The same holds for the OAuth credential of the logged-in session.
 
@@ -62,13 +62,13 @@ Spec 0290 requirement 44 requires these seven statements.
 - **API key opt-in and credential exposure.** `ANTHROPIC_API_KEY` is used only with `--use-api-key`. In session mode the credential is no longer in the agent's environment, so the agent's `Bash` cannot read it from there. Where Claude Code keeps the login in a file under the real configuration directory instead of the keychain, that file is reachable by the agent's `Read` and `Bash`, and the residual is not reduced. On macOS the login is held in the keychain, which the agent's `Bash` may still reach through the `security` command, subject to the operating system's own prompt, so the keychain is not unreachable. With `CLAUDE_CODE_OAUTH_TOKEN`, or with `ANTHROPIC_API_KEY` under `--use-api-key`, the credential is in the child's environment and the previous residual stands unchanged: the agent's `Bash` can read its own environment.
 - **Filesystem reach.** The agent runs as you, with your real `HOME`, so its `Bash`, `Read`, `Write` and `Edit` can reach your configuration directory and can modify it. The previous throwaway `HOME` never confined the filesystem (an absolute path always reached it); it only removed the default pointer to it. No tool-level deny rule is added, because `Bash` would bypass it and the rule would be a false boundary.
 - **Shared state files and concurrency.** `claude` may still update its own state files in the configuration directory (for example a credential refresh), as any invocation does, and several runs in flight share that directory. `EXECUTOR_CONCURRENCY` stays at its default of 4 in session mode, to be verified by the maintainer smoke run with four concurrent runs; lower it if concurrent credential refreshes prove to interfere.
-- **Measured cost.** An isolated run on Sonnet 5.5 costs about 0.03 US dollars: 0.022 for a one-word reply, 0.028 for a skill-triggered run of five turns, 0.025 without the skill (the same one-word reply cost 0.33 with the full user configuration loaded). These figures are an input to the recalibration of issue #1852; no cost default changes with the issue #1874 amendment.
+- **Measured cost.** An isolated run cost about 0.03 US dollars in the issue #1874 smoke run: 0.022 for a one-word reply, 0.028 for a skill-triggered run of five turns, 0.025 without the skill (the same one-word reply cost 0.33 with the full user configuration loaded). These figures are an input to the recalibration of issue #1852; no cost default changes with the issue #1874 amendment.
 - **Checked-out pull requests.** Running the evals on a checked-out pull request that is not your own executes that pull request's skill and scripts as you, with your real `HOME`. Review the skill's scripts first, as for any code you run locally. (The trust model below covers the forgeability of results, not this.)
 - **Network variables.** The passed-through network variables are configuration, but a proxy URL may embed credentials, which the agent's `Bash` can then read. They are your own, at the same trust as the login.
 
 ## What a run does
 
-For each eval the runner performs one run in a fresh context, with the skill installed, in `<out>/<skill>/eval-<id>/`. For each trigger probe it performs one probe run in `<out>/<skill>/probe-<n>/`. Every `claude` argv holds `--model claude-sonnet-5-5` and `--effort medium` (the `EFFORT` setting). The `evals.json`, the eval `files` and the scripts of `exit_code` checks come from the working tree.
+For each eval the runner performs one run in a fresh context, with the skill installed, in `<out>/<skill>/eval-<id>/`. For each trigger probe it performs one probe run in `<out>/<skill>/probe-<n>/`. Every `claude` argv holds `--model sonnet` and `--effort medium` (the `EFFORT` setting). The `evals.json`, the eval `files` and the scripts of `exit_code` checks come from the working tree.
 
 Each eval directory holds `transcript.md`, `judge.txt` (the raw judge answer, written before it is parsed, so it survives a judge failure), `grading.json`, `metrics.json` (measured cost, token usage, turns, seconds, the limit reached or `null`, and `skill_loaded`) and `outputs/` (every file the run produced). Each probe directory holds `transcript.md`, `metrics.json` and `probe.json` (`query`, `should_trigger`, `observed`, `passed`).
 
@@ -110,14 +110,22 @@ Every setting is one declared constant in `scripts/lib/skill-evals/settings.ts`,
 
 There is no tolerance setting: the tolerance is one case, `1 / evals_total`, recorded in `evals/results.json` as `tolerance`.
 | `MISSING_EVALS_BLOCKING` | `false` | When `true`, a changed skill without `evals/` makes the run and the attestation check exit non-zero. Stays `false` until the migration waves (issues #1852 to #1855) have landed. |
-| `EFFORT` | `medium` | The `--effort` level of the executor, the probe runs and the judge call. Not applied under `--use-api-key`: the `anthropic` judge driver has no effort level. |
+| `EFFORT` | `medium` | The `--effort` level of the executor, the probe runs and the judge call. Not applied by the `anthropic` judge backend, which has no effort level. |
 | `MAX_EXECUTOR_RUNS` | `20` | Executor runs (evals + probes) per selected skill. Provisional. |
 | `JUDGE_MAX_CALLS` | `20` | The judge `max_calls` per selected skill. Provisional. |
 | `MAX_INVOCATION_USD` | `100` | Worst-case executor cost (planned runs x per-run budget) across all selected skills. |
 | `EXECUTOR_CONCURRENCY` | `4` | Executor runs in flight at once. |
 | `PER_RUN_TURNS` / `PER_RUN_SECONDS` / `PER_RUN_USD` | `25` / `300` / `1` | Per-run limits. A run that hits one is graded on the output it produced so far, tagged in `metrics.json`, and counted like any other run. A probe's single turn is not a limit hit. |
-| `EXECUTOR_MODEL` | `claude-sonnet-5-5` | The executor model, a Sonnet-class model; a run never silently uses another one. |
-| `JUDGE_MODEL` | `claude-sonnet-5-5` | The judge model used by the runner, the same Sonnet-class model. |
+| `MODEL_ALIAS` | `sonnet` | The model asked for, a family and never a version. See [Model](#model). |
+| `EXECUTOR_MODEL` / `JUDGE_MODEL` | `MODEL_ALIAS` | The model of the executor and probe runs, and of the judge. |
+
+### Model
+
+The `sonnet` alias means the latest Sonnet that your installed `claude` knows, so keep the CLI up to date. The runner reads the model that really answered from each run and each judge call, and records that id, not the alias, in `metrics.json` and `evals/results.json`.
+
+- **Another family answers, or no model is named:** the skill ends in `error`, the message names the id, the transcript is kept and no results file is written. Your shell variables (`ANTHROPIC_DEFAULT_SONNET_MODEL`, provider switches) and your user settings do not reach the run, but managed settings or an automatic fallback can redirect the alias.
+- **Several Sonnet ids answer in one invocation:** all are recorded, separated by commas, and the report warns.
+- **The base used another model:** the report says so. Part of the difference may then come from the model and not from the skill. The attestation check does not compare models, so older results files stay valid.
 
 ### Budget
 
@@ -152,7 +160,7 @@ The other statuses:
 
 A skill with no valid base results shows `base=n/a` and the line `not compared: no valid evals/results.json at the merge-base`; this is not a status, and its status comes from the threshold alone.
 
-The report prints one line per skill, `<skill>: status=<status> eval_pass_rate=<rate> (<passed>/<total>) probe_pass_rate=<rate> (<passed>/<total>) threshold=<t> base=<rate> diff=<d> skill_loaded=<n>/<evals> executor_runs=<n> judge_calls=<n> cost_usd=<usd>`, where an absent figure is `n/a`, then an `invocation:` line with the totals and, in a real run, `credential_source:`.
+The report prints one line per skill, `<skill>: status=<status> eval_pass_rate=<rate> (<passed>/<total>) probe_pass_rate=<rate> (<passed>/<total>) threshold=<t> base=<rate> diff=<d> skill_loaded=<n>/<evals> executor_runs=<n> judge_calls=<n> cost_usd=<usd>`, where an absent figure is `n/a`, then a `models: executor=<ids> judge=<ids>` line, then an `invocation:` line with the totals and, in a real run, `credential_source:`.
 
 Mock mode reports `mock`, marks every `grading.json` and `probe.json` with `"mock": true`, writes no results file and never produces a regression or blocking outcome.
 
@@ -172,7 +180,7 @@ Only tracked files are hashed (a staged, uncommitted file counts). A git-ignored
 
 ## The attestation
 
-A non-mock run with status `pass`, `fail` or `regression` writes `evals/results.json` in the skill directory, with these keys in this order: `skill_name`, `content_hash`, `runner_version`, `executor_model`, `judge_model`, `effort`, `date`, `status`, `eval_pass_rate`, `probe_pass_rate` (`null` without probes), `base_eval_pass_rate` (`null` when not compared), `threshold`, `tolerance`, `evals_passed`, `evals_total`, `probes_passed`, `probes_total`, `executor_runs`, `judge_calls` and `cost_usd` (`null` when a run's cost is unknown). You commit it with your change. It is never shipped, and as a file under `evals/` it needs no `metadata.provenance.version` bump.
+A non-mock run with status `pass`, `fail` or `regression` writes `evals/results.json` in the skill directory, with these keys in this order: `skill_name`, `content_hash`, `runner_version`, `executor_model`, `judge_model`, `effort`, `date`, `status`, `eval_pass_rate`, `probe_pass_rate` (`null` without probes), `base_eval_pass_rate` (`null` when not compared), `threshold`, `tolerance`, `evals_passed`, `evals_total`, `probes_passed`, `probes_total`, `executor_runs`, `judge_calls` and `cost_usd` (`null` when the cost of a run or of a judge call is unknown). `cost_usd` covers the executor runs and the judge calls since runner 3.1.0; older files leave the judge out. `judge_model` is `none` when no judge call was made. You commit it with your change. It is never shipped, and as a file under `evals/` it needs no `metadata.provenance.version` bump.
 
 The pull-request pipeline runs `task ci:skill-evals-attestation`, which makes no model call and needs no credential. For every skill whose content hash differs from the base, or that is new, it decides one status: `no-evals`; `invalid`; `stale` (the results file is absent, unparseable, incomplete, a mock, for another skill, of the former shape with a `benchmark` key or the status `new`, records a status other than `pass`, `fail` or `regression`, or records a different content hash); else the recorded status. `fail` and `regression` are decided from the recorded figures with the same function as the runner, and block only under `FAIL_BLOCKING` and `REGRESSION_BLOCKING`. `invalid` always blocks. `stale` blocks once the pull request is ready for review and only warns (the finding line ends with `[warning]`, exit 0) while it is a draft: the check reads `CREWRIG_PR_DRAFT`, which the pull-request pipelines map from the draft state and which `task ci:pre-push` sets, so a skill edit can be pushed, and a draft opened, before the paid measurement. A push with no pull-request context keeps `stale` blocking. A pull request that changes only `evals/evals.json` needs a fresh results file, because the hash includes that file. `task ci:pre-push` includes the same check. A pull request that edits only a script, a reference, an asset, a shared reference or the version line selects no skill.
 

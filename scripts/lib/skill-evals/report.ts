@@ -4,7 +4,9 @@
 // probes passed/total (n/a without probes), the threshold, the base eval pass rate and the
 // difference (n/a when not compared, with a line saying so), the number of eval runs that loaded
 // the skill (R48), a line `evidence_window: <n> of <m>` counting the expectations accepted by the
-// window rule among those accepted from a judge PASS (R50), executor runs used, judge calls used and measured cost, plus the reason and,
+// window rule among those accepted from a judge PASS (R50), the models that answered (`models:
+// executor=<ids> judge=<ids>`, judge n/a without a judge call, #2614), executor runs used, judge calls
+// used and measured cost, plus the reason and,
 // when the regression condition holds, the regression line. Statuses: pass, fail, regression,
 // invalid, no-evals, mock, error (and `stale`, reported by the attestation check only).
 //
@@ -39,6 +41,9 @@ export interface SkillResult {
   /** R50: expectations accepted from a judge PASS, and those accepted by the window rule (rule 3). */
   evidenceAccepted?: number;
   evidenceWindow?: number;
+  /** #2614: the distinct model ids that answered the executor's runs, and the judge's (empty: no call). */
+  executorModels?: readonly string[];
+  judgeModels?: readonly string[];
   executorRuns: number;
   judgeCalls: number;
   /** Sum of measured run costs; null when any run's cost is unknown (a lower bound is printed). */
@@ -82,6 +87,12 @@ export function formatSkill(r: SkillResult): string {
         : r.costUsd.toFixed(2)
     }`;
   lines.push(head);
+  if (r.executorModels !== undefined)
+    lines.push(
+      `  models: executor=${r.executorModels.join(", ") || "n/a"} judge=${
+        r.judgeCalls === 0 ? "n/a" : (r.judgeModels ?? []).join(", ") || "n/a"
+      }`,
+    );
   if (r.evidenceAccepted !== undefined)
     lines.push(`  evidence_window: ${r.evidenceWindow ?? 0} of ${r.evidenceAccepted}`);
   if (r.baseEvalPassRate === null)

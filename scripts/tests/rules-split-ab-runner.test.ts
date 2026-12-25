@@ -52,7 +52,9 @@ describe("rules-split-ab runner", () => {
     for (let n = 1; n <= 8; n++) assert.match(r.stdout, new RegExp(`scenario ${n}\\b`));
     assert.match(r.stdout, /arm A/);
     assert.match(r.stdout, /arm B/);
-    assert.match(r.stdout, /claude-sonnet-5-5/);
+    // #2614: the alias is asked for; the id that answers is recorded per attempt
+    assert.match(r.stdout, /model sonnet\b/);
+    assert.doesNotMatch(r.stdout, /claude-sonnet-5-5/);
     assert.match(r.stdout, /--max-budget-usd 0\.6/);
     assert.match(r.stdout, /cap 12/);
     assert.equal(fs.existsSync(sentinel), false);
@@ -165,5 +167,42 @@ describe("rules-split-ab runner", () => {
 
   test("an unknown option is a usage error (exit 2)", () => {
     assert.equal(run(["--bogus"], { CI: undefined }).status, 2);
+  });
+});
+
+describe("a family refusal in a paid run keeps the ledger and the report (#2614)", () => {
+  test("a wrong-family answer exits 4 with ledger.json and report.md on disk, the refused cost spent, and the id in the reason", () => {
+    // a claude stub that answers with an Opus id and a 0.2 USD result event: the paid call the runner must refuse
+    const bin = path.join(tmp, "bin-opus");
+    fs.mkdirSync(bin);
+    fs.writeFileSync(
+      path.join(bin, "claude"),
+      `#!/bin/sh\necho '{"type":"assistant","message":{"id":"m1","model":"claude-opus-5","content":[{"type":"text","text":"hi"}]}}'\necho '{"type":"result","subtype":"success","is_error":false,"result":"ok","total_cost_usd":0.2}'\n`,
+      { mode: 0o755 },
+    );
+    const out = path.join(tmp, "out-refused");
+    const r = run([...rules, "--out", out, "--scenarios", "1"], {
+      CI: undefined,
+      PATH: `${bin}${path.delimiter}${process.env.PATH}`,
+    });
+    assert.equal(r.status, 4, r.stderr);
+    assert.match(r.stderr, /s1-A1-try1.*claude-opus-5/);
+    const ledger = JSON.parse(fs.readFileSync(path.join(out, "ledger.json"), "utf8")) as {
+      spent: number;
+      records: Array<{
+        refused?: boolean;
+        status: string;
+        attempts: Array<{ model: string | null }>;
+      }>;
+    };
+    assert.equal(ledger.spent, 0.2);
+    assert.equal(ledger.records.length, 1);
+    assert.equal(ledger.records[0]?.refused, true);
+    assert.equal(ledger.records[0]?.status, "invalid");
+    assert.equal(ledger.records[0]?.attempts[0]?.model, "claude-opus-5");
+    assert.match(
+      fs.readFileSync(path.join(out, "report.md"), "utf8"),
+      /Run stopped:.*claude-opus-5/,
+    );
   });
 });
