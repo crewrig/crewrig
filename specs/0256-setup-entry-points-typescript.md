@@ -910,8 +910,8 @@ again.
       edit under the root the run reads it from, and the next action: run the setup
       again and answer `refresh`.
     - (b) The organization file or the tools file is detected when one of its whole
-      lines equals a placeholder line that CrewRig ships for that file, in the file
-      itself or in the template that `init` copies. A partly edited file that still
+      lines equals a placeholder line that CrewRig ships or has shipped for that file,
+      in the file itself or in the template that `init` copies. A partly edited file that still
       holds such a line is detected, and the warning quotes the line. A placeholder
       that the adopter mentions within a line of their own is not detected.
     - (c) The team file is detected when its whole content is that of a sample team
