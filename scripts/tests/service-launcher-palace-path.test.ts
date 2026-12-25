@@ -15,6 +15,7 @@ import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { derivedTokenPath } from "../lib/service/launcher/launcher-token.ts";
 import { writePythonShim } from "./lib/supervisor-stand-in.ts";
+import { DEFAULT_DAEMON_PORTS, drawPortOutside } from "./lib/production-ports.ts";
 import { installLauncherProgram, installedPaths } from "../lib/service/program-install.ts";
 import { materialiseChromaUnit } from "../lib/setup/chroma-unit.ts";
 
@@ -97,10 +98,13 @@ async function runLauncher(name: string, palace: string, ambient?: string): Prom
 async function runLauncherOnce(name: string, palace: string, ambient?: string): Promise<Run> {
   const chroma = http.createServer((_q, res) => res.end("{}"));
   await new Promise<void>((r) => chroma.listen(0, "127.0.0.1", r));
-  const free = net.createServer();
-  await new Promise<void>((r) => free.listen(0, "127.0.0.1", r));
-  const mcpPort = (free.address() as net.AddressInfo).port;
-  await new Promise<void>((r) => free.close(() => r()));
+  const mcpPort = await drawPortOutside(async () => {
+    const free = net.createServer();
+    await new Promise<void>((r) => free.listen(0, "127.0.0.1", r));
+    const drawn = (free.address() as net.AddressInfo).port;
+    await new Promise<void>((r) => free.close(() => r()));
+    return drawn;
+  }, DEFAULT_DAEMON_PORTS);
   const repoDir = path.join(root, `${name}-repo`);
   const dump = path.join(root, `${name}-dump`);
   const shim = writePythonShim(

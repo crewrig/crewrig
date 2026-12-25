@@ -73,7 +73,7 @@ duplicate-name cell.
 The **duplicate-name cell** installs one agent name at two roots at once. Every
 sentinel in the first probe was uniquely named by design, so nothing observed
 said whether a duplicate shadows, doubles, or is refused — and the spec-0123 fix
-*creates* that condition: `harness-curator` is the framework's one library agent,
+*creates* that condition: `harness-curator` was then the framework's one library agent (retired since, #2375),
 and `~/.gemini/agents/harness-curator.md` already exists on any machine that ran
 the Gemini setup. Its unique-named siblings sit at the same two roots and act as
 the control: if both siblings are found and the duplicate is listed once, the

@@ -65,6 +65,7 @@ import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { fileURLToPath } from "node:url";
 import { tokenPath as mcpTokenPath } from "../lib/usage-store/mcp.js";
+import { DEFAULT_DAEMON_PORTS, drawPortOutside } from "./lib/production-ports.ts";
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CLI = path.join(REPO, "scripts", "usage-inventory.ts");
@@ -117,7 +118,7 @@ function parseOut(run: Run): InventoryJson {
   return JSON.parse(run.out) as InventoryJson;
 }
 
-/** An unused ephemeral port — never 41893, the real daemon's port. */
+/** An unused ephemeral port — the caller redraws a default daemon port (DEFAULT_DAEMON_PORTS). */
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const srv = net.createServer();
@@ -278,12 +279,7 @@ describe("spec 0239 usage-storage inventory suite (issue #1206)", () => {
     );
     process.env.MEMPALACE_PALACE_PATH = path.join(PALACE_PARENT, "palace");
 
-    FAKE_PORT = await freePort();
-    if (FAKE_PORT === 41893) {
-      throw new Error(
-        "the OS handed back the real daemon's port (41893) for the fake — refusing to proceed.",
-      );
-    }
+    FAKE_PORT = await drawPortOutside(freePort, DEFAULT_DAEMON_PORTS);
     FAKE_TOKEN = `fake-mempalace-inventory-token-${process.pid}-${randomInt(1_000_000_000)}`;
 
     // tokenPath() is hardcoded to $HOME/.mempalace/server/<hash>/token by

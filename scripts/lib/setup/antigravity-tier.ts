@@ -17,6 +17,7 @@ import { SetupExit } from "./exit.ts";
 import { placeMasked } from "./files.ts";
 import { skipLinkedDir } from "./home-link-guard.ts";
 import type { PromptSession } from "./prompt.ts";
+import { withoutRetiredAgents } from "./retired-agents.ts";
 import { ensureTierBuilt, isDirectory, stagingGate, stagingRoot } from "./tier-build.ts";
 import type { TierBuildDeps } from "./tier-build.ts";
 import { noteTierPlacement } from "./install-record.ts";
@@ -113,7 +114,7 @@ function placeAgents(
   const tally: KindTally = { staged: 0, placed: 0 };
   if (!isDirectory(source) || skipLinkedDir(ctx, destHome)) return tally;
   fs.mkdirSync(destHome, { recursive: true });
-  for (const item of globNames(source)) {
+  for (const item of withoutRetiredAgents(tier, globNames(source))) {
     if (!item.endsWith(".md") || !isRegularFile(path.join(source, item))) continue;
     tally.staged += 1;
     const name = item.slice(0, -".md".length);

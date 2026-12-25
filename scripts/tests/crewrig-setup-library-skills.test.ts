@@ -93,25 +93,39 @@ describe("library-skills: each CLI receives the three library skills with the ar
   }
 });
 
-describe("library-skills: each CLI receives the agent harness-curator compiled for it", () => {
+/**
+ * A copy of the retired agent as an earlier release installed it, with CrewRig provenance in the shape of its CLI: the
+ * YAML carrier, or on Gemini CLI the HTML comment after the frontmatter (emit-agents.ts).
+ */
+function earlierCopy(cli: CliName): string {
+  const head = `---\nname: ${AGENT}\ndescription: "An earlier copy."\ntype: agent\n`;
+  const body = "\n# Harness curator\n\nAn earlier release's copy.\n";
+  if (cli === "gemini")
+    return `${head}---\n<!-- crewrig-provenance: package="crewrig" version="1.3.0" canonical="https://github.com/crewrig/crewrig" -->\n${body}`;
+  return `${head}metadata:\n  provenance:\n    canonical: "https://github.com/crewrig/crewrig"\n    version: "1.3.0"\n---\n${body}`;
+}
+
+describe("library-skills: no retired agent is left under the agents home of each CLI (#2375)", () => {
   for (const cli of CLI_NAMES) {
-    test(`${cli}: ${AGENT} is installed under ${AGENTS_HOME[cli]} with the bytes of the archive's compiled agent`, async () => {
+    test(`${cli}: after a setup no ${AGENT}* entry is under ${AGENTS_HOME[cli]}, and the copy an earlier release installed is backed up`, async () => {
       const world = await isolatedWorld(rigs, servers);
       const dir = world.makeOrg({ gitignore: IGNORE_TEXT });
+      const agents = path.join(world.rig.home, ...seg(AGENTS_HOME[cli]));
+      fs.mkdirSync(agents, { recursive: true });
+      fs.writeFileSync(path.join(agents, `${AGENT}.md`), earlierCopy(cli));
 
       const run = await world.setup(dir, cli);
 
       assert.equal(run.code, 0, run.out);
-      const compiled = path.join(compiledRoot(world, cli), "agents", `${AGENT}.md`);
-      assert.ok(fs.existsSync(compiled), `the archive holds the agent compiled for ${cli}`);
-      const agents = path.join(world.rig.home, ...seg(AGENTS_HOME[cli]));
-      const placed = fs.existsSync(agents)
-        ? fs.readdirSync(agents).filter((name) => name.startsWith(AGENT))
-        : [];
-      assert.equal(placed.length, 1, `the home holds the agent ${AGENT} under ${AGENTS_HOME[cli]}`);
+      assert.deepEqual(
+        fs.readdirSync(agents).filter((name) => name.startsWith(AGENT)),
+        [],
+        `no ${AGENT}* entry under ${AGENTS_HOME[cli]}`,
+      );
+      const backups = filesUnder(path.join(world.rig.home, ".crewrig", "backups", cli));
       assert.ok(
-        fs.readFileSync(compiled).equals(fs.readFileSync(path.join(agents, placed[0] ?? ""))),
-        "the installed agent is the archive's compiled agent",
+        backups.some((rel) => rel.endsWith(`/${AGENT}.md`)),
+        `the earlier copy is backed up: ${backups.join(", ")}`,
       );
     });
   }

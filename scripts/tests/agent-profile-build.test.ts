@@ -1,6 +1,7 @@
 // agent-profile-build.test.ts — the build-driven cases of the spec 0200 migration to capability
-// profiles: T4 (diagnostic stream over the 9 core sources), T5 (harness-curator, the profile-less
-// witness) and R40 (an unregenerated profile edit reds `--check`).
+// profiles: T4 (diagnostic stream over the 9 core sources), T5 (a profile-less inline agent, the
+// witness that harness-curator was before it was retired, #2375) and R40 (an unregenerated profile
+// edit reds `--check`).
 // Replaces scripts/tests/test-agent-profile-migration.sh (part), spec 0265 P1.
 //
 // T4 and T5 read the WORKING TREE sources; R40 reads the git blobs of HEAD (frozen behaviour of the
@@ -19,7 +20,13 @@ import {
   REPO,
   type FixtureTree,
 } from "./lib/build-fixture-tree.ts";
-import { baseEnv, copyFromHead, copyFromWorktree, readFrontmatter } from "./lib/build-sandbox.ts";
+import {
+  baseEnv,
+  copyFromHead,
+  copyFromWorktree,
+  readFrontmatter,
+  seedAgent,
+} from "./lib/build-sandbox.ts";
 
 process.env.GIT_CONFIG_NOSYSTEM = "1";
 
@@ -230,20 +237,25 @@ describe("R5 — spec 0291: an organisation re-withholds the guard", () => {
   });
 });
 
-describe("T5 — R20,R5: harness-curator stays the tree's profile-less witness", () => {
+// The shipped profile-less `library` agent, harness-curator, is retired (#2375): an inline agent of the same shape,
+// with no capability profile, keeps the property under test.
+const WITNESS = "profile-less-witness";
+
+describe("T5 — R20,R5: an inline profile-less agent is the tree's witness", () => {
   const tree = createFixtureTree();
-  const [source] = copyFromWorktree(tree, ["artifacts/library/agents/harness-curator/AGENT.md"]);
+  seedAgent(tree, "library", WITNESS);
+  const source = `artifacts/library/agents/${WITNESS}/AGENT.md`;
   copyFromWorktree(tree, CONFIG);
   const built = build(tree);
 
-  test("T5 — harness-curator's source declares no metadata.model and no metadata.claude", () => {
-    assert.equal(source, "artifacts/library/agents/harness-curator/AGENT.md");
-    const meta = (readFrontmatter(tree.read(source ?? "")).metadata ?? {}) as object;
+  test("T5 — the witness source declares no metadata.model and no metadata.claude", () => {
+    assert.ok(tree.exists(source), source);
+    const meta = (readFrontmatter(tree.read(source)).metadata ?? {}) as object;
     assert.equal(Object.hasOwn(meta, "model"), false);
     assert.equal(Object.hasOwn(meta, "claude"), false);
   });
 
-  test("T5 — a build seeded with harness-curator alone emits 0 model-note/model-drop lines", () => {
+  test("T5 — a build seeded with the witness alone emits 0 model-note/model-drop lines", () => {
     assert.equal(built.status, 0, built.stderr);
     assert.deepEqual(
       stderrLines(built.stderr).filter((l) => /model-note|model-drop/.test(l)),
@@ -251,12 +263,12 @@ describe("T5 — R20,R5: harness-curator stays the tree's profile-less witness",
     );
   });
 
-  test("T5 — harness-curator's four compiled outputs carry no model:/effort: key and no guidance prose", () => {
+  test("T5 — the witness's four compiled outputs carry no model:/effort: key and no guidance prose", () => {
     const outputs = [
-      "dist/library/.claude/agents/harness-curator.md",
-      "dist/library/.gemini/agents/harness-curator.md",
-      "dist/library/.github/agents/harness-curator.md",
-      "dist/library/.agents/agents/harness-curator.md",
+      `dist/library/.claude/agents/${WITNESS}.md`,
+      `dist/library/.gemini/agents/${WITNESS}.md`,
+      `dist/library/.github/agents/${WITNESS}.md`,
+      `dist/library/.agents/agents/${WITNESS}.md`,
     ];
     for (const out of outputs) {
       assert.ok(tree.exists(out), `${out} exists`);

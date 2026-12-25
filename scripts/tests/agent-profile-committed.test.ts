@@ -210,15 +210,17 @@ describe("T7 — R1,R2,R4: the 9-row baseline, checked over the sources", () => 
     assert.deepEqual(bad, []);
   });
 
-  test("T7(c) baseline::metadata.model shape and count (10 sources)", () => {
+  test("T7(c) baseline::metadata.model shape and count (9 sources)", () => {
     const files = ["core", "library"].flatMap((tier) => {
       const dir = path.join(REPO, `artifacts/${tier}/agents`);
+      // The library tier holds no agent since #2375 retired harness-curator; its directory is gone.
+      if (!fs.existsSync(dir)) return [];
       return fs
         .readdirSync(dir, { withFileTypes: true })
         .filter((e) => e.isDirectory())
         .map((e) => `artifacts/${tier}/agents/${e.name}/AGENT.md`);
     });
-    assert.equal(files.length, 10);
+    assert.equal(files.length, 9);
     const bad: string[] = [];
     for (const f of files) {
       const meta = (frontOf(f).metadata ?? {}) as Record<string, unknown>;

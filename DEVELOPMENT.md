@@ -544,12 +544,10 @@ artifacts/
 │   └── agents/            # Sub-agent definitions (lifecycle + role agents)
 │       └── # … pr-logbook, pr-reviewer, architect + 6 role agents
 ├── library/               # Upstream-owned harness machinery (user-home scope)
-│   ├── skills/
-│   │   ├── harness-report/    # Skill: tag frictions during real work
-│   │   └── harness-curator/   # Skill: cluster frictions and open GitHub issues
-│   │       └── scripts/       # schedule-curator.ts, curate.ts, ...
-│   └── agents/
-│       └── harness-curator/   # Agent: curator specialist
+│   └── skills/
+│       ├── harness-report/    # Skill: tag frictions during real work
+│       └── harness-curator/   # Skill: cluster frictions and open GitHub issues
+│           └── scripts/       # schedule-curator.ts, curate.ts, ...
 ├── community/             # Adopting organisation sandbox
 │   ├── skills/            # Org-authored role skills (not yet validated)
 │   ├── agents/            # Org-authored agents (not yet validated)

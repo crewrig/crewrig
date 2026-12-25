@@ -21,20 +21,17 @@ import {
   type CliName,
   type World,
 } from "./lib/org-rig.ts";
+import { PROFILED_AGENT, profiledLibraryFiles } from "./lib/profiled-library-agent.ts";
 
 const rigs = trackRigs();
 const servers = trackServers();
 
-const CURATOR = "artifacts/library/agents/harness-curator/AGENT.md";
-
-/** The shipped library agent with a model profile, so a recompile resolves a model for it (no profile: no model). */
-const CURATOR_WITH_PROFILE = fs
-  .readFileSync(path.join(REPO, ...CURATOR.split("/")), "utf8")
-  .replace(/^metadata:\n/m, "metadata:\n  model:\n    intelligence: medium\n");
-
-/** An archive whose library source declares a profile; its precompiled `dist/library` is the checkout's, without. */
+/** An archive whose library tier holds an agent with a model profile, and its precompiled `dist/library` (profiledLibraryFiles). */
 const profiledArchive = (): ReturnType<typeof archiveOfVersion> =>
-  archiveOfVersion("1.0.0-test.1", { replace: { [CURATOR]: CURATOR_WITH_PROFILE } });
+  archiveOfVersion("1.0.0-test.1", { replace: profiledLibraryFiles() });
+
+/** The file name of the profiled library agent in a CLI's agents home (its installed and shipped copies). */
+const PROFILED = `${PROFILED_AGENT}.md`;
 
 /** Claude: the `medium` rung served by `sonnet` instead of the framework's `haiku`; valid on its own (checkFile). */
 const CLAUDE_OVERRIDE = `target: claude
@@ -139,13 +136,17 @@ describe("R22: a declaring organization mapping decides the model of every compo
       run.out,
       /crewrig setup: compiled the library tier for claude with model-mappings\/claude\.org\.yml\./,
     );
-    const curator = read(world, ".claude/agents/harness-curator.md");
+    const recompiled = read(world, `.claude/agents/${PROFILED}`);
     assert.equal(
-      modelOf(curator),
+      modelOf(recompiled),
       "sonnet",
       "the library agent, recompiled with the merged mapping",
     );
-    assert.equal(modelOf(shipped(world, "claude", "agents/harness-curator.md")), undefined);
+    assert.equal(
+      modelOf(shipped(world, "claude", `agents/${PROFILED}`)),
+      "haiku",
+      "the shipped tier keeps the framework mapping",
+    );
     assert.deepEqual(snapshot(dir), orgBefore, "the organization directory is unchanged");
   });
 
@@ -162,10 +163,10 @@ describe("R22: a declaring organization mapping decides the model of every compo
     const withoutModel = (text: string): string => text.replace(/^model: .*\n/m, "");
     for (const rel of files) {
       const installed = read(world, `.claude/${rel}`);
-      assert.equal(withoutModel(installed), shipped(world, "claude", rel), rel);
+      assert.equal(withoutModel(installed), withoutModel(shipped(world, "claude", rel)), rel);
     }
     assert.match(
-      read(world, ".claude/agents/harness-curator.md"),
+      read(world, `.claude/agents/${PROFILED}`),
       /canonical: "https:\/\/github\.com\/crewrig\/crewrig"/,
     );
     assert.equal(
@@ -213,8 +214,8 @@ describe("R22: no declaration, no recompile", () => {
       assert.equal(run.code, 0, run.out);
       assert.doesNotMatch(run.out, /compiled the library tier/);
       assert.equal(
-        read(world, ".claude/agents/harness-curator.md"),
-        shipped(world, "claude", "agents/harness-curator.md"),
+        read(world, `.claude/agents/${PROFILED}`),
+        shipped(world, "claude", `agents/${PROFILED}`),
       );
       assert.equal(
         modelOf(read(world, ".claude/agents/acme-agent.md")),
@@ -232,15 +233,11 @@ describe("R17, R22: refusals before any install", () => {
     );
 
   test("a provenance value the shipped tier does not hold: exit 1 naming the key, the home unchanged", async () => {
-    archiveOfVersion("1.0.0-test.1"); // builds the checkout's dist/library when it is absent
-    const stripped = fs
-      .readFileSync(
-        path.join(REPO, "dist", "library", ".claude", "agents", "harness-curator.md"),
-        "utf8",
-      )
-      .replace(/^ {4}canonical: .*\n/m, "");
+    const files = profiledLibraryFiles();
+    const compiled = "dist/library/.claude/agents/" + PROFILED;
+    const stripped = files[compiled]?.replace(/^ {4}canonical: .*\n/m, "") ?? "";
     const archive = archiveOfVersion("1.0.0-test.1", {
-      replace: { "dist/library/.claude/agents/harness-curator.md": stripped },
+      replace: { ...files, [compiled]: stripped },
     });
     const world = await newWorld(rigs, servers, archive);
     const dir = orgWith(world, { "model-mappings/claude.org.yml": CLAUDE_OVERRIDE });
@@ -251,7 +248,9 @@ describe("R17, R22: refusals before any install", () => {
     assert.equal(run.code, 1, run.out);
     assert.match(
       run.stderr,
-      /cannot recompile the library tier with model-mappings\/claude\.org\.yml: \$\{CANONICAL_REPO\} of artifacts\/library\/agents\/harness-curator\/AGENT\.md \(metadata\.provenance\.canonical\) has no value/,
+      new RegExp(
+        `cannot recompile the library tier with model-mappings/claude\\.org\\.yml: \\$\\{CANONICAL_REPO\\} of artifacts/library/agents/${PROFILED_AGENT}/AGENT\\.md \\(metadata\\.provenance\\.canonical\\) has no value`,
+      ),
     );
     assert.deepEqual(home(world), before, "nothing of the home outside the version cache changed");
   });

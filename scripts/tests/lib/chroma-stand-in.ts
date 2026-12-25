@@ -10,6 +10,7 @@ import fs from "node:fs";
 import net from "node:net";
 import os from "node:os";
 import path from "node:path";
+import { DEFAULT_DAEMON_PORTS, drawPortOutside } from "./production-ports.ts";
 
 export const REPO = path.resolve(import.meta.dirname, "..", "..", "..");
 
@@ -48,7 +49,15 @@ export function hostPython(): string | null {
   return r.status === 0 ? r.stdout.trim() : null;
 }
 
+/**
+ * A loopback port nothing listens on, never a default daemon port: a stand-in or a dead-port probe on
+ * the account's own Chroma or MCP port would reach the real daemon (production-ports.ts).
+ */
 export function freePort(): Promise<number> {
+  return drawPortOutside(drawReleasedPort, DEFAULT_DAEMON_PORTS);
+}
+
+function drawReleasedPort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const srv = net.createServer();
     srv.once("error", reject);

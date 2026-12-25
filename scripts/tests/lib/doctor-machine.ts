@@ -45,6 +45,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { readMempalacePin } from "../../lib/mempalace-pin.ts";
+import { DEFAULT_DAEMON_PORTS, drawPortOutsideSync } from "./production-ports.ts";
 
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 export const POSIX = process.platform !== "win32";
@@ -103,7 +104,12 @@ export function scratchDir(label: string): string {
   return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `doctor-${label}-`)));
 }
 
+/** An OS-assigned loopback port nothing listens on, never a default daemon port (the doctor probes it). */
 export function freePortSync(): number {
+  return drawPortOutsideSync(drawReleasedPortSync, DEFAULT_DAEMON_PORTS);
+}
+
+function drawReleasedPortSync(): number {
   const code =
     "const s=require('node:net').createServer();" +
     "s.listen(0,'127.0.0.1',()=>{console.log(s.address().port);s.close();});";

@@ -16,6 +16,7 @@ import fs from "node:fs";
 import net from "node:net";
 import path from "node:path";
 
+import { DEFAULT_DAEMON_PORTS, drawPortOutside } from "./production-ports.ts";
 import {
   cleanEnv,
   realTmp,
@@ -174,8 +175,15 @@ export async function startStub(mode: StubMode = "ok"): Promise<Stub> {
   };
 }
 
-/** A loopback port nothing listens on: bound, then released. */
+/**
+ * A loopback port nothing listens on: bound, then released. Never a default daemon port, which the
+ * account's own daemon may answer (production-ports.ts `DEFAULT_DAEMON_PORTS`).
+ */
 export function closedPort(): Promise<number> {
+  return drawPortOutside(releasedPort, DEFAULT_DAEMON_PORTS);
+}
+
+function releasedPort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
     server.once("error", reject);

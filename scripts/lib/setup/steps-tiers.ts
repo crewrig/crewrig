@@ -8,9 +8,12 @@
 //
 // Test seam: `deps.seams.tierBuild` (`{ build }`) replaces the in-process component build.
 
+import path from "node:path";
+
 import { runAntigravityTiers } from "./antigravity-tier.ts";
 import type { StepFn, StepRegistry } from "./descriptor.ts";
 import { SetupExit } from "./exit.ts";
+import { retireInstalledAgents } from "./retired-agents.ts";
 import type { TierBuildDeps } from "./tier-build.ts";
 import { runTierInstall } from "./tier-install.ts";
 
@@ -46,6 +49,10 @@ const tiers: StepFn = async ({ descriptor, ctx, state, session, deps }) => {
     ctx.io.err(`Error: cannot install the components: ${error.message}`);
     throw new SetupExit(1);
   }
+  // Once per run, for all four CLIs: an installed copy of a retired `library` agent is backed up and
+  // removed (spec 0256 R48).
+  if (descriptor.homes.agentsDir !== undefined)
+    retireInstalledAgents(tierCtx, path.join(ctx.home, descriptor.homes.agentsDir));
 };
 
 export const tierSteps: StepRegistry = { tiers };

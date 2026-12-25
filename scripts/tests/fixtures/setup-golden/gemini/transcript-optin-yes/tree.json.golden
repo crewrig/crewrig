@@ -17,7 +17,7 @@
     {"path":"<HOME>/.crewrig/service-lib/tls-env-quote.ts","kind":"file","mode":"0644","sha256":"repo:scripts/lib/tls-env-quote.ts"},
     {"path":"<HOME>/.crewrig/service-lib/tls-env.ts","kind":"file","mode":"0644","sha256":"repo:scripts/lib/tls-env.ts"},
     {"path":"<HOME>/.crewrig/system-context","kind":"dir"},
-    {"path":"<HOME>/.crewrig/system-context/friction-reporting-reference.md","kind":"file","mode":"0644","sha256":"2c55c6184e67448a315a94d1cc9875af24cbfc29e9f17ebbbcf9741779e91b47"},
+    {"path":"<HOME>/.crewrig/system-context/friction-reporting-reference.md","kind":"file","mode":"0644","sha256":"08929c0c4d40d184f59b604e6bdac657151aab73101baa4f2986b4343d0fa914"},
     {"path":"<HOME>/.crewrig/system-context/long-running-task-convention.md","kind":"file","mode":"0644","sha256":"dd9b28b5dfe510a0901a4191cede8ea78675d16dd4b68a6844ac6028671a1f43"},
     {"path":"<HOME>/.crewrig/system-context/mcp-tools-reference.md","kind":"file","mode":"0644","sha256":"fb4887ec18859a6c993c6ea830f8c1570d2ad7dedb6f0255acb58708e6c0da5d"},
     {"path":"<HOME>/.crewrig/system-context/obsidian-protocol.md","kind":"file","mode":"0644","sha256":"fed3c7d332aa89589abb1afc37925f0be678a01990b26625931ab8fd5e162920"},

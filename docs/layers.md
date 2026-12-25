@@ -132,7 +132,6 @@ matches the contract.
 | `artifacts/library/skills/harness-curator/` | Harness skill — friction clustering and issue authoring. |
 | `artifacts/library/skills/user-validate/` | Cross-cutting skill — backend-configurable user-gate validation. |
 | `artifacts/library/skills/org-authoring/` | Authoring skill — writes organization skills, agents, commands and hooks from the format reference of the pinned version (spec 0320 R7 to R10). |
-| `artifacts/library/agents/harness-curator/` | Harness agent — curator specialist. |
 
 The framework release archive ships the `library` tier both compiled (`dist/library`) and as these sources (spec 0315
 delta-04 R22, R27). A two-root `setup` installs the compiled tier as it ships, unless the organization mapping

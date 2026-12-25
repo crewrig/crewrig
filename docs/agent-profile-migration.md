@@ -2,7 +2,7 @@
 
 <!-- crewrig-doc: section=reference nav_order=110 published=true title="Agent capability-profile migration" -->
 
-Since spec 0313, the eleven web and SEO agents that spec 0307 had moved to `artifacts/library/agents/` are no longer part of CrewRig; the 11-row baseline below is the core set and is still checked.
+Since spec 0313, the eleven web and SEO agents that spec 0307 had moved to `artifacts/library/agents/` are no longer part of CrewRig; the 11-row baseline below is the core set and is still checked. The table is a record of the migration: `doc-writer`, `spec-author` and `harness-curator` have since been retired (ADR-0031).
 
 The core agent sources declare CLI-agnostic capability profiles
 (`metadata.model:`) instead of a Claude Code model alias

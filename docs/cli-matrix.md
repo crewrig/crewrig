@@ -1241,6 +1241,10 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   are asserted structurally by `scripts/tests/setup-transcript-antigravity-manifest.test.ts`; spec 0054 / PR #443, spec
   0061 / issue #478; `dist/library/.agents` is auto-built via
   `node scripts/build-components.ts --target antigravity` if missing, before the install step — spec 0107, issue #618)
+- **Retired `library` agents (spec 0256 R48, issue #2375):** the same behaviour on the four CLIs, in
+  `scripts/lib/setup/retired-agents.ts`. Setup no longer installs `harness-curator`, and moves an installed copy with
+  CrewRig provenance to `~/.crewrig/backups/<cli>/`. Only the agents directory and the provenance form differ (Gemini
+  CLI carries it in a comment after the frontmatter), and Copilot CLI has no older directory layout to look for.
 
 ### 10b — Interactive setup entries in TypeScript
 
@@ -2835,12 +2839,10 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   agent name discovered at two roots at once: `agy agents` lists it **twice**. Neither copy shadows the other and the
   CLI does not refuse the pair. Evidence: one probe sentinel installed simultaneously at `~/.gemini/config/agents/` and
   `~/.gemini/agents/`, listed twice while its unique-named siblings at the same two roots were each listed once (`agy` 1.1.11,
-  2026-08-11, two runs; `docs/runbooks/antigravity-discovery-probe.md`). The live instance is `harness-curator`, which
-  after spec 0123 exists at `~/.gemini/agents/harness-curator.md` from the Gemini setup and
-  `~/.gemini/config/agents/harness-curator.md` from the Antigravity setup (flat since spec 0053). Both are the same crewrig component
-  rendered for two CLIs, so either resolution yields the same agent and the only effect is a doubled line in the
-  listing. Recorded rather than worked around: renaming a shipped component to dodge a vendor listing artifact would
-  cost more than the artifact does.
+  2026-08-11, two runs; `docs/runbooks/antigravity-discovery-probe.md`). No shipped component is
+  affected since the one `library` agent, `harness-curator`, was retired (#2375). An organization agent installed by
+  both the Gemini and the Antigravity setup is: both files are one component rendered for two CLIs, so the only effect
+  is a doubled line in the listing.
 - [GAP-confirmation] Two agent-discovery instruments, and they disagree (rows 4, 10) — `agy agents` enumerates agents
   from **all three** candidate roots (`~/.gemini/antigravity-cli/agents/`, `~/.gemini/config/agents/`,
   `~/.gemini/agents/`), in both the flat and the directory shape. A forced-choice prompt in the same session, against

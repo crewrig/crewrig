@@ -30,6 +30,7 @@ import {
   uninstallPrograms,
 } from "../lib/service/program-install.ts";
 import { launcherSection } from "../lib/service/status-report.ts";
+import { DEFAULT_DAEMON_PORTS, drawPortOutside } from "./lib/production-ports.ts";
 
 const CONSTANTS = {
   repoDir: "/nonexistent/checkout",
@@ -136,10 +137,13 @@ test(
     chmodSync(shim, 0o755);
     const chroma = http.createServer((_q, res) => res.end("{}"));
     await new Promise<void>((r) => chroma.listen(0, "127.0.0.1", r));
-    const free = net.createServer();
-    await new Promise<void>((r) => free.listen(0, "127.0.0.1", r));
-    const port = (free.address() as net.AddressInfo).port;
-    await new Promise<void>((r) => free.close(() => r()));
+    const port = await drawPortOutside(async () => {
+      const free = net.createServer();
+      await new Promise<void>((r) => free.listen(0, "127.0.0.1", r));
+      const drawn = (free.address() as net.AddressInfo).port;
+      await new Promise<void>((r) => free.close(() => r()));
+      return drawn;
+    }, DEFAULT_DAEMON_PORTS);
     installLauncherProgram({
       paths,
       libDir: lib,

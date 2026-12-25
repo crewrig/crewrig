@@ -26,6 +26,8 @@ import os from "node:os";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 
+import { DEFAULT_DAEMON_PORTS, drawPortOutside } from "./production-ports.ts";
+
 /** The transcript size of R19(c). */
 export const TRANSCRIPT_BYTES = 50 * 1024 * 1024;
 
@@ -98,8 +100,15 @@ export function writeTranscriptTimingFixtures(dir: string): TranscriptTimingFixt
   };
 }
 
-/** A loopback port that was bound and released, so nothing listens on it. */
+/**
+ * A loopback port that was bound and released, so nothing listens on it. Never a default daemon port,
+ * which the account's own daemon may answer (production-ports.ts `DEFAULT_DAEMON_PORTS`).
+ */
 export function releasedPort(): Promise<number> {
+  return drawPortOutside(drawReleasedPort, DEFAULT_DAEMON_PORTS);
+}
+
+function drawReleasedPort(): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = net.createServer();
     server.once("error", reject);

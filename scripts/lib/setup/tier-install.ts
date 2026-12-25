@@ -20,6 +20,7 @@ import { installDir, isRealDirectory, placeMasked } from "./files.ts";
 import type { FilesCtx } from "./files.ts";
 import { skipLinkedDir } from "./home-link-guard.ts";
 import type { PromptSession } from "./prompt.ts";
+import { withoutRetiredAgents } from "./retired-agents.ts";
 import { installAuthoredTypes, tierDefinesComponent } from "./tier-authored.ts";
 import { ensureTierBuilt, isDirectory, stagingGate, stagingRoot } from "./tier-build.ts";
 import type { BuildCtx, TierBuildDeps } from "./tier-build.ts";
@@ -118,7 +119,7 @@ function installAgents(
 ): void {
   if (!isDirectory(agentsStaging) || skipLinkedDir(ctx, agentsHome)) return;
   fs.mkdirSync(agentsHome, { recursive: true });
-  for (const file of globNames(agentsStaging)) {
+  for (const file of withoutRetiredAgents(tier, globNames(agentsStaging))) {
     if (!file.endsWith(".md") || !isFile(path.join(agentsStaging, file))) continue;
     const dest = path.join(agentsHome, file);
     if (cli === "claude" && isDirectory(path.join(agentsHome, file.slice(0, -3)))) {

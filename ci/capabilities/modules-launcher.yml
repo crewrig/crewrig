@@ -110,6 +110,8 @@ capabilities:
       - "scripts/tests/fixtures/org-hooks/probe/org-hook-probe.ts" # gap
       - "scripts/import-claude-history.ts" # gap
       - "scripts/setup-playwright-mcp.ts" # gap
+      - "scripts/tests/fixtures/build-components/entry-kit.ts" # gap
+      - "scripts/tests/fixtures/build-components/model-resolve-kit.ts" # gap
       - "docs/cli-matrix.md" # gap
       - "docs/usage-storage.md" # gap
       - "docs/usage-attribution.md" # gap

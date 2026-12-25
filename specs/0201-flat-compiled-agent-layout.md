@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1127
-version: 2.0.2
+version: 2.1.0
 ---
 
 # Flat compiled layout for Claude Code agents
@@ -90,7 +90,8 @@ extension agents in Claude Code plugins.
     no-op and SHALL NOT fail the install.
 12. The assisted Claude Code setup SHALL NOT remove, from the user's agent
     directory, any entry whose name does not correspond to an agent it installs
-    in the same run.
+    in the same run, except a retired `library` agent, which spec 0256 R48
+    handles.
 13. The behaviour of requirements 10 to 12 SHALL be covered by a test that
     exercises the shipped install routine itself rather than a copy of it.
 

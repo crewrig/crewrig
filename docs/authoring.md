@@ -142,9 +142,8 @@ Gaps, by design of the mappings:
 - Gemini CLI drops `reasoning` (`model-drop ... unsupported-on-cli`) and resolves from `intelligence` alone.
 - Antigravity CLI encodes the `reasoning` rung in the model name. Helium and Neon each declare `-low`, `-medium`, `-high` and `-xhigh` variants, so every reasoning rung a core agent declares has an exact variant. Of the rungs a profile can declare, only `max` (nearest lower: `xhigh`) and `none` (nearest higher: `low`) have none; each selects that neighbour with a `reasoning-rung-substituted` note. A source that declares no `reasoning` gets `-medium`, the lowest-ranked variant of each rung (spec 0197 requirement 23).
 
-`artifacts/library/agents/harness-curator/AGENT.md` carries no
-`metadata.model:` block — the **profile-less** case: all four targets emit
-nothing.
+A source with no `metadata.model:` block is the **profile-less** case: all
+four targets emit nothing. No shipped agent is in that case.
 
 ## Declaring a tool allowlist
 
@@ -221,14 +220,15 @@ Remove an agent in its own pull request, and keep its skill.
 1. Classify every `git grep -n <name>` hit as agent, skill or history, because an agent often shares its name with its
    skill. Change only the agent hits.
 2. Delete `artifacts/<tier>/agents/<name>/`, run the build, then `git rm` the four compiled copies, which the build does
-   not remove.
+   not remove. For a `library` agent the copies are untracked, under `dist/library`: delete them there.
 3. Update the files that change every time: `docs/layers.md`, the model grid of this page, the agent-team-protocol
    pages, the agent counts and baselines in `scripts/tests/` (with the resolve oracles), and the source-count and
    agent-count floors of `render-command.test.ts`, `build-components-yaml-corpus.test.ts`,
    `build-components-hardening-yaml.test.ts` and `model-resolve-profile.test.ts`.
 4. Amend in place the specs that require the agent (`git grep <name> -- specs`).
-5. State what happens to installed copies: a `library` agent is installed into the user's home by setup, a `core` agent
-   is not.
+5. State what happens to installed copies. Setup installs a `library` agent into the user's home: add its name to
+   `RETIRED_LIBRARY_AGENTS` in `scripts/lib/setup/retired-agents.ts`, so that setup stops installing it and moves an
+   installed copy to a backup (spec 0256 R48). Setup never installs a `core` agent.
 
 The full test suite catches a missed baseline, count or oracle. `check-markdown-links` catches a dead link. Nothing
 catches a stale mention in prose, hence step 1.
