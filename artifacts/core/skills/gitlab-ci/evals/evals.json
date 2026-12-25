@@ -296,6 +296,14 @@
     {
       "query": "My CircleCI pipeline restores the cache for node_modules with restore_cache but the key never matches. How should I build the cache key?",
       "should_trigger": false
+    },
+    {
+      "query": "Our GitLab pipeline is red: the unit-test job of .gitlab-ci.yml fails on npm ci. Find out why.",
+      "should_trigger": true
+    },
+    {
+      "query": "gh run view 8123 --log-failed shows the e2e step timing out, but the same commit passed on a rerun. Is this failed run just flaky?",
+      "should_trigger": false
     }
   ]
 }

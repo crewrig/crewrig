@@ -1,6 +1,6 @@
 ---
 name: github-actions
-description: "Writes, reviews and hardens GitHub Actions workflows and composite actions, and bundles scripts that check permissions, pinned actions, pull_request_target checkouts and expression injection. Use when working on a file under .github/workflows or an action.yml, when a workflow needs a GITHUB_TOKEN permissions block, OIDC instead of long-lived cloud keys, pinned actions, caching, a reusable workflow or a composite action, when a pull request changes CI, or when a failing pipeline may be caused by the workflow definition. Trigger terms: workflow, GitHub Actions, CI pipeline, permissions, pull_request_target, OIDC, pinned actions, reusable workflow, composite action, failing pipeline. Not for GitLab CI pipelines (gitlab-ci), security review of application code (security) or pull request descriptions (pr-logbook)."
+description: "Writes, reviews, hardens and debugs GitHub Actions workflows and composite actions, with scripts that check permissions, pinned actions, pull_request_target checkouts and expression injection. Use when asked to set up CI with no platform named, to migrate from another CI platform to GitHub Actions or to replace tag-pinned actions, when working on a file under .github/workflows or an action.yml, when a workflow needs a GITHUB_TOKEN permissions block, OIDC instead of long-lived cloud keys, caching, a reusable workflow or a composite action, when a pull request changes CI, or when a CI run failed or is red, flaky or queued. Trigger terms: workflow, GitHub Actions, CI pipeline, failing pipeline, red pipeline, failed run, gh run view. Not for GitLab CI pipelines (gitlab-ci), security review of application code (security) or pull request descriptions (pr-logbook)."
 license: Apache-2.0
 compatibility: "Requires Node.js 24 (scripts run as node scripts/<name>.ts). actionlint and act are optional: the checks that need them are skipped, and reported as skipped, when they are missing."
 allowed-tools:
@@ -12,7 +12,7 @@ user-invocable: true
 metadata:
   provenance:
     package: "crewrig"
-    version: "1.5.3"
+    version: "1.6.0"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -25,13 +25,15 @@ actions. The model already knows the syntax; this skill holds what it gets wrong
 the checks that settle the fixed questions, and the judgements a script cannot make.
 
 Hand a change to the **security** skill when it adds a secret, widens `GITHUB_TOKEN`
-permissions, adds a cloud trust relationship or runs untrusted input in a shell, and
-to the **architect** skill when it restructures workflows across repositories.
+permissions beyond the one a failing step lacks, adds a cloud trust relationship or runs
+untrusted input in a shell, and to the **architect** skill when it restructures workflows
+across repositories. `references/ci-failure-taxonomy.md` says when you may add that one
+permission yourself.
 
 ## A run that failed, is red, flaky or stuck
 
 Before you answer or edit anything, read `references/ci-failure-taxonomy.md`. It holds
-the four steps to write first, and says when you may edit. Before you add
+the four steps of the diagnosis, and says when you may edit. Before you add
 `continue-on-error`, widen permissions or skip a check, even when the user asks for it,
 also read `references/ci-fix-anti-patterns.md`.
 
