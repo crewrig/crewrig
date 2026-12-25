@@ -258,7 +258,7 @@ or runtime it does not declare is rejected:
 - A `portable` capability whose `command` needs a runtime or tool that the
   capability does not declare under `requires` makes the reference **invalid**
   (see *Validity rules*, Scenario 6). The execution requirement must be present
-  before the capability is accepted as derivable (delta-02 Scenario 2).
+  before the capability is accepted as derivable (spec 0047 R12).
 - A `specific` capability gains no `requires` (R12 scopes the obligation to
   portable capabilities, consistent with spec 0047 R11).
 
@@ -376,7 +376,7 @@ A capability entry MAY declare a capability-level `paths:` list, next to
   rejected for a capability whose task closure reaches a test under `scripts/tests/` or a
   `check-*` script. A stale entry fails.
 - **Wiring test.** `scripts/tests/ci-push-unfiltered.test.ts`, run by the `ci-push-unfiltered`
-  capability over `scripts/lib/ci-push/`, asserts offline cases (a) to (h) of delta-02 R6 on
+  capability over `scripts/lib/ci-push/`, asserts offline cases (a) to (h) of spec 0309 R6 on
   the reference, the workflow files, `.gitlab-ci.yml` and the exemption file, and the
   regression for `skill-size-budgets.test.ts` (R7).
 - **Cache invariance (h).** `cache.files` defaults to the capability-level `paths:` and never
@@ -956,11 +956,11 @@ checker implements against them.
 4. **Missing or duplicate id (Scenario 4, invalid).** If two capabilities
    share one `id`, or any capability has none, the reference is **invalid** —
    the traceability id must be present and unique.
-5. **Portable without command (delta-01 Scenario 2, invalid).** A capability
+5. **Portable without command (spec 0047, invalid).** A capability
    marked `portability: portable` that declares no `command` makes the
    reference **invalid** — the invocation command is required before the
    capability is accepted as portable (spec 0047 R10).
-6. **Portable with an unmet execution requirement (delta-02 Scenario 2,
+6. **Portable with an unmet execution requirement (spec 0047,
    invalid).** A capability marked `portability: portable` whose `command`
    needs a runtime or tool it does not declare under `requires` makes the
    reference **invalid** — the execution requirement must be present before the

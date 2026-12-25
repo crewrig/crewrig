@@ -368,7 +368,7 @@ Whether status 1 lets the turn continue is a property of each CLI and of each ev
 
 An earlier revision of this section said that Copilot CLI does not process the output of `agentStop`. The page says the opposite: `agentStop` output is processed, and a `block` decision forces another turn. That does not change the conclusion for status 1, but it is why the hook must keep printing nothing to standard output on that event.
 
-Status 2 is never probed, because it blocks on Claude Code `Stop`. If a probe shows that status 1 blocks a CLI's turn, that CLI's exit-1 behaviour is not shipped: the path becomes a delta of spec 0243 that exits zero with the diagnostic only.
+Status 2 is never probed, because it blocks on Claude Code `Stop`. If a probe shows that status 1 blocks a CLI's turn, that CLI's exit-1 behaviour is not shipped: the path becomes an amendment of spec 0243 that exits zero with the diagnostic only.
 
 **R12 was confirmed on the wired events.** On 2026-10-01 a direct project-scoped hook was registered on exactly the events `hooks/*-usage-capture-hooks.json` wires, in the same entry shape. It wrote one line to standard error, nothing to standard output, and exited with status 1; one real turn per CLI ran headless and interactive, and every wired event fired each time. Full results: [issue #1398](https://github.com/crewrig/crewrig/issues/1398#issuecomment-5935751970). The case `X1` of the spec 0237 probe (`record <cli> X1 --exit 1`) still fires on each CLI's prompt event (`UserPromptSubmit`, `BeforeAgent`, `userPromptSubmitted`, see `docs/runbooks/windows-hook-parsing-probe.md`), so it does not by itself cover `Stop`, `SessionEnd`, `AfterModel`, `agentStop` or `sessionEnd`.
 

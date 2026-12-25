@@ -247,7 +247,7 @@ lists, and the exemption file `ci/push-main-exemptions.txt` lists the 11 push-le
 capabilities as `no-push` and `pages-deploy` as `side-effect`. The wiring test
 `scripts/tests/ci-push-unfiltered.test.ts` asserts it offline, and its R7 case asserts that
 the job reaching `skill-size-budgets.test.ts` runs on every push to `main` on both engines.
-The header of the rewritten `scripts/tests/ci-paths-push-trigger.test.ts` cites delta-02
+The header of the rewritten `scripts/tests/ci-paths-push-trigger.test.ts` cites spec 0309
 R1(d), and the pull-request filters are unchanged.
 
 **Trade-off.** A filter gap of the #2009 class is now detected minutes after the merge, as

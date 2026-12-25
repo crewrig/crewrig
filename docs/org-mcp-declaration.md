@@ -110,14 +110,14 @@ A declaration of the organization tiers, `artifacts/community/mcp-servers/<name>
 and `artifacts/org/mcp-servers/<name>.json`, uses the **same schema** as an
 entry of `.mcpServers`: the neutral `transport`, `url` and `headers` for a
 remote server, and `command`, `args`, `env` and `cwd` for a stdio server. It is
-translated the same way (spec 0315 delta-07 R33), so one declaration gives the
+translated the same way (spec 0315 R33), so one declaration gives the
 same entry on every CLI, and Claude Code registers a remote declaration with
 `claude mcp add --transport`. The type `themes` is not translated: its files
 are written as authored.
 
 ### Migrating a native remote declaration
 
-Before spec 0315 delta-07, a tier declaration could carry a CLI's native remote
+Before spec 0315 R33, a tier declaration could carry a CLI's native remote
 shape, which then worked only for the CLI it named. Such a declaration is now
 refused with its neutral replacement named. Rewrite it in the neutral form:
 
@@ -133,9 +133,9 @@ The stdio shape `{"command", "args", "env"}` is common to the four CLIs and
 needs no change. A member the neutral vocabulary does not define, such as
 `trust`, `includeTools` or `excludeTools`, is dropped with the warning above.
 
-### Migrating a declaration refused since spec 0315 delta-09
+### Migrating a declaration refused since spec 0315 R39
 
-A declaration that was accepted before delta-09 is refused when it breaks the
+A declaration that was accepted before R39 is refused when it breaks the
 rules of the Schema above: a header or `env` value with a control character,
 TAB and LF included (so a multi-line value such as a PEM private key is refused,
 although Gemini CLI, Copilot CLI and Antigravity wrote it before), a `cwd`,

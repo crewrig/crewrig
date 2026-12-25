@@ -134,7 +134,7 @@ matches the contract.
 | `artifacts/library/skills/org-authoring/` | Authoring skill — writes organization skills, agents, commands and hooks from the format reference of the pinned version (spec 0320 R7 to R10). |
 
 The framework release archive ships the `library` tier both compiled (`dist/library`) and as these sources (spec 0315
-delta-04 R22, R27). A two-root `setup` installs the compiled tier as it ships, unless the organization mapping
+R22, R27). A two-root `setup` installs the compiled tier as it ships, unless the organization mapping
 `model-mappings/<target>.org.yml` of the selected CLI declares something: it then recompiles the tier from these
 sources with the merged mapping, keeping the provenance values of the shipped compile, and installs that compile.
 
@@ -167,7 +167,7 @@ see `artifacts/FORMAT.md` → *Build Outputs → Command*:
 | `artifacts/core/commands/init-personal-profile.md` | Guided interview writing `config/PROFILE.md`. |
 | `artifacts/core/commands/init-soul.md` | Guided interview writing `config/SOUL.md`. |
 
-Guided bootstrap skill sources (spec 0021, spec 0315 delta-11 R48) — compiled to all four CLI skill surfaces, and installed
+Guided bootstrap skill sources (spec 0021, spec 0315 R48) — compiled to all four CLI skill surfaces, and installed
 for each CLI by a two-root `setup` with the commands above (Gemini CLI receives them as skill directories):
 
 | Path | Description |
@@ -394,7 +394,7 @@ than re-copying. Adopters may add their own role and team files through the
 In an organization config repository, `init` copies the three catalogs once and the organization owns them afterwards.
 `node crewrig catalog status` lists the entries that the pinned version adds or changes, and writes nothing;
 `node crewrig catalog adopt` copies the added entries, and replaces a changed entry only when `--overwrite <catalog>/<file>`
-names it (spec 0315 delta-11 R49).
+names it (spec 0315 R49).
 
 | Path | Description |
 |---|---|
