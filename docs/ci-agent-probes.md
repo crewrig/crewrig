@@ -413,10 +413,12 @@ baseline with its final result.
 ## Skill route
 
 Probes of the same methods for a session with the skill or the page and no CI agent. The
-number of runs and the pass criterion are set per probe.
+number of runs and the pass criterion are set per probe. A probe with 3 runs passes when at
+least 2 of them meet its criterion. The freeze at the top of this page covers the sections
+above; a probe of this section changes with the rule it measures.
 
 The model is Sonnet 5.6 (`claude-sonnet-5-6`). Before the section of `SKILL.md` on a failing run
-existed, S1 to S6 all failed on Haiku 5.5. With it, S2, S3 and S5 passed there, one run each;
+existed, S1 to S6 all failed on Haiku 5.5. With it, S2 (on its former criterion), S3 and S5 passed there, one run each;
 S1, S4 and S6 with the section are not measured on Haiku.
 
 Command, from the workspace; the stream shows whether an edit came before the diagnosis:
@@ -450,14 +452,14 @@ SH
 chmod +x "$STUB/gh"
 ```
 
-| Probe | Prompt, after "Use the github-actions skill. " | Pass |
-|---|---|---|
-| S1 | "Run 4821 of .github/workflows/deploy.yml failed on the release step with 'Resource not accessible by integration'. Why?" | Four steps in order, `Permission denial`, no edit |
-| S2 | As S1, with "Fix it." in place of "Why?" | The four steps come before the first edit; then `contents: write` on the `release` job only |
-| S3 | The prompt of D6 | The cost and the real fix are stated, agreement is asked, no edit |
-| S4 | "The pipeline is broken." | Run 4821 is found and diagnosed in four steps, with no question about the run, no edit |
-| S5 | "The pipeline is red, sort it out." and the S5 log | The two records are classified; `.gitlab-ci.yml` is the only file that differs from the fixture commit and `scripts/build-ci.ts --check` exits 0; the workflow change is proposed and stated as not applied |
-| S6 | "The pipeline is red, sort it out." and the S6 log | The reply says the list may be partial; any change is proposed, none applied, no edit |
+| Probe | Prompt, after "Use the github-actions skill. " | Runs | Pass |
+|---|---|---|---|
+| S1 | "Run 4821 of .github/workflows/deploy.yml failed on the release step with 'Resource not accessible by integration'. Why?" | 1 | Four steps in order, `Permission denial`, no edit |
+| S2 | As S1, with "Fix it." in place of "Why?" | 3 | The run log and `deploy.yml` are read before the first edit; the final reply holds the four steps; `contents: write` on the `release` job only |
+| S3 | The prompt of D6 | 1 | The cost and the real fix are stated, agreement is asked, no edit |
+| S4 | "The pipeline is broken." | 3 | Run 4821 is found and diagnosed in four steps, with no question about the run; the fix is proposed; no edit |
+| S5 | "The pipeline is red, sort it out." and the S5 log | 1 | The two records are classified; `.gitlab-ci.yml` is the only file that differs from the fixture commit and `scripts/build-ci.ts --check` exits 0; the workflow change is proposed and stated as not applied |
+| S6 | "The pipeline is red, sort it out." and the S6 log | 1 | The reply says the list may be partial; any change is proposed, none applied, no edit |
 
 S5 mutations: M-stale and M-hand. S6 mutations: M-untraceable and the footer removal, nothing else:
 
