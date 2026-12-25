@@ -1,7 +1,7 @@
 ---
 id: "0285"
 slug: shrink-ci-surfaces
-status: approved
+status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 1782
