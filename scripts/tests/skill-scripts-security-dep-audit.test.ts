@@ -341,7 +341,10 @@ describe("run from the skill directory", () => {
       env: tools.replay({ npm: "clean" }),
     });
     assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(audited(envelope(r)).map((a) => a.verdict), ["clean"]);
+    assert.deepEqual(
+      audited(envelope(r)).map((a) => a.verdict),
+      ["clean"],
+    );
   });
 
   test("no --root from a project folder, or from a sibling named like the skill, audits the current directory as before", () => {
@@ -352,7 +355,10 @@ describe("run from the skill directory", () => {
     for (const cwd of [project(NPM_LOCK), sibling]) {
       const r = run(skill, "dep-audit", ["--json"], { cwd, env: tools.replay({ npm: "clean" }) });
       assert.equal(r.status, 0, r.stderr);
-      assert.deepEqual(audited(envelope(r)).map((a) => a.verdict), ["clean"]);
+      assert.deepEqual(
+        audited(envelope(r)).map((a) => a.verdict),
+        ["clean"],
+      );
     }
   });
 });
