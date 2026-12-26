@@ -5,7 +5,7 @@ status: approved
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 2630
-version: 1.0.0
+version: 1.1.0
 ---
 
 # List the components that setup installs in the organization repository
@@ -40,10 +40,14 @@ behind the pinned version or the organization's own components.
    its installation mode (R4). A component that declares no version or no description
    SHALL show an explicit empty marker.
 4. **R4.** Each component SHALL be marked with one of three installation modes:
-   by default (installed when every `setup` question keeps its default answer,
-   whatever the machine already holds); conditional (installed without a
-   question only when the machine already holds something, which the file
-   names, as for the MemPalace MCP server); or on request (every other case).
+   by default (installed when every `setup` question keeps its default answer on
+   a machine with no earlier CrewRig or CLI configuration); conditional
+   (installed without a question only when the machine already holds something,
+   which the file names, as for the MemPalace MCP server); or on request (every
+   other case). The file SHALL name the cases where an existing configuration
+   makes `setup` skip components it installs by default, such as rule files
+   already present or a CLI home behind a symbolic link. A component that
+   `setup` never installs on an operating system SHALL name that system.
 5. **R5.** When the CLIs receive the same component in different forms, or a CLI
    does not receive it, the file SHALL show the difference.
 6. **R6.** Each CrewRig component SHALL link to the source file that declares it,
@@ -114,8 +118,9 @@ behind the pinned version or the organization's own components.
     in place.
 22. **R22.** An automated test SHALL compare, for each of the four CLIs, the components
     (R2) that `setup` installs from the release archive and from a test organization
-    directory with the entries the file marks for that CLI: a run with default
-    answers against the entries installed by default, to which the conditional
+    directory with the entries the file marks for that CLI, leaving out on an
+    operating system the entries that name it as excluded (R4): a run with
+    default answers on a machine with no earlier configuration against the entries installed by default, to which the conditional
     ones are added when the machine meets their condition, and a run requesting
     everything against all of them. It SHALL fail on any difference. The names
     of R7 are not entries of this comparison.
