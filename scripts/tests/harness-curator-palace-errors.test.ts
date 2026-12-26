@@ -237,6 +237,12 @@ describe("--apply --preflight", { skip }, () => {
       new Set(asked.map((c) => c.argv[3])),
       new Set(["gitlab.com", SELF_MANAGED, "git2.acme.test"]),
     );
+    assert.ok(
+      out.stderr.includes(
+        "Hosts asked: gitlab.com, git.acme.test, git2.acme.test. A self-managed GitLab under another name must be listed in CREWRIG_GITLAB_HOSTS.",
+      ),
+      out.stderr,
+    );
     assert.ok(!out.all.includes(AUTH_SECRET), "no output of `auth status`");
   });
 

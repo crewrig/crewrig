@@ -518,11 +518,16 @@ void (async () => {
       if (targets.length === 0) {
         // No cluster to file: one CLI that passes, tried in the order gh, glab, tea, stopping at the first success.
         let usable = false;
+        const asked: string[] = [];
         const ghFile = which("gh");
-        if (ghFile !== undefined) usable = await loggedIn("gh", ghFile, "github.com");
+        if (ghFile !== undefined) {
+          asked.push("github.com");
+          usable = await loggedIn("gh", ghFile, "github.com");
+        }
         const glabFile = which("glab");
         if (!usable && glabFile !== undefined) {
           for (const host of await glabHosts(glabFile)) {
+            asked.push(host);
             if (await loggedIn("glab", glabFile, host)) {
               usable = true;
               break;
@@ -532,7 +537,7 @@ void (async () => {
         if (!usable && which("tea") !== undefined) usable = true;
         if (!usable)
           problems.push(
-            "Error: --apply with no cluster to file requires one of the 'gh', 'glab' or 'tea' CLI, installed and authenticated.",
+            `Error: --apply with no cluster to file requires one of the 'gh', 'glab' or 'tea' CLI, installed and authenticated. Hosts asked: ${asked.join(", ") || "none"}. A self-managed GitLab under another name must be listed in CREWRIG_GITLAB_HOSTS.`,
           );
       }
       return fail(problems.length === 0 ? 0 : 3, ...problems);
