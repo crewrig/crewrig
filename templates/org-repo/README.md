@@ -232,8 +232,8 @@ else uses it.
    `node crewrig init --feedback-repo <url>`, for example
    `https://github.com/acme/crewrig-config`. It also writes a
    [CI pipeline](#the-ci-pipeline) for GitHub or GitLab, and says which file it wrote.
-   Read that line: `init` runs once, so if it wrote none and you want one, start again
-   from a fresh copy of the template with `--ci github` or `--ci gitlab`.
+   If it wrote none and you want one, copy the file as that section says: `init` runs
+   once.
 2. Replace the placeholders in this file and delete the note at its top.
 3. Edit `config/ORGANIZATION.md`, `config/TOOLS.md` and the files under `config/teams/`.
    They describe the organization and are installed on every colleague's machine by
@@ -302,11 +302,12 @@ take the host for a Gitea forge.
 with another name.
 
 The pipeline runs `node crewrig build`, then `node crewrig author check`, on each pull
-request or merge request and on each push to the default branch, and fails when one of them
-fails. It needs no secret. It downloads the pinned CrewRig version, from `base_url` when the
-pin has one, and keeps it in the CI cache; the runner needs access to that address, and on
-GitLab to the image `node`. The check of `metadata.provenance.version` against the previous
-commit does not run there: run `node crewrig author check --base <branch>` on your machine.
+request or merge request and on each push to the default branch, and fails when one of
+them fails. It needs no secret. It downloads the pinned CrewRig version, from `base_url`
+when the pin has one, and keeps it in the CI cache; the runner needs access to that
+address, and on GitLab to the image `node`. One check does not run there: that a component
+you changed also has a new `metadata.provenance.version`. Run it on your machine, against
+the branch you will merge into: `node crewrig author check --base origin/main`.
 
 On GitHub, a push starts the pipeline on `main` and `master` only. If your default branch has
 another name, change the list `branches` in the file.
@@ -337,16 +338,17 @@ node ~/.claude/skills/harness-curator/scripts/setup-labels.ts --repo <address>
 `<address>` is `<owner>/<repo>` on github.com and the full `https` address on GitLab. The
 other AI CLIs hold the skill in `~/.gemini/skills/` (Gemini CLI), `~/.copilot/skills/`
 (Copilot CLI) or `~/.gemini/config/skills/` (Antigravity CLI). You can run the command again without harm.
+On another forge, such as Gitea, create by hand the nine labels that `--dry-run` lists.
 
 #### Schedule the feedback run
 
 `harness-curator` can also run every week on one person's machine, never in CI, because it
-reads the friction reports in that machine's shared memory. That machine needs MemPalace with a
-palace it can open, and the forge CLI of each target logged in with its own `auth login`: a
-login held only by a token variable does not reach the job. The first command shows what it
-would install, the second checks the prerequisites and installs the job, and the last one
-removes it. The job keeps the value that `CREWRIG_GITLAB_HOSTS` has at the time: install it
-again after a change.
+reads the friction reports in that machine's shared memory. That machine needs MemPalace
+with a palace it can open, and the forge CLI of each target logged in with its own `auth
+login`: a login held only by a token variable does not reach the job. The first command
+checks these prerequisites and shows what it would install, the second checks them and
+installs the job, and the last one removes it. The job keeps the value that
+`CREWRIG_GITLAB_HOSTS` has at the time: install it again after a change.
 
 ```sh
 node ~/.claude/skills/harness-curator/scripts/schedule-curator.ts --frequency weekly --hour 9 --dry-run
