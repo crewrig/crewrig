@@ -29,7 +29,7 @@ import { runFamily } from "./lib/crewrig-cli/runtime/run.ts";
 const VERSION_ROOT = path.resolve(import.meta.dirname, "..");
 
 const COMMANDS =
-  "init, build, setup, update, catalog, author, mempalace, history, machine, usage, extension";
+  "init, build, setup, update, catalog, author, components, mempalace, history, machine, usage, extension";
 
 /** The subcommands of the `author` family (spec 0320 R1): `format`, `check`, `evals` and `promote`. */
 const AUTHOR_SUBCOMMANDS = ["format", "check", "evals", "promote"];
@@ -105,6 +105,21 @@ async function runCatalogCommand(rest: readonly string[]): Promise<number> {
   });
 }
 
+/** `components` (spec 0331 R11): the list of the organization directory, written to CREWRIG-COMPONENTS.md. */
+async function runComponentsCommand(rest: readonly string[]): Promise<number> {
+  const { runComponents } = await import("./lib/crewrig-cli/components/list.ts");
+  return commandCode(
+    await runComponents({
+      argv: rest,
+      cwd: process.cwd(),
+      versionRoot: VERSION_ROOT,
+      io,
+      env: process.env,
+      platform: process.platform,
+    }),
+  );
+}
+
 /**
  * `author format|check|evals|promote` (spec 0320 R1): the subcommand names the module, which parses the rest and checks the
  * organization directory itself. An absent or unknown subcommand is a usage error that names the four (exit 2); the unknown
@@ -144,6 +159,7 @@ async function dispatch(argv: readonly string[]): Promise<number> {
   if (isOrgCommand(command)) return runOrganizationCommand(command, rest);
   if (command === "catalog") return runCatalogCommand(rest);
   if (command === "author") return runAuthorCommand(rest);
+  if (command === "components") return runComponentsCommand(rest);
   const family = familyNamed(command);
   if (family !== undefined) {
     return runFamily(family, rest, {
