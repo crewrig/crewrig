@@ -1,4 +1,4 @@
-// prune-env.ts — the environments of scripts/prune-transcripts.ts (spec 0253 R18, delta-01 R25
+// prune-env.ts — the environments of scripts/prune-transcripts.ts (spec 0253 R18, R25
 // items 8-9): the TLS variables of `~/.crewrig/tls-env.sh` read without sourcing it, and the child
 // environment handed to prune_drawers.py.
 

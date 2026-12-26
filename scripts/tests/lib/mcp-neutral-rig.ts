@@ -1,4 +1,4 @@
-// mcp-neutral-rig.ts — the fork-mode rig of the neutral MCP declaration tests (spec 0315 delta-07 R33 to R35):
+// mcp-neutral-rig.ts — the fork-mode rig of the neutral MCP declaration tests (spec 0315 R33 to R35):
 // a scratch repository holding `artifacts/<tier>/mcp-servers/*.json`, a scratch HOME, and `runOverlayLoop` over
 // them. `claude` is a file on PATH behind the spawn seam (it records every argument list and accepts all of them,
 // including the remote `--transport` shape that `assertAddArgv` of claude-add-argv.ts does not know). Not a test file.

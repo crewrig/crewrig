@@ -1,5 +1,5 @@
 // crewrig-setup-install-record.test.ts — re-running `setup` is the per-component install and removal of fork mode
-// (spec 0315 delta-04 R25; the check of the row `component-install-unlink` of docs/distribution-parity-matrix.md, R28).
+// (spec 0315 R25; the check of the row `component-install-unlink` of docs/distribution-parity-matrix.md, R28).
 //
 // The template launcher runs `setup` twice from a version root extracted from an archive built from the manifest
 // alone (scripts/tests/lib/org-rig.ts), on Linux and on windows-latest. Between the two runs the organization adds a
@@ -306,7 +306,7 @@ describe("R25, R17: the source a placement came from, and a name that folds onto
   });
 });
 
-// Issue #2284, spec 0255 delta-06 and spec 0315 delta-10 (R47): Antigravity's MCP servers moved from
+// Issue #2284, spec 0255 R22 and spec 0315 (R47): Antigravity's MCP servers moved from
 // `.gemini/antigravity-cli/settings.json` to `.gemini/config/mcp_config.json`. A record written before the move names
 // the old pair; setup still reads it, carries it over and removes it, and never writes a new placement there.
 describe("Antigravity MCP destination: mcp_config.json, with the legacy settings.json pair read for R25 (R47)", () => {

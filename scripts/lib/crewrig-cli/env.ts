@@ -1,4 +1,4 @@
-// env.ts — the environment that `build`, `setup` and `update` read (spec 0315 R12, delta-01). It is the first
+// env.ts — the environment that `build`, `setup` and `update` read (spec 0315 R12). It is the first
 // import of scripts/crewrig-cli.ts and runs for its side effect only: the variables of the strip classes are
 // removed from `process.env` before any sibling module is evaluated, so every child process the commands start
 // inherits the cleaned environment (the run that `update` starts included).
@@ -24,7 +24,7 @@ import { familyNamed } from "./runtime/families.ts";
 export { MEMPALACE_ALLOWLIST };
 
 /**
- * Whether a variable name belongs to a stripped class of delta-01 R12 and is not one of the six settings that the
+ * Whether a variable name belongs to a stripped class of spec 0315 R12 and is not one of the six settings that the
  * commands pass through. The classes are defined once, in runtime/env-policy.ts.
  */
 export function isStrippedVariable(name: string, command?: string): boolean {

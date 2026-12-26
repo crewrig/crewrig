@@ -1,4 +1,4 @@
-// steps-install-record.ts — the `install-record` step of a two-root run (spec 0315 delta-04 R25): the last step
+// steps-install-record.ts — the `install-record` step of a two-root run (spec 0315 R25): the last step
 // before the summary, so every install of the run has happened. It names the leftovers of an earlier removal
 // (`.crewrig-removing-<12 hex>` entries beside a path placement) that the record does not list, and settles the
 // recorded ones (install-record-leftovers.ts). It digests what the run placed, removes each placement of the previous

@@ -1,5 +1,5 @@
 // install-record-crewrig.ts — whether a JSON entry is one crewrig wrote, on this run or an earlier one (spec 0315
-// delta-07 R33). The R11 warning of a tier MCP declaration asks it before the declaration replaces an entry.
+// R33). The R11 warning of a tier MCP declaration asks it before the declaration replaces an entry.
 
 import type { Cli } from "./context.ts";
 import { homeRelative, placementKey } from "./install-record.ts";

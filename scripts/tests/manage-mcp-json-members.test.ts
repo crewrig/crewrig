@@ -1,5 +1,5 @@
 // manage-mcp-json-members.test.ts — fork-mode refusal of a malformed MCP member by scripts/lib/manage/mcp-json.ts
-// (spec 0315 delta-09 R39, R40, R41), split from manage-mcp-json.test.ts to keep both files under the size limit.
+// (spec 0315 R39, R40, R41), split from manage-mcp-json.test.ts to keep both files under the size limit.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -12,7 +12,7 @@ import { disposeForks, newFork, warningLines } from "./lib/mcp-neutral-rig.ts";
 
 after(disposeForks);
 
-describe("fork mode refuses a malformed member as the two-root preflight does (spec 0315 delta-09 R39, R40, R41)", () => {
+describe("fork mode refuses a malformed member as the two-root preflight does (spec 0315 R39, R40, R41)", () => {
   const CONFIGS = [
     [GEMINI, ".gemini/settings.json"],
     [COPILOT, ".copilot/mcp-config.json"],

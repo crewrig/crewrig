@@ -1,5 +1,5 @@
-// crewrig-env-isolation.test.ts — the environment of the three commands, end to end with the launcher (spec 0315 R12;
-// delta-01 R12, R14; plan v3-F1, v3-F2): the stripped variables have no effect on `build` and `setup`, a generic
+// crewrig-env-isolation.test.ts — the environment of the three commands, end to end with the launcher (spec 0315 R12, R14;
+// plan v3-F1, v3-F2): the stripped variables have no effect on `build` and `setup`, a generic
 // REPO_DIR is never a source of framework data, `update` forwards the launcher's variable and nothing else of the
 // stripped classes to the run it starts (CREWRIG_TLS_CA is the one variable it releases, spec 0315 R52), an unreadable
 // CREWRIG_TLS_CA does not fail `setup`, and every run stays off the host's service manager.
@@ -102,7 +102,7 @@ function assertOffHost(world: World, before: string[]): void {
   );
 }
 
-describe("delta-01 R14: a test seam or a stripped variable has no effect on build and setup", () => {
+describe("R14: a test seam or a stripped variable has no effect on build and setup", () => {
   test("with every stripped variable set, build and setup give the output, the files and the exit code of a run with none", async () => {
     const hostBefore = hostServices();
     const clean = await newWorld(rigs, servers);
@@ -178,7 +178,7 @@ describe("delta-01 R14: a test seam or a stripped variable has no effect on buil
   });
 });
 
-describe("delta-01 R12, v3-F2: a generic REPO_DIR is never a source of framework data", () => {
+describe("R12, v3-F2: a generic REPO_DIR is never a source of framework data", () => {
   async function decoy(world: World): Promise<string> {
     const dir = world.rig.newDir("decoy");
     fs.mkdirSync(path.join(dir, "config"), { recursive: true });
@@ -248,7 +248,7 @@ describe("delta-01 R12, v3-F2: a generic REPO_DIR is never a source of framework
   });
 });
 
-describe("delta-01 R14: update forwards the launcher's variable and CREWRIG_TLS_CA, and nothing else of the stripped classes", () => {
+describe("R14: update forwards the launcher's variable and CREWRIG_TLS_CA, and nothing else of the stripped classes", () => {
   test("the run that update starts sees CREWRIG_RELEASE_BASE_URL, CREWRIG_TLS_CA and the six, and none of the stripped names", async () => {
     const world = await newWorld(rigs, servers);
     const other = world.makeOrg();

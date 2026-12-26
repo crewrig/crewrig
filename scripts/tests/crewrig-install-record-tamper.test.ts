@@ -1,5 +1,5 @@
 // crewrig-install-record-tamper.test.ts — the install record never reaches what setup did not write, and never a
-// framework placement (spec 0315 delta-04 R25; security pass of PR #2275, S1 and S2). The `install-record` step runs in
+// framework placement (spec 0315 R25; security pass of PR #2275, S1 and S2). The `install-record` step runs in
 // process against a throwaway HOME and organization directory, never the real home:
 //   - S2: a record whose placement names the operator's settings, another key of `~/.claude.json`, a framework MCP
 //     server, a framework rule file or a file of the CLI home is damaged as a whole: one line, nothing removed, nothing

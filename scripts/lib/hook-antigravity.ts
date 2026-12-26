@@ -1,5 +1,5 @@
 // hook-antigravity.ts — keep and remove one hook's commands in an Antigravity
-// CLI `hooks.json` (spec 0243 delta-03 R33, R34).
+// CLI `hooks.json` (spec 0243 R33, R34).
 //
 // The file is a named-hook map (shape: hooks/antigravity-transcript-hooks.json):
 //

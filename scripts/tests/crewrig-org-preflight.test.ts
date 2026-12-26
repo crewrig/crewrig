@@ -1,5 +1,5 @@
 // crewrig-org-preflight.test.ts — the preflight of `build` and `setup` over the organization overlays (spec 0315 R17,
-// R20 to R23; spec 0315 delta-05 R29 and R30). The unit cases call the preflight on scratch organization directories
+// R20 to R23; spec 0315 R29 and R30). The unit cases call the preflight on scratch organization directories
 // and show each kind of result: an absent overlay (one line), a valid one (nothing printed), and a malformed one of each
 // kind (code 1, the file and the reason named, nothing written). The end-to-end cases run `build` and `setup` through the
 // launcher, from an archive built from the manifest alone with no node_modules above it: the checker of spec 0199 has to

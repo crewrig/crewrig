@@ -1,5 +1,5 @@
 // crewrig-install-record-leftovers.test.ts — the `install-record` step and the leftovers of an interrupted removal
-// (issue #2276; security pass on PR #2280 findings S2, S3 and S4; spec 0315 delta-04 R25). An aside is recorded in
+// (issue #2276; security pass on PR #2280 findings S2, S3 and S4; spec 0315 R25). An aside is recorded in
 // the install record as an ordinary path placement before it is renamed, so a leftover `.crewrig-removing-<12 hex>`
 // is removed only when the record lists it (and its source is gone from the organization directory, and it still
 // holds what setup wrote); every other one is named and left alone. A deletion that keeps failing neither throws nor

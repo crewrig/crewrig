@@ -188,7 +188,7 @@ export function checkMetadataKeys(input: MetadataKeysInput): Outcome {
       if (agent && AGENT_ONLY.has(k)) {
         if (missingSkill(fm, text)) {
           rejections += 1;
-          stderr += `${file}: K2 metadata.tools names edit or execute without the class skill; an allowlist withholds every tool it does not name, so an editing agent's allowlist names skill (spec 0291 R17 as amended by delta 01)\n`;
+          stderr += `${file}: K2 metadata.tools names edit or execute without the class skill; an allowlist withholds every tool it does not name, so an editing agent's allowlist names skill (spec 0291 R17 as amended)\n`;
         }
         continue;
       }

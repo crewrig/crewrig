@@ -148,7 +148,7 @@ function mcpSubsteps(cli: string): string[] {
   return line === undefined ? [] : line.slice("substeps.mcp=".length).split(",");
 }
 
-describe("G13 setup scripts wire ensure_mempalace_http (delta-02 R17)", () => {
+describe("G13 setup scripts wire ensure_mempalace_http (spec 0113 R17)", () => {
   test("all four setup declarations list ensure-mempalace-http in the mcp layer", () => {
     const missing = CLIS.filter((cli) => {
       const subs = mcpSubsteps(cli);

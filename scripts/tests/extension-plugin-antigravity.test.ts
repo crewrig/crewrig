@@ -88,7 +88,7 @@ describe("buildAntigravityPlugin", () => {
     );
   });
 
-  test("agents are flattened to agents/<name>.md (spec 0254 delta-02 R31, R32)", () => {
+  test("agents are flattened to agents/<name>.md (spec 0254 R31, R32)", () => {
     const files = cleanContext();
     files["agents/empty/NOTES.md"] = "no agent file\n";
     const { cap, out } = build(files);

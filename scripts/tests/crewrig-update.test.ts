@@ -382,7 +382,7 @@ describe("R3, R9: a launcher refusal inside update never surfaces as a launcher 
   });
 });
 
-describe("the win32 forms of the hook paths (spec 0315 R6, spec 0256 delta-03 (t))", () => {
+describe("the win32 forms of the hook paths (spec 0315 R6, spec 0256 R44 (t))", () => {
   // A Windows runner's temporary directory is spelled with an 8.3 short name in the environment and with the long
   // name on disk; the simulated physical form below stands for fs.realpathSync.native.
   const SHORT = "C:\\runner\\RUNNER~1\\rig\\home";

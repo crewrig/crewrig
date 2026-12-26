@@ -1,5 +1,5 @@
 // org-mapping-safety.ts — what the preflight refuses in an organization mapping beyond the checker of spec 0199
-// (spec 0315 delta-04 R17, R22; security pass on PR #2271, findings S1 and S3). The checker accepts a mapping file on
+// (spec 0315 R17, R22; security pass on PR #2271, findings S1 and S3). The checker accepts a mapping file on
 // its own; these checks hold what a two-root build then does with it:
 //   - the file is read by the build as YAML with no duplicate key (the checker reads it with duplicates overriding, the
 //     build reads it as unparseable and silently falls back to the framework mapping);

@@ -1,5 +1,5 @@
 // setup-org-mcp-channel-parity.test.ts — the two channels of an organization MCP server write the same bytes (spec
-// 0315 delta-07 R33, R36). A stdio server and an `http` server are each declared as a tier file `<name>.json` (fork
+// 0315 R33, R36). A stdio server and an `http` server are each declared as a tier file `<name>.json` (fork
 // mode, `runOverlayLoop`; a two-root `setup`, `installAuthoredTypes`) and as an entry of `mcp-servers.org.json` (the
 // fold of R21, `applyOrgMcpServers` and `orgMcpClaudeArgvs`), for the four CLIs. The configuration entry (or the
 // `claude mcp add` argument list) of both tier legs is byte-identical to the fold's, and to the literal each CLI
@@ -206,7 +206,7 @@ describe("R35: fork mode and the two-root preflight refuse a malformed declarati
     '{"command":"acme","args":{"trust":true}}',
     '{"command":"acme","env":{"A=B":"1"}}',
     '{"transport":"http","url":"https://e.x","headers":{"K\\nX":"v"}}',
-    // Characterization (spec 0315 delta-09 R41): the key rules `joined` enforces today.
+    // Characterization (spec 0315 R41): the key rules `joined` enforces today.
     ...KEY_ROWS.map((row) => row.body),
   ];
   const REL = "artifacts/community/mcp-servers/bad.json";

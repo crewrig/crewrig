@@ -1,7 +1,7 @@
 // mappings.ts — the mapping files of `author check` (spec 0320 R12 (e)). Each `model-mappings/<target>.org.yml` of the
 // organization directory is checked by `checkFile` with the arguments the preflight of `build` and `setup` passes to it
-// (spec 0315 delta-05 R29): the file, its target, `isOrg` true and the failure callback. Once the checker accepts the
-// file, `mappingSafetyProblems` runs as the preflight runs it (spec 0315 delta-04 R17), so that a mapping `build` refuses
+// (spec 0315 R29): the file, its target, `isOrg` true and the failure callback. Once the checker accepts the
+// file, `mappingSafetyProblems` runs as the preflight runs it (spec 0315 R17), so that a mapping `build` refuses
 // is never a pass. A file that is absent is not checked. A finding names the file by its organization path and carries
 // the checker's own rule id in its message.
 

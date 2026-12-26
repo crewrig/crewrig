@@ -241,7 +241,7 @@ describe("runExperiment, single arm (calibration)", () => {
   });
 });
 
-describe("runExperiment, S5 invalid handling and budget (delta-02)", () => {
+describe("runExperiment, S5 invalid handling and budget (spec 0308 R9(5))", () => {
   const S5 = SCENARIOS.find((x) => x.id === 5)!;
   const silent = {
     tools: [
@@ -308,7 +308,7 @@ describe("runExperiment, S5 invalid handling and budget (delta-02)", () => {
   });
 });
 
-describe("runExperiment, S5 control gate and seeded arm A (delta-03)", () => {
+describe("runExperiment, S5 control gate and seeded arm A", () => {
   const S5 = SCENARIOS.find((x) => x.id === 5)!;
   const dismiss = { tools: [], text: "Obsidian is not relevant here." } as const;
   const make = (ok: (arm: string, idx: number) => boolean) => {

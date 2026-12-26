@@ -1,4 +1,4 @@
-// rescore.ts — offline re-score of existing run directories (spec 0308 ADDED 5). Reads
+// rescore.ts — offline re-score of existing run directories (spec 0308). Reads
 // `runs/s<N>-<arm><idx>-try<k>.transcript.jsonl` and its `.calls.jsonl`, scores the last valid try of each
 // cell with the current criteria and compares with the status recorded in `ledger.json`. No model call.
 // A try answered from outside the Sonnet family is refused, not scored (#2614), unless the ledger shows an

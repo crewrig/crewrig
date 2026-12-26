@@ -1,4 +1,4 @@
-// tier-preflight.ts — the preflight of the authored types of the organization tiers (spec 0315 delta-04 R17, R19;
+// tier-preflight.ts — the preflight of the authored types of the organization tiers (spec 0315 R17, R19;
 // security pass of PR #2261, findings S1 to S4). `preflightOrganization` adds these problems to its own, so a bad
 // entry ends `build` and `setup` with code 1 before any write. The rules are fork mode's, made explicit:
 //   - `mcp-servers/` holds `<name>.json` declarations only: a JSON object whose name and members pass

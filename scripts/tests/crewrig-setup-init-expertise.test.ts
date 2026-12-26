@@ -1,5 +1,5 @@
 // crewrig-setup-init-expertise.test.ts — `init-expertise` is a distribution skill (spec 0318 R1, R7; spec 0315
-// delta-11 R48; spec 0310 R19).
+// R48; spec 0310 R19).
 //
 // The template launcher runs unmodified against an archive built from the PRODUCTION manifest.txt, so the
 // manifest entry is under test. For each CLI, `setup` installs `init-expertise` next to `init-team`, names it in the
@@ -73,7 +73,7 @@ function recordText(world: World, cli: CliName): string {
   return fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "";
 }
 
-describe("R1, delta-11 R48: the archive built from manifest.txt holds the four compiled directories", () => {
+describe("spec 0318 R1, spec 0315 R48: the archive built from manifest.txt holds the four compiled directories", () => {
   test("the resolved manifest lists SKILL.md and the scaffold script of init-expertise for the four CLIs", () => {
     const paths = new Set(resolveManifest(REPO, testManifestRecords()).map((file) => file.path));
 

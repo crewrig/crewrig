@@ -1,6 +1,6 @@
 // setup-writer-mode-mask-tier.test.ts — the tier skill and agent copies of tier-install.ts, of
 // antigravity-tier.ts and the Copilot settings template copy never deploy a group or other write bit
-// (spec 0255 delta-05 requirements 35 and 37, ticket #2272). Source modes are set with chmodSync and
+// (spec 0255 requirements 35 and 37, ticket #2272). Source modes are set with chmodSync and
 // the placement runs under `process.umask(0)`. A link kept verbatim must not be chmod-ed through:
 // its target outside the destination keeps its mode. Temporary directories only.
 
@@ -97,96 +97,88 @@ const writers = (): Writer[] => [
   },
 ];
 
-describe(
-  "tier skill and agent copies mode mask (spec 0255 delta-05 R35, R37)",
-  { skip: SKIP },
-  () => {
-    for (const [index, label] of LABELS.entries()) {
-      for (const [from, to] of CASES) {
-        test(`${label}: skill file ${from.toString(8)} lands ${to.toString(8)}`, () => {
-          const w = writers()[index] as Writer;
-          const src = put(path.join(w.staged, "skills", "alpha", "SKILL.md"), 0o644);
-          put(path.join(w.staged, "skills", "alpha", "scripts", "run.sh"), from);
-          umaskZero(w.place);
-          assert.equal(mode(path.join(w.skills, "alpha", "scripts", "run.sh")), to);
-          assert.equal(mode(src), 0o644);
-        });
-
-        test(`${label}: agent file ${from.toString(8)} lands ${to.toString(8)}`, () => {
-          const w = writers()[index] as Writer;
-          const src = put(path.join(w.staged, "agents", "dev.md"), from);
-          umaskZero(w.place);
-          assert.equal(mode(path.join(w.agents, "dev.md")), to);
-          assert.equal(mode(src), from);
-        });
-      }
-
-      test(`${label}: a 0777 skill directory and its 0777 subdirectory land 0755`, () => {
-        const w = writers()[index] as Writer;
-        const root = dir(path.join(w.staged, "skills", "alpha"), 0o777);
-        put(path.join(root, "SKILL.md"), 0o666);
-        dir(path.join(root, "sub"), 0o777);
-        put(path.join(root, "sub", "note.md"), 0o666);
-        dir(root, 0o777);
-        dir(path.join(root, "sub"), 0o777);
-        umaskZero(w.place);
-        assert.equal(mode(path.join(w.skills, "alpha")), 0o755);
-        assert.equal(mode(path.join(w.skills, "alpha", "sub")), 0o755);
-        assert.equal(mode(root), 0o777);
-      });
-
-      test(`${label}: a 0755 skill directory lands 0755 under umask 0`, () => {
-        const w = writers()[index] as Writer;
-        const root = dir(path.join(w.staged, "skills", "alpha"), 0o755);
-        put(path.join(root, "SKILL.md"), 0o644);
-        umaskZero(w.place);
-        assert.equal(mode(path.join(w.skills, "alpha")), 0o755);
-      });
-
-      test(`${label}: overwriting an agent at 0666 lands source & 0755`, () => {
-        const w = writers()[index] as Writer;
-        put(path.join(w.staged, "agents", "dev.md"), 0o644);
-        const dest = put(path.join(w.agents, "dev.md"), 0o666);
-        umaskZero(w.place);
-        assert.equal(mode(dest), 0o644);
-      });
-
-      test(`${label}: a verbatim link keeps its target's 0666 outside the destination`, () => {
-        const w = writers()[index] as Writer;
-        const target = put(path.join(base, "outside", "target.txt"), 0o666);
-        const root = dir(path.join(w.staged, "skills", "alpha"), 0o755);
-        put(path.join(root, "SKILL.md"), 0o644);
-        fs.symlinkSync(target, path.join(root, "link"));
-        umaskZero(w.place);
-        assert.ok(fs.lstatSync(path.join(w.skills, "alpha", "link")).isSymbolicLink());
-        assert.equal(mode(target), 0o666);
-      });
-    }
-  },
-);
-
-describe(
-  "Copilot settings template copy mode mask (spec 0255 delta-05 R35, R37)",
-  { skip: SKIP },
-  () => {
-    useSandbox();
+describe("tier skill and agent copies mode mask (spec 0255 R35, R37)", { skip: SKIP }, () => {
+  for (const [index, label] of LABELS.entries()) {
     for (const [from, to] of CASES) {
-      test(`template ${from.toString(8)} lands ${to.toString(8)}`, async () => {
-        const template = put(path.join(sandbox.tmp, "config/copilot/settings.json.template"), from);
-        const settings = path.join(sandbox.tmp, ".github", "copilot", "settings.json");
-        const flow = descriptor(["copilot-workspace-files"], "copilot");
-        const steps = {
-          "copilot-workspace-files": copilotSteps["copilot-workspace-files"],
-        };
-        const previous = process.umask(0);
-        try {
-          assert.equal((await run(flow, steps)).status, 0);
-        } finally {
-          process.umask(previous);
-        }
-        assert.equal(mode(settings), to);
-        assert.equal(mode(template), from);
+      test(`${label}: skill file ${from.toString(8)} lands ${to.toString(8)}`, () => {
+        const w = writers()[index] as Writer;
+        const src = put(path.join(w.staged, "skills", "alpha", "SKILL.md"), 0o644);
+        put(path.join(w.staged, "skills", "alpha", "scripts", "run.sh"), from);
+        umaskZero(w.place);
+        assert.equal(mode(path.join(w.skills, "alpha", "scripts", "run.sh")), to);
+        assert.equal(mode(src), 0o644);
+      });
+
+      test(`${label}: agent file ${from.toString(8)} lands ${to.toString(8)}`, () => {
+        const w = writers()[index] as Writer;
+        const src = put(path.join(w.staged, "agents", "dev.md"), from);
+        umaskZero(w.place);
+        assert.equal(mode(path.join(w.agents, "dev.md")), to);
+        assert.equal(mode(src), from);
       });
     }
-  },
-);
+
+    test(`${label}: a 0777 skill directory and its 0777 subdirectory land 0755`, () => {
+      const w = writers()[index] as Writer;
+      const root = dir(path.join(w.staged, "skills", "alpha"), 0o777);
+      put(path.join(root, "SKILL.md"), 0o666);
+      dir(path.join(root, "sub"), 0o777);
+      put(path.join(root, "sub", "note.md"), 0o666);
+      dir(root, 0o777);
+      dir(path.join(root, "sub"), 0o777);
+      umaskZero(w.place);
+      assert.equal(mode(path.join(w.skills, "alpha")), 0o755);
+      assert.equal(mode(path.join(w.skills, "alpha", "sub")), 0o755);
+      assert.equal(mode(root), 0o777);
+    });
+
+    test(`${label}: a 0755 skill directory lands 0755 under umask 0`, () => {
+      const w = writers()[index] as Writer;
+      const root = dir(path.join(w.staged, "skills", "alpha"), 0o755);
+      put(path.join(root, "SKILL.md"), 0o644);
+      umaskZero(w.place);
+      assert.equal(mode(path.join(w.skills, "alpha")), 0o755);
+    });
+
+    test(`${label}: overwriting an agent at 0666 lands source & 0755`, () => {
+      const w = writers()[index] as Writer;
+      put(path.join(w.staged, "agents", "dev.md"), 0o644);
+      const dest = put(path.join(w.agents, "dev.md"), 0o666);
+      umaskZero(w.place);
+      assert.equal(mode(dest), 0o644);
+    });
+
+    test(`${label}: a verbatim link keeps its target's 0666 outside the destination`, () => {
+      const w = writers()[index] as Writer;
+      const target = put(path.join(base, "outside", "target.txt"), 0o666);
+      const root = dir(path.join(w.staged, "skills", "alpha"), 0o755);
+      put(path.join(root, "SKILL.md"), 0o644);
+      fs.symlinkSync(target, path.join(root, "link"));
+      umaskZero(w.place);
+      assert.ok(fs.lstatSync(path.join(w.skills, "alpha", "link")).isSymbolicLink());
+      assert.equal(mode(target), 0o666);
+    });
+  }
+});
+
+describe("Copilot settings template copy mode mask (spec 0255 R35, R37)", { skip: SKIP }, () => {
+  useSandbox();
+  for (const [from, to] of CASES) {
+    test(`template ${from.toString(8)} lands ${to.toString(8)}`, async () => {
+      const template = put(path.join(sandbox.tmp, "config/copilot/settings.json.template"), from);
+      const settings = path.join(sandbox.tmp, ".github", "copilot", "settings.json");
+      const flow = descriptor(["copilot-workspace-files"], "copilot");
+      const steps = {
+        "copilot-workspace-files": copilotSteps["copilot-workspace-files"],
+      };
+      const previous = process.umask(0);
+      try {
+        assert.equal((await run(flow, steps)).status, 0);
+      } finally {
+        process.umask(previous);
+      }
+      assert.equal(mode(settings), to);
+      assert.equal(mode(template), from);
+    });
+  }
+});

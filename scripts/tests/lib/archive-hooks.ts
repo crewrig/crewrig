@@ -1,5 +1,5 @@
 // archive-hooks.ts — the hook scripts of the framework archive, run from an extracted version directory under a
-// hostile ancestor `package.json` (spec 0243 delta-05 R40; spec 0315 R11, R14). Shared by
+// hostile ancestor `package.json` (spec 0243 R40; spec 0315 R11, R14). Shared by
 // crewrig-module-type.test.ts and usage-archive-scopes.test.ts.
 //
 // A failed `import()` does not show: the entries catch it and exit as if there were nothing to do. Exit status and
@@ -62,7 +62,7 @@ export function makeCell(rig: Rig, archive: Archive, ancestor: Ancestor): Cell {
 }
 
 export interface Observation {
-  /** Every observable of the delta-05 scenario holds. */
+  /** Every observable of the spec 0243 R40 scenario holds. */
   readonly good: boolean;
   /** The observables that do not hold, for a failure message. */
   readonly why: string;
@@ -154,7 +154,7 @@ const AGY_PAYLOAD = path.join(
 
 const PRIOR_LINE = "prior-status-line-known";
 
-/** delta-05 R40: `usage-capture.ts` records the transcript once, and the second run records nothing. */
+/** spec 0243 R40: `usage-capture.ts` records the transcript once, and the second run records nothing. */
 export function observeUsageCapture(cell: Cell): Observation {
   const checks = new Checks();
   const usage = cell.rig.newDir("usage-capture-root");
@@ -181,7 +181,7 @@ export function observeUsageCapture(cell: Cell): Observation {
   return checks.done();
 }
 
-/** delta-05 R40: the shim runs the prior status-line command, then captures the snapshot. */
+/** spec 0243 R40: the shim runs the prior status-line command, then captures the snapshot. */
 export function observeShim(cell: Cell): Observation {
   const checks = new Checks();
   const usage = cell.rig.newDir("shim-root");
@@ -207,7 +207,7 @@ export function observeShim(cell: Cell): Observation {
   return checks.done();
 }
 
-/** delta-05 R40: the transcript hook reaches its daemon call (two diagnostics) and exits 0. */
+/** spec 0243 R40: the transcript hook reaches its daemon call (two diagnostics) and exits 0. */
 export function observeTranscript(cell: Cell): Observation {
   const checks = new Checks();
   const script = path.join(cell.root, "hooks", "mempalace-transcript.ts");
@@ -233,7 +233,7 @@ export function observeTranscript(cell: Cell): Observation {
   return checks.done();
 }
 
-/** delta-05 R40: the worktree guard refuses without a claim and allows with one (process cwd = the worktree, s8-F1). */
+/** spec 0243 R40: the worktree guard refuses without a claim and allows with one (process cwd = the worktree, s8-F1). */
 export function observeGuard(cell: Cell): Observation {
   const checks = new Checks();
   const fixture = makeFixture({ ticket: "T-1" });

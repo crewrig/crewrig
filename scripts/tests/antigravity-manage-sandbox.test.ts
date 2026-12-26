@@ -68,8 +68,8 @@ describe("manage-antigravity-component sandbox", { skip: SKIP_POSIX }, () => {
     assert.ok(!second.stdout.includes("Migrated away"), second.stdout);
     assert.ok(fs.existsSync(path.join(sup, "skills/fx-other/SKILL.md")));
   });
-  // Issue #2284: spec 0255 delta-06 moves the MCP servers to mcp_config.json under the customization root.
-  describe("MCP servers land in mcp_config.json, never in antigravity-cli/settings.json (spec 0255 delta-06)", () => {
+  // Issue #2284: spec 0255 R22 moves the MCP servers to mcp_config.json under the customization root.
+  describe("MCP servers land in mcp_config.json, never in antigravity-cli/settings.json (spec 0255 R22)", () => {
     const NEW = ".gemini/config/mcp_config.json";
     const LEGACY = ".gemini/antigravity-cli/settings.json";
     const declare = (sb: ReturnType<typeof createInstallSandbox>, name: string): void => {

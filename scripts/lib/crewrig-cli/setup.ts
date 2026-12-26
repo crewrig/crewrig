@@ -49,7 +49,7 @@ async function descriptorOf(cli: CliName): Promise<SetupDescriptor> {
   }
 }
 
-/** Whether `rel` is a link out of the organization directory, dangling or not (spec 0315 delta-06 R32). */
+/** Whether `rel` is a link out of the organization directory, dangling or not (spec 0315 R32). */
 function escapesOrganization(orgDir: string, rel: string): boolean {
   try {
     refuseEscapingLink(orgDir, rel);
@@ -62,7 +62,7 @@ function escapesOrganization(orgDir: string, rel: string): boolean {
 
 /**
  * The organization files that are absent; an empty list when every required one is present. A required path that is an
- * escaping link is not absent: the preflight refuses it with its own message (spec 0315 delta-06 R32).
+ * escaping link is not absent: the preflight refuses it with its own message (spec 0315 R32).
  */
 export function missingRequiredFiles(orgDir: string): string[] {
   return REQUIRED_ORGANIZATION_FILES.filter(

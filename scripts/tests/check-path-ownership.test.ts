@@ -39,7 +39,7 @@ async function engine(): Promise<Engine> {
 
 /** `[glob, path, expected]`: whether `glob` owns `path` under the engines' semantics. */
 const MATCHES: ReadonlyArray<readonly [string, string, boolean]> = [
-  // A single `*` does not cross `/` (the delta's "nested file" scenario).
+  // A single `*` does not cross `/` (spec 0147, scenario "a single `*` does not own a nested file").
   ["docs/*.md", "docs/page.md", true],
   ["docs/*.md", "docs/nested/page.md", false],
   ["*", "README.md", true],

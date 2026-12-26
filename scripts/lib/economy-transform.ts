@@ -27,7 +27,7 @@
 import type { Manifest, SnapshotComment } from "../economy-snapshot.ts";
 import { formatLedger, type Finding } from "./seat-ledger-parse.ts";
 
-/** Floor from spec 0275 R-H2. Never lowered without a spec delta, never tuned to pass. */
+/** Floor from spec 0275 R-H2. Never lowered without a spec amendment, never tuned to pass. */
 export const MIN_SAVING = 0.5;
 
 const enc = (s: string): number => Buffer.byteLength(s, "utf8");

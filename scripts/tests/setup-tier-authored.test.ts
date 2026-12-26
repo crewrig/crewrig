@@ -1,4 +1,4 @@
-// setup-tier-authored.test.ts — the authored types of an organization tier, unit level (spec 0315 delta-04 R19, R26).
+// setup-tier-authored.test.ts — the authored types of an organization tier, unit level (spec 0315 R19, R26).
 //
 // The routes are pinned against the manage descriptors of fork mode, so a destination read anywhere else fails here;
 // the gap pairs are exactly those of the CLI matrix (row 12). The installs run on a scratch organization and home.

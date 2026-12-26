@@ -1,4 +1,4 @@
-// crewrig-setup-org-rules.test.ts — `AGENTS.org.md` reaches every CLI in a two-root run (spec 0315 delta-04 R20,
+// crewrig-setup-org-rules.test.ts — `AGENTS.org.md` reaches every CLI in a two-root run (spec 0315 R20,
 // R26; the check of the row `agents-org` of docs/distribution-parity-matrix.md, R28).
 //
 // The template launcher runs `setup` from a version root extracted from an archive built from the manifest alone

@@ -304,7 +304,7 @@ test("a run aborted by ShellAbort keeps its records, has no footer and exits 1 (
   assert.deepEqual(
     report.findings.filter((f) => f.severity === "warning"),
     [],
-    "no warning finding: exit 1 already fails closed (spec 0302 delta-01)",
+    "no warning finding: exit 1 already fails closed (spec 0302)",
   );
 });
 

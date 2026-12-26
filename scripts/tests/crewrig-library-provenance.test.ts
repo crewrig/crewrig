@@ -1,5 +1,5 @@
 // crewrig-library-provenance.test.ts — the configuration a recompile of the `library` tier is built with (spec 0315
-// delta-04 R22; plan of issue #2234, steps 19a and 22a).
+// R22; plan of issue #2234, steps 19a and 22a).
 //
 // Repository side, no archive: the fixed key set of library-provenance.ts is the framework's configuration names, every
 // use of a key under artifacts/library/ is a whole provenance value (so adding a framework key or a new use fails here

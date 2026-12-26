@@ -82,7 +82,7 @@ export const ANTIGRAVITY: CliDescriptor = {
   cli: "antigravity",
   script: "manage-antigravity-component.ts",
   // ANTIGRAVITY_HOME serves policies (rules/); MCP servers go to mcp_config.json under the customization root (spec
-  // 0255 delta-06); spec 0123 moved only skills.
+  // 0255 R8); spec 0123 moved only skills.
   home: ".gemini/antigravity-cli",
   customizationRoot: ".gemini/config",
   defaultMode: "install",

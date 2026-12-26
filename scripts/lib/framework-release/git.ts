@@ -1,5 +1,5 @@
 // git.ts — the few git calls of the framework release scripts, with the GIT_* variables scrubbed
-// (spec 0279 delta-02) so a hook environment never redirects them to another repository.
+// (spec 0279 R21) so a hook environment never redirects them to another repository.
 
 import { spawnSync } from "node:child_process";
 

@@ -1,5 +1,5 @@
 // crewrig-setup-community.test.ts — the community tier and the authored types of a tier, end to end (spec 0315
-// delta-04 R18, R19, R26; plan of issue #2234, steps 13 to 16).
+// R18, R19, R26; plan of issue #2234, steps 13 to 16).
 //
 // The template launcher runs unmodified against an archive built from manifest.txt alone, with the isolation of
 // org-rig.ts (a PATH of node, git and stub claude/agy, a temporary HOME, an answer for every question). The

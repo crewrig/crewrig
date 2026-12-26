@@ -575,7 +575,7 @@ describe("R5: the files a subcommand writes are those of the task form, under th
   });
 });
 
-describe("the isolation premise of spec 0315 delta-01 R14 and spec 0319 R6", () => {
+describe("the isolation premise of spec 0315 R14 and spec 0319 R6", () => {
   // KNOWN GAP, reported with the tests of PR A. The plan of #2236 isolates the service manager with stubs first on the
   // PATH because R6 strips the CREWRIG_TEST_* seams. `executableFor` (scripts/lib/service/exec.ts) answers the absolute
   // `/bin/launchctl`, `/usr/bin/systemctl` or `System32\schtasks.exe` whenever the real program exists, so on every

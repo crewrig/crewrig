@@ -179,10 +179,10 @@ describe("rules-shared: stamped copies (spec 0316 R11, R12)", posix, () => {
   });
 });
 
-// Spec 0315 delta-03 R6: in a two-root run the placeholders come from the organization's crewrig.config.toml, read
+// Spec 0315 R6: in a two-root run the placeholders come from the organization's crewrig.config.toml, read
 // only; the pinned version root's own configuration is never read for them.
 describe(
-  "rules-shared in a two-root run: placeholders from the organization (spec 0315 delta-03 R6)",
+  "rules-shared in a two-root run: placeholders from the organization (spec 0315 R6)",
   posix,
   () => {
     const REPO = "https://github.com/crewrig/crewrig";

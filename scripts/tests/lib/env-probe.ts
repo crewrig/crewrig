@@ -1,5 +1,5 @@
 // env-probe.ts — child processes that import scripts/lib/crewrig-cli/env.ts first, as scripts/crewrig-cli.ts does,
-// and then report what the rest of the code sees (spec 0315 delta-01 R12, R14; plan v3-F1).
+// and then report what the rest of the code sees (spec 0315 R12, R14; plan v3-F1).
 //
 // An out-of-process `setup` run never reaches the writers of the six allowlisted settings (the isolation of the
 // tests, a PATH without a MemPalace interpreter, keeps it off the daemon path), so two probes stand in: `dumpEnv`

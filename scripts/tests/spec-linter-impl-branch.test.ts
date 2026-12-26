@@ -1,5 +1,5 @@
 // Replaces scripts/tests/test-spec-linter.sh (Cases 44-48 automated status-transition enforcement,
-// spec 0168 R1/R2 and 0109 delta-04 R22; Case 59 the no-match notice; Case 60 is new: the
+// spec 0168 R1/R2 and 0109 R22; Case 59 the no-match notice; Case 60 is new: the
 // `refactor/` and `perf/` prefixes the Bash suite never exercised). One repository per test.
 import { describe, test } from "node:test";
 import {
@@ -69,7 +69,7 @@ describe("spec-linter automated status transitions (spec 0168)", () => {
   });
 
   test(
-    "Case 48 — implementation branch with no matching spec file passes with a notice (spec 0168 R2, 0109 delta-04 R22)",
+    "Case 48 — implementation branch with no matching spec file passes with a notice (spec 0168 R2, 0109 R22)",
     T,
     () => {
       const fx = base(true);

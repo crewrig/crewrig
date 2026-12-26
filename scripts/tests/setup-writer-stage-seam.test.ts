@@ -1,5 +1,5 @@
 // setup-writer-stage-seam.test.ts — `placeMasked` of scripts/lib/setup/files.ts builds the entry in a
-// private stage beside the destination and swaps in only the masked result (spec 0255 delta-05 R35,
+// private stage beside the destination and swaps in only the masked result (spec 0255 R35,
 // ticket #2272, security S1, S2, S4). Real temporary directories; the placement runs under
 // `process.umask(0)`. The stage never leaves a leftover and a failed build never reaches the destination.
 
@@ -72,7 +72,7 @@ function copyFileBuild(src: string, dest: string, previous: string | undefined) 
   };
 }
 
-describe("placeMasked stage seam (spec 0255 delta-05 R35)", { skip: SKIP }, () => {
+describe("placeMasked stage seam (spec 0255 R35)", { skip: SKIP }, () => {
   test("first placement of a 0666 file builds in a 0700 stage and lands 0644", () => {
     const src = srcFile(0o666);
     const dest = path.join(parent, "agent.md");

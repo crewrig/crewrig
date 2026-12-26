@@ -69,7 +69,7 @@ const newDraftDelta = (): Fixture =>
     }),
   });
 
-describe("spec-linter Draft-PR signal (spec 0168 delta-01)", () => {
+describe("spec-linter Draft-PR signal (spec 0168 R7, R8)", () => {
   test("a new draft spec under CREWRIG_PR_DRAFT=true passes and a [NOTICE] names it", T, () => {
     const r = lint(newDraftSpec(), BRANCH, "true");
     assert.equal(r.status, 0, r.output);

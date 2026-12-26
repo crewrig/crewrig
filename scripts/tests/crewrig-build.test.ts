@@ -1,4 +1,4 @@
-// crewrig-build.test.ts — `node crewrig build` end to end (spec 0315 R5, R7, R12, R14; delta-01).
+// crewrig-build.test.ts — `node crewrig build` end to end (spec 0315 R5, R7, R12, R14).
 //
 // Every case runs the template launcher unmodified against a local server that serves an archive built from
 // manifest.txt alone, so `build` runs from the cached version root under a temporary HOME (org-rig.ts). Each
@@ -399,7 +399,7 @@ describe("R5, R7: a defective component", () => {
   });
 });
 
-describe("R5, delta-03 R6: a version root whose package.json has no name", () => {
+describe("R5, R6: a version root whose package.json has no name", () => {
   test("exits 1 naming the version root's package.json, and keeps the previous dist/ unchanged", async () => {
     const world = await newWorld(rigs, servers);
     const dir = world.makeOrg({ files: COMPONENTS });
@@ -557,10 +557,10 @@ describe("R7: a .gitignore that is a link leaving the organization directory", (
   });
 });
 
-// Delta-08 R38: crewrig.config.toml is checked under the same rule as the overlay paths. The file sits at the root of
+// Spec 0315 R38: crewrig.config.toml is checked under the same rule as the overlay paths. The file sits at the root of
 // the organization directory and a junction is a directory link, so no junction case applies here. Real symbolic
 // links, as in the .gitignore case above; the suite has no win32 skip for file links, so none is added.
-describe("delta-08 R38: a crewrig.config.toml that is a link", () => {
+describe("spec 0315 R38: a crewrig.config.toml that is a link", () => {
   const ESCAPING =
     /crewrig\.config\.toml is a link that resolves outside the organization directory/;
 

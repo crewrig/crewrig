@@ -1,6 +1,6 @@
 // usage-wrappers.test.ts — the unit and entry-level tests of the nine TypeScript usage entries
 // `scripts/usage-{attribute,backfill,dashboard,drain,mirror,price,prune,query,task}.ts` and
-// their shared spawner `scripts/lib/usage-wrapper.ts` (spec 0253 + delta-01 R1, R2, R7, R8, R9;
+// their shared spawner `scripts/lib/usage-wrapper.ts` (spec 0253 R1, R2, R7, R8, R9;
 // PLAN v3 step B4).
 //
 // Part 1 drives `runJs` against a recording script in a temp lib directory. Part 2 asserts the

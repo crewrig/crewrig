@@ -115,7 +115,7 @@ test("an org declaration named sequentialthinking converts like any other server
   assert.ok(MCP_RESERVED_NAMES.includes("mempalace"));
 });
 
-describe("the member vocabulary lists are frozen (spec 0315 delta-09 R42)", () => {
+describe("the member vocabulary lists are frozen (spec 0315 R42)", () => {
   test("STDIO_KEYS and REMOTE_KEYS are frozen and reject a push", () => {
     for (const list of [STDIO_KEYS, REMOTE_KEYS]) {
       assert.ok(Object.isFrozen(list));

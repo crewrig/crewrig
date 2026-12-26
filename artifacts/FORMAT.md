@@ -207,7 +207,7 @@ what the migration of the core agents and of the compiled Claude Code layout
 asks of that organization is documented in
 [`docs/agent-profile-migration.md`](../docs/agent-profile-migration.md).<!-- org-format: end-org --><!-- org-format: omit-begin -->
 
-**Obligation:** a later delta of spec 0195 that changes one of the domains
+**Obligation:** a later amendment of spec 0195 that changes one of the domains
 above SHALL update this section and `scripts/check-agent-profiles.ts` in
 the same change — the same obligation
 [`docs/model-mapping-format.md`](../docs/model-mapping-format.md) → *Domains*
@@ -263,9 +263,9 @@ metadata:
   declaration that leaves no tool on that CLI stops the build, naming the
   CLI and the reason, rather than write an empty list. <!-- org-format: org The empty cells of the table have no name on that CLI, and a name is never guessed. -->The empty cells are
   `[GAP-confirmation]` in `docs/cli-matrix/parity-gaps.md`: a name is never
-  guessed (spec 0291 delta 01 R28, R29).<!-- org-format: end-org -->
+  guessed (spec 0291 R28, R29).<!-- org-format: end-org -->
 - Antigravity CLI always receives a `tools` line, written after `description`
-  and before `metadata` (<!-- org-format: org  -->spec 0291 delta 03 R37 to R41; <!-- org-format: end-org -->names pinned to `agy`
+  and before `metadata` (<!-- org-format: org  -->spec 0291 R37 to R41; <!-- org-format: end-org -->names pinned to `agy`
   1.5.9, probed 2026-11-15). `read` and `search` map to
   `read_file`; `edit`: `edit_file`, `write_file`; `execute`: `run_command`,
   `manage_task`; `web`: `search_web`; `agent`: `invoke_subagent`; `message`:
@@ -489,7 +489,7 @@ Antigravity description, whose target has no frontmatter model surface, and
 returns to Claude Code when the mapping's guard is `withheld`. Likewise the
 reasoning rung is carried by `effort:` alone on Claude Code, without the
 sentence `Give its work <rung> reasoning effort.`, which returns under
-`withheld`<!-- org-format: org --> (spec 0291 delta-02 R34)<!-- org-format: end-org -->.
+`withheld`<!-- org-format: org --> (spec 0291 R34)<!-- org-format: end-org -->.
 
 ## Hooks
 

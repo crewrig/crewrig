@@ -9,7 +9,7 @@
 // CLI integration point may catch that error and continue degraded.
 //
 // Enforcement boundary. The phantom-import guard below — only root
-// `dependencies` may be loaded, so an overlap package (spec 0240 delta-01 R4)
+// `dependencies` may be loaded, so an overlap package (spec 0240 R4)
 // or a devDependency is refused — is enforced ONLY for callers of
 // `loadDependency`. A static `import` of an overlap package bypasses it; a lint
 // rule against that is left to a later sub-spec (H, issue #1337).

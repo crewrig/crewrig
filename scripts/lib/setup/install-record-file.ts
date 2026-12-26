@@ -1,4 +1,4 @@
-// install-record-file.ts — the file of the install record, `~/.crewrig/install-records/<cli>.json` (spec 0315 delta-04
+// install-record-file.ts — the file of the install record, `~/.crewrig/install-records/<cli>.json` (spec 0315
 // R25): its path, the shape of a recorded placement, and the read and the write. A record that is not of the shape below
 // is read as empty, so a damaged record never removes anything. Split from install-record.ts, which notes the placements
 // of a run, to keep both under the setup line limit.
@@ -61,7 +61,7 @@ const isText = (value: unknown): value is string =>
 
 /**
  * Whether one element of `placements` has a shape for `cli`. The reader (`read`) also takes the legacy entry shapes of
- * spec 0315 delta-10 R47; the writer (`write`) takes only the shapes the run writes.
+ * spec 0315 R47; the writer (`write`) takes only the shapes the run writes.
  */
 function isPlacement(cli: Cli, value: unknown, mode: "read" | "write"): value is Placement {
   if (typeof value !== "object" || value === null) return false;

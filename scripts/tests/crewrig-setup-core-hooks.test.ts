@@ -102,7 +102,7 @@ describe("R6 core-hooks: setup wires the session-recording hook, the worktree gu
 
   // Spec 0318 R6 (v1.1.0): the session check is not under the version root. `setup` installs it at
   // ~/.crewrig/hooks/session-check (spec 0246 R9), and the registration names that installed absolute path. The check
-  // is registered on macOS and Linux only (spec 0246 delta-01 R11, *Platform*): on win32 no CLI
+  // is registered on macOS and Linux only (spec 0246 R11, *Platform*): on win32 no CLI
   // carries a registration, and the copilot file is not created.
   for (const cli of CLI_NAMES) {
     test(`${cli}: the session-check registration names the installed script under ~/.crewrig/hooks/session-check, byte-equal to the archive's (darwin and linux; win32 registers none)`, async () => {

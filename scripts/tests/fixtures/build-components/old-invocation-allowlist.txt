@@ -1,5 +1,5 @@
 # old-invocation-allowlist.txt — files that may still name the old build invocation (spec 0250
-# R31, delta-01). scripts/tests/build-components-references.test.ts fails on any other tracked
+# R31). scripts/tests/build-components-references.test.ts fails on any other tracked
 # or untracked text file that names it as an instruction.
 #
 # Format: one repo-relative path per line; an entry ending in `/` covers every file below that

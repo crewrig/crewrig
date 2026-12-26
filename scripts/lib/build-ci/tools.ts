@@ -1,7 +1,7 @@
 // tools.ts — requirement-to-boilerplate recipes of build-ci (spec 0262, twin of
 // the retired scripts/build-ci.sh): runtime -> image, tool -> install lines, secondary runtime ->
 // install lines. The recipes are text the generated pipeline runs later; this
-// generator spawns nothing. An unknown runtime or tool fails closed (delta-02 Scenario 2).
+// generator spawns nothing. An unknown runtime or tool fails closed (spec 0047 R12).
 
 import fs from "node:fs";
 import path from "node:path";
@@ -163,7 +163,7 @@ export function toolInstallLines(
   if (tool === "yq") return yqRecipe(yq.version || DEFAULT_YQ_VERSION, yq.pins ?? repoYqPins());
   if (Object.hasOwn(TOOLS, tool)) return TOOLS[tool] as readonly string[];
   throw new BuildCiError(
-    `Error: unknown tool '${tool}' — no GitLab install recipe (delta-02 Scenario 2).`,
+    `Error: unknown tool '${tool}' — no GitLab install recipe (spec 0047 R12).`,
   );
 }
 

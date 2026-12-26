@@ -56,7 +56,7 @@ function isFile(candidate: string): boolean {
   }
 }
 
-/** `rm -rf dest; cp -R src dest` for one skill directory, the copy masked (spec 0255 delta-05 R35). */
+/** `rm -rf dest; cp -R src dest` for one skill directory, the copy masked (spec 0255 R35). */
 function replaceDirectory(src: string, dest: string): void {
   fs.rmSync(dest, { recursive: true, force: true });
   placeMasked(src, dest, (staged) =>

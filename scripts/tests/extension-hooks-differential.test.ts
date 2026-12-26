@@ -115,7 +115,7 @@ for (const hook of HOOKS) {
       });
     }
 
-    // PENDING DEVIATION (letter reserved for a delta of spec 0258, found by this differential): on a
+    // PENDING DEVIATION (letter reserved for an amendment of spec 0258, found by this differential): on a
     // closed or non-blocking input bash's `read` reports its failure on standard error
     // (`read: read error: 0: ...`) and still echoes one line feed, exit 0; the entry stays silent
     // (R20). Standard output and exit status must still agree.

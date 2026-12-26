@@ -151,7 +151,7 @@ export class World {
     const f = find(path.join(this.c.root, "prices"));
     return f ? JSON.parse(fs.readFileSync(f, "utf8")) : {};
   }
-  /** Plant a pre-delta stored failure: the USD amount labelled EUR (19g). */
+  /** Plant a stored failure written before the R52 rule: the USD amount labelled EUR (19g). */
   plantLegacy(): void {
     const v = this.stored("p1");
     const legacy = writeJson(this.c, "c19g-legacy.json", {

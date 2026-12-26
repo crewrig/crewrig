@@ -1,5 +1,5 @@
 // crewrig-setup-org-config-links.test.ts — `setup` and `build` over a `config/` entry that is a link (spec 0315
-// delta-06 R32, which extends the refusal of delta-04 R16 to class (i) of the table, `organization-owned`).
+// R32, which extends the refusal of R16 to class (i) of the table, `organization-owned`).
 //
 // The template launcher runs unmodified against a local server serving an archive built from manifest.txt alone
 // (scripts/tests/lib/org-rig.ts), with a temporary HOME. Every refusal is judged on the home: it holds nothing but

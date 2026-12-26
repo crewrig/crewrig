@@ -40,7 +40,7 @@ const INHERIT = `    paths:
     cache:
       env: []`;
 
-test("inherit: only pull-request takes the capability paths; push and scheduled do not (0309 delta-02 R6)", () => {
+test("inherit: only pull-request takes the capability paths; push and scheduled do not (0309 R6)", () => {
   const [c] = readCapabilities(parse(cap(INHERIT, TWO)));
   const t = c!.triggers;
   assert.deepEqual(t[0]!.paths, ["a/**", "b/**"]);

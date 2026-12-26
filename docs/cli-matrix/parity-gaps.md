@@ -8,7 +8,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   bring-your-own-key deployment reach disjoint sets), not something the core layer can name without reproducing the
   silent routing failure of `github/copilot-cli#4437`. Empirical reproduction: probe run `20260902T153919Z-0aa9` of
   issue #1103, verdict `BUG-PRESENT`, plus the unknown BYOK lineup recorded in the live-verification research report
-  (issue #1111 comment 5523492666). Spec 0197 R42 states the condition a later delta must meet to lift this.
+  (issue #1111 comment 5523492666). Spec 0197 R42 states the condition a later amendment must meet to lift this.
 - [GAP-confirmation] Bring-your-own-key guard (row 33) — spec 0291 lifted the `copilot-shared-read` guard on a probe
   of a standard GitHub-hosted account (Copilot CLI 1.0.109, issue #1851). It does not cover a bring-your-own-key provider,
   where `github/copilot-cli#4437` was reported (Copilot 1.0.79, Ollama), nor an account on which Claude models are served.
@@ -224,7 +224,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
 - [CLOSED] Usage mirror on Windows (row 8d; spec 0253, closed by issue
   [#1515](https://github.com/crewrig/crewrig/issues/1515)) — the detached spawn at the end of `onWrite` in
   `scripts/lib/usage-store/mirror.js` now runs `process.execPath` on `scripts/lib/usage-store/mirror.js --from-write`
-  (spec 0253 delta-04 as amended for the target by spec 0319 R12; no shell, no `bash`, `windowsHide: true`),
+  (spec 0253 as amended for the target by spec 0319 R12; no shell, no `bash`, `windowsHide: true`),
   with an `error` listener attached before `unref()` and a `try`/`catch` around the call, so a failed spawn never
   changes the write outcome; the pending marker is the recovery. Proved on Linux and on `windows-latest` (step
   `windows-usage-wrappers` of the `windows-services` job) by `scripts/tests/usage-mirror-spawn.test.ts`, which runs with no `bash` on `PATH`. `scripts/usage-mirror.sh` was removed in #1344.

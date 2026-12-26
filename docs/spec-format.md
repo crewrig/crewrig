@@ -512,7 +512,7 @@ admits meaning-preserving editorial edits to body prose; it is defined next.
 
 ### Editorial edits
 
-Alongside the lifecycle-metadata carve-out above, the append-only rule permits
+Alongside the lifecycle-metadata carve-out above, this format permits
 **meaning-preserving editorial edits** — orthography and typo corrections — to
 the body prose of a merged spec. An editorial edit may change the spelling or
 surface form of a word but SHALL NOT alter meaning. Permitted: fixing a

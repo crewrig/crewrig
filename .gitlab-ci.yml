@@ -3,9 +3,9 @@
 # DO NOT EDIT BY HAND. This pipeline is the derived GitLab form of the portable
 # subset of the platform-neutral CI capability reference (spec 0048). Each job
 # key IS a capability id (contract C2); each job's `script:` is the capability's
-# declared `command:` (delta-01 R10); each job's `image`/`before_script`/
+# declared `command:` (spec 0047 R10); each job's `image`/`before_script`/
 # `GIT_DEPTH` is the GitLab boilerplate satisfying the capability's `requires:`
-# (delta-02 R12). Engine-specific capabilities (Pages, Releases, bot mentions)
+# (spec 0047 R12). Engine-specific capabilities (Pages, Releases, bot mentions)
 # are deliberately absent — they stay hand-authored per engine (spec 0048 R4).
 #
 # To change a job, edit ci/capabilities/ and run:

@@ -8,7 +8,7 @@
 // and hands their bytes here. Installed verbatim into
 // ~/.crewrig/hooks/session-check/lib/.
 //
-// The check never spawns `jq` (delta R4). It classifies a configuration file
+// The check never spawns `jq` (spec 0246 R4). It classifies a configuration file
 // only when the file is *strict*; on a strict file it reproduces the reader of
 // `task mempalace:status` (`node crewrig mempalace status` in an organization repository;
 // `mcp_assistant_arrangement`, retired scripts/lib/common.sh)
@@ -260,7 +260,7 @@ export function stripJsonComments(text: string): {
 }
 
 /**
- * Delta R4's depth and surrogate rules, checked on the decoded TEXT rather
+ * Spec 0246 R4's depth and surrogate rules, checked on the decoded TEXT rather
  * than on the parsed value (seat finding v4-F6): `JSON.parse` keeps only the
  * last of duplicate keys, so a walk of the value misses a violation inside an
  * overwritten one. Run only on text `JSON.parse` accepted, so every escape is
@@ -332,7 +332,7 @@ export function parseStrict(
 }
 
 /**
- * Delta R3's pinned mapping (delta-02 wording) on a strict top-level object,
+ * Spec 0246 R3's pinned mapping on a strict top-level object,
  * locating the entry as `.mcpServers.mempalace // empty` does and comparing
  * one value, `.url // .serverUrl`, as scripts/doctor-mempalace.sh does. Only
  * a redacted URL leaves here.

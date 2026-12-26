@@ -170,7 +170,7 @@ function markedFiles(world: World): string[] {
     .filter((text) => text.startsWith("<!-- crewrig-provenance: "));
 }
 
-describe("R6, delta-03 R6: a two-root setup stamps the rules with the organization's configuration", () => {
+describe("R6: a two-root setup stamps the rules with the organization's configuration", () => {
   const TOOLS: Record<CliName, string> = {
     claude: ".claude/rules/60-tools.md",
     gemini: ".gemini/60_TOOLS.md",
@@ -269,9 +269,9 @@ describe("R6: refusals write nothing", () => {
   });
 });
 
-// Delta-08 R38. A junction is a directory link and crewrig.config.toml is a file at the organization root, so no
+// Spec 0315 R38. A junction is a directory link and crewrig.config.toml is a file at the organization root, so no
 // junction case applies. A real symbolic link, as the .gitignore case of crewrig-build.test.ts.
-describe("delta-08 R38: a crewrig.config.toml that is a link leaving the organization directory", () => {
+describe("spec 0315 R38: a crewrig.config.toml that is a link leaving the organization directory", () => {
   test("setup --cli claude is refused with code 1, the path is named, and nothing is written", async () => {
     const world = await newWorld(rigs, servers);
     const dir = world.makeOrg({ files: COMPONENTS, gitignore: IGNORE_TEXT });

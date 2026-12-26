@@ -108,7 +108,7 @@ export function evaluateVersions(cwd: string, libDir: string): VersionOutcome {
     stdout += `\nFAILED: ${failures.length} manifest(s) diverge from their extension's authoritative version:\n`;
     for (const f of failures) stdout += `  - ${f}\n`;
     stdout +=
-      "\nPer spec 0044 (as amended by delta-01), an extension's package.json version\n" +
+      "\nPer spec 0044 (as amended), an extension's package.json version\n" +
       "is authoritative; its committed extension.json sibling MUST declare the SAME\n" +
       "version (gemini-extension.json is a build output, asserted separately by\n" +
       "'node scripts/build-extension.ts --check'). The release driver\n" +

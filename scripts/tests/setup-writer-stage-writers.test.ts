@@ -1,7 +1,7 @@
 // setup-writer-stage-writers.test.ts — the R35 writers place through a private stage: a link at an agent
 // destination or a dangling link at the Copilot settings path is replaced, never written through
 // (S3, S5); a failed copy leaves no partial tree and no stage leftover (S4); the Gemini tier path
-// masks like the Claude one (S6). Spec 0255 delta-05 R35, ticket #2272. Temporary directories only,
+// masks like the Claude one (S6). Spec 0255 R35, ticket #2272. Temporary directories only,
 // placements under `process.umask(0)`. Imports no `placeMasked`: it observes the writers.
 
 import assert from "node:assert/strict";

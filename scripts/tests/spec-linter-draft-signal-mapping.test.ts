@@ -25,7 +25,7 @@ const obj = (v: unknown, what: string): Doc => {
   return v as Doc;
 };
 
-describe("Draft-PR signal CI mapping (spec 0168 delta-01 R9-R11)", () => {
+describe("Draft-PR signal CI mapping (spec 0168 R9-R11)", () => {
   test("GitHub: pull_request types are exactly the five lifecycle events", T, () => {
     const wf = load(".github/workflows/build.yml");
     const pr = obj(obj(wf["on"], "on")["pull_request"], "on.pull_request");

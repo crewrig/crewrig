@@ -1,6 +1,6 @@
 // install-extension-masked.test.ts — the extension install path (`installOne`, scripts/lib/install/
 // extension.ts) places the build directory through `placeCopy`, so the copy lands masked (spec 0255
-// delta-05 R35, ticket #2282). Real fixture repository; the build runs under `process.umask(0)`, so the
+// R35, ticket #2282). Real fixture repository; the build runs under `process.umask(0)`, so the
 // build directory holds 0666 files and 0777 directories.
 
 import assert from "node:assert/strict";

@@ -228,7 +228,7 @@ function cellsFor(p: Params): GoldenCase[] {
     out.push(
       cell(
         `ensure-http-rc${rc}`,
-        `ensure_mempalace_http returns ${rc}: ${armOf(cli, rc)} (delta-01 requirement 26 arm table).`,
+        `ensure_mempalace_http returns ${rc}: ${armOf(cli, rc)} (spec 0256 R26 arm table).`,
         {
           stubs: {
             probe: rc,

@@ -1,5 +1,5 @@
 // crewrig-runtime-env.test.ts — the environment policy of the `mempalace` family (spec 0319 R6; R14, environment rows).
-// Before any module loads, the entry removes every variable of the classes of 0315 delta-01 R12 (every CREWRIG_* but the
+// Before any module loads, the entry removes every variable of the classes of 0315 R12 (every CREWRIG_* but the
 // launcher's, every MEMPALACE_*, MCP_DAEMON_REPLACE_DEADLINE) except the six that the family passes through, so no
 // child inherits a stripped one. The proof is observed, not read: `mempalace doctor` runs the first `python3` of the
 // PATH, which is a recording stub here, with the environment of the worker; the stub's record shows exactly what a
@@ -334,7 +334,7 @@ describe("R6: the lists of the family are closed (drift check)", () => {
       assert.notEqual(
         cls,
         "uncovered",
-        `${name} sits beside the classes and no list places it: a delta of spec 0319 must`,
+        `${name} sits beside the classes and no list places it: an amendment of spec 0319 must`,
       );
       const stripped = isStrippedForFamily("mempalace", name);
       assert.equal(
@@ -345,7 +345,7 @@ describe("R6: the lists of the family are closed (drift check)", () => {
     }
   });
 
-  test("the allowed list of the family is exactly the six of delta-01 R12, and every seam, secret and the TLS variable is stripped", () => {
+  test("the allowed list of the family is exactly the six of spec 0315 R12, and every seam, secret and the TLS variable is stripped", () => {
     for (const name of ALLOWLIST) assert.equal(isStrippedForFamily("mempalace", name), false, name);
     for (const name of [...SEAMS_AND_SECRETS, ...STRIPPED_NAMES])
       assert.equal(isStrippedForFamily("mempalace", name), true, name);
@@ -383,7 +383,7 @@ describe("R6: the lists of the family are closed (drift check)", () => {
 
 describe("R6: one predicate defines the classes, for the three commands and for the family alike", () => {
   /**
-   * [name, in a class of delta-01 R12, stripped for build and any command named in no argument, stripped for the
+   * [name, in a class of spec 0315 R12, stripped for build and any command named in no argument, stripped for the
    * mempalace family]. `setup` and `update` alone release CREWRIG_TLS_CA (spec 0315 R52, crewrig-env.test.ts).
    */
   const TABLE: ReadonlyArray<readonly [string, boolean, boolean, boolean]> = [

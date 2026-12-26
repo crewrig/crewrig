@@ -153,7 +153,7 @@ describe("a digest mismatch (scenario: a digest mismatch is refused)", () => {
   });
 });
 
-describe("redirects (R8; delta-01 s5-F8)", () => {
+describe("redirects (spec 0314 R8)", () => {
   for (const status of [301, 302, 303, 307, 308]) {
     test(`a ${status} to another local port is followed and only the final body is hashed`, async () => {
       const w = await world();

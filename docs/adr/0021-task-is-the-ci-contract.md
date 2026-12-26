@@ -118,9 +118,7 @@ Rejected alternative: host both jobs in `_ci-gate.yml` and update the rulesets t
 
 This amendment records the implementation of
 [`specs/0309-split-ci-capabilities-filter-coverage.md`](../../specs/0309-split-ci-capabilities-filter-coverage.md)
-as amended by its
-[delta-01](../../specs/0309-split-ci-capabilities-filter-coverage.md) and
-[delta-02](../../specs/0309-split-ci-capabilities-filter-coverage.md)
+as amended
 (issue #2012). The earlier paragraphs of this ADR keep their text; where they
 name `ci/ci-capabilities.yml` or measure the CI surfaces by a line total, this
 amendment is the current reading.
@@ -222,8 +220,8 @@ naming `ci/capabilities/`.
   are hand-authored, and `_ci-governance.yml` is the largest workflow file.
 - **A static filter-coverage check over what each test reads.** Rejected after
   measurement by spec 0309: it flagged 862 of 873 tests, needed about
-  1,000 declarations, a shrink-only baseline and drain pull requests. Delta-02
-  replaces it with an unfiltered run of every capability on a push to a
+  1,000 declarations, a shrink-only baseline and drain pull requests. Spec 0309
+  R6 replaces it with an unfiltered run of every capability on a push to a
   protected branch, now implemented (second amendment below).
 
 ### Superseded items
@@ -247,7 +245,7 @@ lists, and the exemption file `ci/push-main-exemptions.txt` lists the 11 push-le
 capabilities as `no-push` and `pages-deploy` as `side-effect`. The wiring test
 `scripts/tests/ci-push-unfiltered.test.ts` asserts it offline, and its R7 case asserts that
 the job reaching `skill-size-budgets.test.ts` runs on every push to `main` on both engines.
-The header of the rewritten `scripts/tests/ci-paths-push-trigger.test.ts` cites delta-02
+The header of the rewritten `scripts/tests/ci-paths-push-trigger.test.ts` cites spec 0309
 R1(d), and the pull-request filters are unchanged.
 
 **Trade-off.** A filter gap of the #2009 class is now detected minutes after the merge, as

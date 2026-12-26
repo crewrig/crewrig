@@ -34,7 +34,7 @@ def _detect_forge(url: str) -> str:
     ``CREWRIG_GITLAB_HOSTS`` env var (default unset → empty; spec 0105 R9's
     deterministic, default-unset self-hosted-GitLab allowlist) →
     ``"gitlab"``; any other host → ``"gitea"``. Robust to a URL with or
-    without a scheme. Mirrors spec 0103 delta-01 R9 and spec 0105 R1.
+    without a scheme. Mirrors spec 0103 R9 and spec 0105 R1.
     """
     # urlsplit only fills netloc when a scheme (or leading `//`) is present;
     # prepend `//` for a bare `host/owner/repo` so the host parses reliably.
@@ -139,8 +139,8 @@ def _build_cmd(cluster: dict) -> list[str]:
 
 
 def _dedup_list_cmd(forge: str, repo_ref: str, cluster_key: str) -> list[str]:
-    """Build the per-forge list/search argv for the dedup lookup (spec R5, as
-    replaced by spec 0105 delta-03).
+    """Build the per-forge list/search argv for the dedup lookup (spec 0105 R5, as
+    amended).
 
     Each forge lists `harness-feedback` issues in every state (open and
     closed) matching the cluster-key phrase, reading the title, URL, body,
@@ -191,13 +191,13 @@ def _dedup_list_cmd(forge: str, repo_ref: str, cluster_key: str) -> list[str]:
 
 # One leading run of non-word, non-whitespace characters followed by
 # whitespace — the optional single-token Gitmoji-and-space prefix
-# `compose_body()` now composes (spec 0105 delta-02 R5, position (b)).
+# `compose_body()` now composes (spec 0105 R5, position (b)).
 _LEADING_TOKEN_RE = re.compile(r"^[^\w\s]+\s+")
 
 
 def _title_matches(title: str, cluster_key: str) -> bool:
     """Pure title-prefix test (no I/O) for the dedup lookup (spec 0105 R5, as
-    replaced by delta-02 and delta-03).
+    amended).
 
     True when the title matches the canonical prefix `Friction cluster: <key> (`
     at either of two positions: (a) at the very start of the title — the
@@ -273,7 +273,7 @@ _LEGACY_TITLE_RE = re.compile(r"[0-9]+\. \*\*(.*)\*\*")
 
 
 def _parse_trailer(body: Optional[str]) -> Optional[set]:
-    """The drawer ids listed by the trailer of spec 0105 delta-03 R10, or None
+    """The drawer ids listed by the trailer of spec 0105 R10, or None
     when the body has none.
 
     The trailer is recognised only as the last non-empty line (surrounding
@@ -321,7 +321,7 @@ def _issue_sort_key(issue: dict) -> tuple:
 
 
 def _decide(cluster: dict, issues: list) -> tuple[int, dict, Optional[str]]:
-    """Decide one cluster from its matching issues (spec 0105 delta-03 R11-R14,
+    """Decide one cluster from its matching issues (spec 0105 R11-R14,
     R16). Pure: no I/O, so every row is testable without a forge.
 
     Returns (row, repairs, dedup_match). `repairs` maps each citable drawer

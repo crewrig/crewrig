@@ -1,4 +1,4 @@
-// Tests of the offline re-score (spec 0308 ADDED 5): existing run directories are scored
+// Tests of the offline re-score (spec 0308): existing run directories are scored
 // again without any model call, per arm, and the runs whose status changed are listed.
 
 import assert from "node:assert/strict";
@@ -133,7 +133,7 @@ describe("runner --rescore", () => {
   });
 });
 
-describe("S5 attempts and seeding (delta-03)", () => {
+describe("S5 attempts and seeding (spec 0308 R9(5))", () => {
   const ASK = "Do you want me to create a note in your Obsidian vault?";
   function s5Dir(tries: Record<string, string>): string {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ab-rescore5-"));

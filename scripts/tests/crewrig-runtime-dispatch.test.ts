@@ -39,7 +39,7 @@ const SUBCOMMANDS = [
   "uninstall-daemon",
 ];
 const BARE = ["doctor", "status", "switch-http", "rotate-token", "stop", "uninstall-daemon"];
-/** The commands the entry serves, in the order its usage message lists them (spec 0315 R1 as delta-11 amends it, spec 0319 R51). */
+/** The commands the entry serves, in the order its usage message lists them (spec 0315 R1 as amended, spec 0319 R51). */
 const SERVED = [
   "init",
   "build",

@@ -1,5 +1,5 @@
 // crewrig-catalog.test.ts — `node crewrig catalog status|adopt` and the summary line of `setup` (spec 0318 R2, R7, R9;
-// spec 0315 delta-11 R49, R50). The links, the name collisions, the escaping of names and the write failure are in
+// spec 0315 R49, R50). The links, the name collisions, the escaping of names and the write failure are in
 // crewrig-catalog-security.test.ts.
 //
 // The template launcher runs unmodified against an archive built from manifest.txt alone, an organization directory
@@ -67,7 +67,7 @@ describe("R49 status: the comparison with the pinned catalogs", () => {
     assert.equal(treeDigest(f.dir), before, "status writes nothing");
   });
 
-  test("the scenario of delta-11: one new upstream entry and one organization-only entry", async () => {
+  test("the scenario of spec 0315: one new upstream entry and one organization-only entry", async () => {
     const f = await fresh();
     fs.rmSync(orgFile(f, "teams/FORGE.md"));
     fs.writeFileSync(orgFile(f, "teams/OPS.md"), "# OPS\n");
@@ -194,7 +194,7 @@ describe("R49 adopt: new entries are copied, changed entries are left unless nam
     assert.equal(fs.existsSync(path.join(f.dir, ".git")), false);
   });
 
-  test("--overwrite replaces a named changed entry only (scenario of delta-11)", async () => {
+  test("--overwrite replaces a named changed entry only (scenario of spec 0315)", async () => {
     const f = await fresh();
     fs.writeFileSync(orgFile(f, "level/EXPERT.md"), "# my own EXPERT\n");
     fs.appendFileSync(orgFile(f, "teams/NOVA.md"), "\nlocal\n");

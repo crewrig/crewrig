@@ -55,7 +55,7 @@ function probe(cwd: string, group: string): string {
   return result.stdout.trim();
 }
 
-describe("ci group tasks run from the repository root (delta-02 R31, R33)", () => {
+describe("ci group tasks run from the repository root (spec 0278 R31, R33)", () => {
   it("has one probe per taskfiles/ci/*.yml group", () => {
     assert.ok(GROUPS.length >= 7, GROUPS.join(","));
   });

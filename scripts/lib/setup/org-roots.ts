@@ -32,7 +32,7 @@ export interface OverlayClass {
 
 /**
  * The `config/` entries that belong to the organization: its identity, its tools and its choice catalogs. A link out
- * of one of them is refused like the other classes' (spec 0315 delta-06 R32). The row of OVERLAY_CLASSES holds this
+ * of one of them is refused like the other classes' (spec 0315 R32). The row of OVERLAY_CLASSES holds this
  * list, and the preflight reads it from here, so no second list exists.
  */
 export const ORGANIZATION_OWNED_ENTRIES: readonly string[] = [

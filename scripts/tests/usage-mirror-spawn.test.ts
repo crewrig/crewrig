@@ -1,4 +1,4 @@
-// usage-mirror-spawn.test.ts — spec 0253 delta-04 (requirements 23, 30, 31; #1515): the
+// usage-mirror-spawn.test.ts — spec 0253 (requirements 23, 30, 31; #1515): the
 // write-time detached mirror spawn runs `process.execPath` on scripts/lib/usage-store/mirror.js
 // (the shipped module, not scripts/usage-mirror.ts, which an archive does not carry), needs no
 // `bash`, and a failed spawn never changes the outcome of the write.
@@ -108,7 +108,7 @@ function env(preload: string, extra: Record<string, string | undefined> = {}) {
 const marker = (sb: Sandbox, rec: ReturnType<typeof makeRecord>): string =>
   pendingMarker(sb, "claude-code", periodOf(rec), rec.recordId);
 
-describe("usage mirror detached spawn (spec 0253 delta-04)", () => {
+describe("usage mirror detached spawn (spec 0253 R23)", () => {
   test("token present, no bash on PATH: spawns node on usage-store/mirror.js --from-write", async () => {
     const sb = fresh();
     placeToken(sb);

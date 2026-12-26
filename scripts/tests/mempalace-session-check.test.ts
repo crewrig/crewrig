@@ -516,7 +516,7 @@ function assertGeminiSetupWarning(w: string | null, label: string): void {
   assert.ok(Buffer.byteLength(w) <= 600);
 }
 
-describe("Gemini settings with comments (delta-02 R4, R5)", () => {
+describe("Gemini settings with comments (spec 0246 R4, R5)", () => {
   test("a working commented configuration, with // inside a string, starts silently", async () => {
     await withServer("auth-refusal", async (server) => {
       const sb = makeSandbox();
@@ -639,7 +639,7 @@ describe("Gemini settings with comments (delta-02 R4, R5)", () => {
   });
 });
 
-describe("a non-object mcpServers (delta-02 R3, R4, R5)", () => {
+describe("a non-object mcpServers (spec 0246 R3, R4, R5)", () => {
   for (const value of ["[]", '"s"']) {
     test(`mcpServers ${value}: unrecognised, rewrite advice, then switch-http, never repair`, async () => {
       await withServer("auth-refusal", async (server) => {
@@ -666,7 +666,7 @@ describe("a non-object mcpServers (delta-02 R3, R4, R5)", () => {
   }
 });
 
-describe("an entry carrying both url and serverUrl compares .url // .serverUrl (delta-02 R3)", () => {
+describe("an entry carrying both url and serverUrl compares .url // .serverUrl (spec 0246 R3)", () => {
   test("url correct, serverUrl wrong: ok; url wrong, serverUrl correct: wrong-endpoint naming the url", async () => {
     await withServer("auth-refusal", async (server) => {
       const sb = makeSandbox();

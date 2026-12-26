@@ -85,7 +85,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `artifacts/core/shared/references/<topic>.md` into `references/` of the built skill of every CLI column by
   `scripts/lib/build-components/shared-references.ts` (spec 0293 R11); the copy is symmetric and opens no parity gap.
   The two-root `setup` of spec 0315 installs the compiled `init-expertise` with `init-team`, `init-soul` and
-  `init-personal-profile` (delta-11 R48): as a skill for each CLI, Gemini CLI included, and never in the install record.
+  `init-personal-profile` (spec 0315 R48): as a skill for each CLI, Gemini CLI included, and never in the install record.
 - **Source of truth:** `scripts/build-components.ts` `buildSkills` + `outputRootForTier`
 - **Claude Code:** ✅ `core`: `.claude/skills/<name>/SKILL.md` · non-`core`:
   `dist/<tier>/.claude/skills/<name>/SKILL.md`
@@ -293,7 +293,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 
 - **Feature:** Slash-command directory (built output) — `init-personal-profile` and `init-soul` (spec 0191) are `core`
   command sources compiled through this path, reaching all four CLI surfaces shown here. On Gemini CLI specifically,
-  they are reachable **only** as this native slash command (spec 0191.delta-01 R18): the
+  they are reachable **only** as this native slash command (spec 0191 R18): the
   `.agents/skills/<name>/SKILL.md` output this same source also compiles (row 3) is a Gemini-visible workspace skill by
   the `.agents/skills/` alias (row 3's mechanism), which would otherwise let Gemini's `SkillCommandLoader` mint a
   second, competing `/<name>` reachable through the `activate_skill` tool — row 7's `.gemini/settings.json`
@@ -615,7 +615,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 ### 7e — Org-rules extension delivery
 
 - **Feature:** Org-rules extension delivery (`AGENTS.org.md`) (spec 0020). In a two-root run from an organization
-  config repository (`node crewrig setup --cli <name>`, spec 0315 delta-04 R20 and R26), every CLI receives the file
+  config repository (`node crewrig setup --cli <name>`, spec 0315 R20 and R26), every CLI receives the file
   from the organization directory, read through the overlay table of `scripts/lib/setup/org-roots.ts`
   (`overlayPath`), never the version root's placeholder; the descriptors mark it an `overlay` rule instead of an
   `optional` one. An absent file (missing, or only whitespace) deploys nothing and is named by the line of the preflight
@@ -741,16 +741,16 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   shape, NOT a silent parity gap** (mirrors how spec 0089 made Claude its R5 reference rather than an end-to-end test;
   the imperative `claude mcp add` path is undrivable hermetically without the `claude` binary + a live
   `~/.claude.json`).
-  **Two-root run (spec 0315 delta-04 R21, R17):** from an organization config repository (`node crewrig setup --cli
+  **Two-root run (spec 0315 R21, R17):** from an organization config repository (`node crewrig setup --cli
   <name>`) the manifest is read in the organization directory through `overlayPath` (`scripts/lib/setup/org-roots.ts`),
   never the version root's placeholder, and folded into all four CLIs with the same precedence and the R10 and R11
   warnings. The degrade to a warning and an empty fold does not apply there: a manifest that is not valid JSON, whose
   root or `mcpServers` is not an object, or one of whose servers the translator or the Claude Code `claude mcp add` argv
-  refuses, or that has no endpoint (R35 of spec 0315 delta-07), is refused by the shared preflight of `build` and `setup` (code 1 before any write); an absent or
+  refuses, or that has no endpoint (R35 of spec 0315), is refused by the shared preflight of `build` and `setup` (code 1 before any write); an absent or
   whitespace-only manifest folds nothing and is named by the preflight's line. No CLI has a gap. Evidence:
   `scripts/tests/crewrig-setup-org-mcp.test.ts` (the four CLIs, Linux and `windows-latest`) and
   `scripts/tests/setup-org-mcp-two-root.test.ts`.
-  **Drop and warn, endpoint refusal, tier declarations (spec 0315 delta-07 R33 to R37):** a member outside the neutral
+  **Drop and warn, endpoint refusal, tier declarations (spec 0315 R33 to R37):** a member outside the neutral
   vocabulary of the transport (`transport`, `command`, `args`, `env`, `cwd`, `timeout` for stdio; `transport`, `url`,
   `headers`, `timeout` for http and sse) is written to no CLI and is named, never valued, in one `WARNING:` line on
   standard output, once per server and per run, in the manifest and in each tier declaration. A stdio server with no
@@ -758,7 +758,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   exits 1 with its siblings installed; a two-root run ends with code 1 before any write. A native remote key (`httpUrl`,
   `serverUrl`, `type` `http` or `sse`, or `url` without `transport`) is refused with its neutral replacement named. A member of the wrong type (`cwd`, `timeout`, `args`, `env`, `headers`), a
   control character in a `headers` or `env` value, and a key outside its rule (an RFC 7230 token for `headers`,
-  `[A-Za-z_][A-Za-z0-9_]*` for `env`) are refused the same way, for the four CLIs alike (spec 0315 delta-09 R39 to R41). The
+  `[A-Za-z_][A-Za-z0-9_]*` for `env`) are refused the same way, for the four CLIs alike (spec 0315 R39 to R41). The
   tier declarations `artifacts/<tier>/mcp-servers/<name>.json` are translated by the same functions and reach the four
   CLIs as the manifest does; Claude Code registers a remote one with `claude mcp add --transport`. The type `themes`
   stays verbatim. Evidence: `scripts/tests/manage-mcp-neutral.test.ts`, `scripts/tests/setup-org-mcp-shape.test.ts`,
@@ -1077,7 +1077,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `timeoutSec: 5`, in seconds — verified live.
 - **Antigravity CLI:** ✅ Event `PreInvocation`, under the named hook `crewrig-mempalace-session-check` in
   `~/.gemini/config/hooks.json`, written directly by the setup writer, not through the transcript deploy path (spec 0116
-  delta-03 replacement R3 scopes its `PreInvocation` prohibition to `crewrig-mempalace-transcript`). **Model:**
+  R3 scopes its `PreInvocation` prohibition to `crewrig-mempalace-transcript`). **Model:**
   `injectSteps[].ephemeralMessage` ("transient system message"); output
   `{"injectSteps":[{"ephemeralMessage":"<warning>"}]}`. **User:** ❓ unconfirmed — **[GAP-confirmation]**, pending
   [#1472](https://github.com/crewrig/crewrig/issues/1472): none emitted; the compiled schema of `agy` 1.2.14 holds
@@ -1190,7 +1190,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `ANTIGRAVITY_SESSION_CHECK.registered` is false (R8 fallback). A registration that cannot run (no `node`, or one below
   the floor) prints `Session check registration FAILED — setup continues.` and does not stop setup. There is no
   setup-level opt-out; manual removal is in the runbook, and the next run restores the entry.
-- **Two-root setup from an organization directory (spec 0315 delta-04 R18, R19):** the overlay tiers a run offers are
+- **Two-root setup from an organization directory (spec 0315 R18, R19):** the overlay tiers a run offers are
   the organization's `community` and `org`, compiled from its directory (the version root's `dist/community` is never
   read). Each is asked through `overlay.<tier>` when it holds a compiled component or an authored one, so a tier of
   policies alone is offered too. A tier that compiled no skill or agent for the CLI prints
@@ -1198,7 +1198,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   accepted tier go to the destinations of row 12, with the gap lines listed there, on all four CLIs.
 - **Mode B (organization repository, spec 0319):** the `task mempalace:*` operations named in this row are served from an organization directory as `node crewrig mempalace <doctor|status|switch-http|rotate-token|repair|stop|uninstall-daemon>`, run from the pinned archive; a checkout of the framework keeps the `task` form, and every message names the form that exists where it runs (spec 0319 R2, R11).
 - **Claude Code:** ✅ `scripts/setup-claude-interactive.ts` (offers MemPalace auto-install via pipx; MemPalace itself
-  now defaults to the shared HTTP daemon — see the delta-02 clause; installs built artifacts from `dist/<tier>/` to
+  now defaults to the shared HTTP daemon — see the spec 0113 clause; installs built artifacts from `dist/<tier>/` to
   `~/.claude/skills`+`agents` — `library` automatically, `community`/`org` per opt-in prompt — ADR-0011, spec 0019;
   the `library` tier's `dist/library/.claude` staging output is now auto-built on the fly via
   `node scripts/build-components.ts --target claude` if missing, before the install step — spec 0107, issue #618)
@@ -1358,7 +1358,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   write, the link is named on standard error, the file is listed once on standard output as `Skipped: <file>`, and the
   command exits 1 (the rule is stated in row 10b).
 - **Source of truth:** `scripts/`
-- **Two-root setup from an organization directory (spec 0315 delta-04 R18, R19, R26):** `node crewrig setup --cli
+- **Two-root setup from an organization directory (spec 0315 R18, R19, R26):** `node crewrig setup --cli
   <name>` compiles the tiers `community` and `org` of the organization directory (never the version root's
   `artifacts/community/`, which the archive does not ship) and, for each tier the user opts into, installs its skills
   and agents as row 10 says and its authored types `commands`, `policies`, `mcp-servers` and `themes` from
@@ -1376,7 +1376,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   PR #2261, `manage-claude-component` also skips such a name before any spawn, prints every organization name escaped,
   and its `FAILED` line names the declaration file instead of the command and its arguments. An `mcp-servers/<name>.json`
   declaration is one neutral server for every CLI, Claude Code included, with the translation of the org manifest (spec
-  0315 delta-07 R33): a member outside the neutral vocabulary is dropped with one `WARNING:` line on standard output,
+  0315 R33): a member outside the neutral vocabulary is dropped with one `WARNING:` line on standard output,
   and a declaration with no endpoint is refused with code 1 before any write (R34, R35). A checkout run applies the
   same screen to `mcp-servers.org.json` (row 7h). Covered
   by `scripts/tests/crewrig-setup-community.test.ts` (four CLIs, Linux and `windows-latest`) and
@@ -1405,8 +1405,8 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `dist/{library,community,org}/.agents/skills`, followed by a per-name sweep of the superseded placement. Only the
   skills `DEST` moved: `ANTIGRAVITY_HOME` also resolves `policies` and `mcp-servers` below, both excluded by spec 0123
   for want of a probe, so the obvious one-line edit to that constant would have relocated two kinds silently; `policies`
-  → `~/.gemini/antigravity-cli/rules` and `mcp-servers` → `~/.gemini/config/mcp_config.json` (spec 0255 delta-06 and
-  spec 0315 delta-10; issue #2284: on `agy` 1.5.29 only that file is listed by `agy mcp list` and spawned at start-up),
+  → `~/.gemini/antigravity-cli/rules` and `mcp-servers` → `~/.gemini/config/mcp_config.json` (spec 0255 and
+  spec 0315 R47; issue #2284: on `agy` 1.5.29 only that file is listed by `agy mcp list` and spawned at start-up),
   basis `artifacts/{library,community,org}/<type>` (both were hardcoded to `community` alone before spec 0119); spec 0058
 
 ### 13 — Plugin / extension build script
@@ -2086,7 +2086,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   agent output contains, the four compiled agent output trees carry the sync policy `regenerable` (not `strict`) — an
   upstream synchronization restores and reports a diverged agent output rather than aborting on it; the compiled skill
   and command trees reach no mapping and stay `strict`.
-  **Two-root run (spec 0315 delta-04 R22, R16):** from an organization config repository, `node crewrig build` and
+  **Two-root run (spec 0315 R22, R16):** from an organization config repository, `node crewrig build` and
   `node crewrig setup --cli <name>` read `model-mappings/<target>.org.yml` of the organization directory through the
   overlay table (`overlayPath` of `scripts/lib/setup/org-roots.ts`, injected into `mappingInForce`), never the version
   root's silent placeholder, and merge it over the version root's `model-mappings/<target>.yml` with the merge of spec
@@ -2095,7 +2095,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   shipped `artifacts/library/` sources with that mapping, its provenance values recovered from the shipped
   `dist/library` (`scripts/lib/setup/library-provenance.ts`, fail closed before any install), and installs that compile
   instead of the precompiled tier; otherwise the precompiled `dist/library` is installed as it ships. The preflight
-  validates the file first (spec 0315 delta-05 R30), and also refuses what the build could not use safely
+  validates the file first (spec 0315 R30), and also refuses what the build could not use safely
   (`scripts/lib/setup/org-mapping-safety.ts`): a duplicate key, a frontmatter item whose key differs from the
   framework mapping's, and a key or value the build would write that is not one plain YAML scalar on one line. Same effect on all four CLIs, no gap (R26); evidence
   `scripts/tests/crewrig-setup-org-mappings.test.ts`, run on Linux and `windows-latest`.
@@ -2111,7 +2111,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 
 ### 36 — Production-dependency step
 
-- **Feature:** Production-dependency step (spec 0240 R4-R6, delta-01 R4/R5) — every setup run executes
+- **Feature:** Production-dependency step (spec 0240 R4-R6) — every setup run executes
   `npm ci --omit=dev --workspaces=false` at the repository root, gated on the `package-lock.json` SHA-256 recorded in
   the git-ignored per-checkout stamp `.crewrig-state/production-deps.sha256` (skipped with a named report when
   unchanged; re-run when the hash differs or `node_modules/` is missing; on failure setup aborts with npm's diagnostic
@@ -2248,7 +2248,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   of an interactive `agy` session because the scripted prompt did not reach `agy`: it ran on every draw of that screen
   and no turn was observed; (4) the #1389 bare result was measured with `node.cmd` only and no alternative form, with
   `NoDefaultCurrentDirectoryInExePath` unset (the Windows default), whereas the #1392 measurement planted `node.cmd`,
-  `node.bat` and `node.exe` for both the bare and the guarded form. **Guarded form** (spec 0243 delta-03 R16(c)):
+  `node.bat` and `node.exe` for both the bare and the guarded form. **Guarded form** (spec 0243 R16(c)):
   `set NoDefaultCurrentDirectoryInExePath=1&& node <abs> <args>`, path unquoted and in forward slashes. `cmd.exe` leaves
   out the current-directory step of its program search when that variable exists (`NeedCurrentDirectoryForExePathW`);
   `set` is a builtin that no file can replace. The `agy` wrapper leaves the `&&` outside any quote run (`%CMDCMDLINE%`:
@@ -2257,7 +2257,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `node.cmd`, a `node.bat` or a `node.exe` planted in the working directory, the guarded form ran the real
   `C:\Program Files\nodejs\node.exe` on every draw (11, 7 and 9 draws) and the planted one on none, while the
   bare-`node` controls ran the planted one on every draw (12, 9 and 2 draws). **Guarded-form caveats** (spec 0243
-  delta-03 R31), as the source states them: (1) Windows 11 Pro 10.0.26200 **ARM64** in a virtual machine, whereas
+  R31), as the source states them: (1) Windows 11 Pro 10.0.26200 **ARM64** in a virtual machine, whereas
   `windows-latest` is x64; Antigravity CLI **1.2.14**, the release of the first measurement of this row; Node.js 24.21.0;
   (2) `statusLine.command` was observed on the idle start-up screen only, as on #1389, and no turn was observed; (3) one
   plant was present per run, in the surface's working directory only, and nothing was planted earlier on `PATH`; (4) the
@@ -2276,7 +2276,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
 
 ### 37f — Windows Antigravity CLI hooks surface
 
-- **Feature:** Windows Antigravity CLI hooks surface — guarded form (spec 0243 delta-03 R33, #1392). Measured
+- **Feature:** Windows Antigravity CLI hooks surface — guarded form (spec 0243 R33, #1392). Measured
   2026-10-01 on Windows 11 Pro 10.0.26200 **ARM64** (Parallels VM; GitHub `windows-latest` is x64), Node.js 24.21.0, **Antigravity
   CLI 1.2.14**, with a purpose-built marker probe instead of the probe of row 37. Each run: one candidate planted in
   `~\.gemini\config`, the entries written to `~\.gemini\config\hooks.json`, one `Stop` event fired by a non-interactive
@@ -2298,7 +2298,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   `node.cmd`, a `node.bat` or a `node.exe` planted there, the bare `node` ran the planted one on each `Stop` firing. **Guarded-form
   result:** the guarded form `set NoDefaultCurrentDirectoryInExePath=1&& node <abs> <args>` ran the real
   `C:\Program Files\nodejs\node.exe` on each firing (3 of 3), and `node` saw the value `1`. **Caveats** (spec 0243
-  delta-03 R33: those of R31, with R33's exceptions stated), as the source states them: (1) Windows 11 Pro 10.0.26200 **ARM64**
+  R33: those of R31, with R33's exceptions stated), as the source states them: (1) Windows 11 Pro 10.0.26200 **ARM64**
   in a virtual machine, whereas `windows-latest` is x64; Antigravity CLI **1.2.14**; Node.js 24.21.0; (2) the surface
   was fired once per run by `Stop`, from a non-interactive `agy --print` in the console session, the method of row 37,
   which replaces R31's idle start-up screen caveat; (3) one plant was present per run, in the surface's working
@@ -2692,7 +2692,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   bring-your-own-key deployment reach disjoint sets), not something the core layer can name without reproducing the
   silent routing failure of `github/copilot-cli#4437`. Empirical reproduction: probe run `20260902T153919Z-0aa9` of
   issue #1103, verdict `BUG-PRESENT`, plus the unknown BYOK lineup recorded in the live-verification research report
-  (issue #1111 comment 5523492666). Spec 0197 R42 states the condition a later delta must meet to lift this.
+  (issue #1111 comment 5523492666). Spec 0197 R42 states the condition a later amendment must meet to lift this.
 - [GAP-confirmation] Bring-your-own-key guard (row 33) — spec 0291 lifted the `copilot-shared-read` guard on a probe
   of a standard GitHub-hosted account (Copilot CLI 1.0.109, issue #1851). It does not cover a bring-your-own-key provider,
   where `github/copilot-cli#4437` was reported (Copilot 1.0.79, Ollama), nor an account on which Claude models are served.
@@ -2908,7 +2908,7 @@ candidate follow-up issue. **Do not fix them in this ticket.**
 - [CLOSED] Usage mirror on Windows (row 8d; spec 0253, closed by issue
   [#1515](https://github.com/crewrig/crewrig/issues/1515)) — the detached spawn at the end of `onWrite` in
   `scripts/lib/usage-store/mirror.js` now runs `process.execPath` on `scripts/lib/usage-store/mirror.js --from-write`
-  (spec 0253 delta-04 as amended for the target by spec 0319 R12; no shell, no `bash`, `windowsHide: true`),
+  (spec 0253 as amended for the target by spec 0319 R12; no shell, no `bash`, `windowsHide: true`),
   with an `error` listener attached before `unref()` and a `try`/`catch` around the call, so a failed spawn never
   changes the write outcome; the pending marker is the recovery. Proved on Linux and on `windows-latest` (step
   `windows-usage-wrappers` of the `windows-services` job) by `scripts/tests/usage-mirror-spawn.test.ts`, which runs with no `bash` on `PATH`. `scripts/usage-mirror.sh` was removed in #1344.

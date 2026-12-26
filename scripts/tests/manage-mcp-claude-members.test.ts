@@ -1,5 +1,5 @@
 // manage-mcp-claude-members.test.ts — registerClaudeMcp refuses a malformed member as it refuses a missing endpoint
-// (spec 0315 delta-09 R39 to R41, plan review v1-F1, v1-F2), split from manage-mcp-claude.test.ts to keep both files
+// (spec 0315 R39 to R41, plan review v1-F1, v1-F2), split from manage-mcp-claude.test.ts to keep both files
 // under the size limit.  is a stand-in behind the spawn seam; the file on PATH only has to exist.
 
 import assert from "node:assert/strict";
@@ -52,7 +52,7 @@ function setup(declaration: string, listing: string, addStatus: number | null = 
 }
 
 describe("registerClaudeMcp refuses a malformed member", () => {
-  // Regression (spec 0315 delta-09 R39 to R41, plan review v1-F1): the handler refuses a malformed member as R35
+  // Regression (spec 0315 R39 to R41, plan review v1-F1): the handler refuses a malformed member as R35
   // refuses a missing endpoint, with one Error line on stderr, not the stdout "invalid declaration, skipping" line.
   const ROWS = [
     ...VALUE_ROWS.filter((r) =>
@@ -107,7 +107,7 @@ describe("registerClaudeMcp refuses a malformed member", () => {
     assert.equal(s.calls.filter((c) => c.args[1] === "add").length, 1);
   });
 
-  test("a non-string env value is refused with one Error line on stderr, status 1, value unprinted and nothing spawned (spec 0315 delta-09 R40, v1-F1)", () => {
+  test("a non-string env value is refused with one Error line on stderr, status 1, value unprinted and nothing spawned (spec 0315 R40, v1-F1)", () => {
     const s = setup('{"command":"npx","env":{"TOKEN":{"k":"secret"}}}', "");
     assert.deepEqual(registerClaudeMcp(s.decl, s.ctx, s.io), { status: 1, abort: false });
     assert.equal(s.calls.length, 0);

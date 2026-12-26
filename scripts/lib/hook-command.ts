@@ -52,7 +52,7 @@ export interface MeasuredSurface {
   readonly plantedBinary?: PlantedBinaryResult;
   /** The caveats the bare measurement was made under (R31), carried beside the result. */
   readonly caveats?: readonly Caveat[];
-  /** The guarded-form result (R31, delta-03); absent is the state before the guarded form, not malformed. */
+  /** The guarded-form result (spec 0243 R31); absent is the state before the guarded form, not malformed. */
   readonly guardedForm?: GuardedFormResult;
   /** The caveats the guarded-form measurement was made under (R31, R33). */
   readonly guardedCaveats?: readonly Caveat[];
@@ -267,7 +267,7 @@ function unmeasured(cli: Cli, surface: Surface): string {
 }
 
 function contradicts(cli: Cli, surface: Surface, entry: MeasuredSurface): string {
-  return `${cli} ${surface} on Windows is measured as interpreter ${entry.interpreter} with ${entry.quoting} quoting, which contradicts the shape this tool writes; no command line is written until a spec 0243 delta sets its shape.`;
+  return `${cli} ${surface} on Windows is measured as interpreter ${entry.interpreter} with ${entry.quoting} quoting, which contradicts the shape this tool writes; no command line is written until an amendment of spec 0243 R32 sets its shape.`;
 }
 
 /**
@@ -298,8 +298,8 @@ function agyRefusal(
       return `${cli} statusline on Windows: the ${entry?.interpreter ?? "cmd.exe"} that runs its statusLine.command resolves the bare 'node' of the command from the directory the user starts ${cli === "antigravity" ? "Antigravity CLI" : cli} in, before PATH (CWE-427), so a repository shipping a node.cmd would run its own code on every draw of the status line (row 37e). No command line is written until ticket #1392 settles a form that does not depend on that lookup.`;
     case "d":
       return surface === "statusline"
-        ? `${cli} statusline on Windows: the recorded measurement found the guarded form hijacked (row 37e): a planted node ran despite the set NoDefaultCurrentDirectoryInExePath=1 prefix, so no command line is written until a spec 0243 delta revises the measurement of ticket #1392.`
-        : `${cli} hooks on Windows: the recorded measurement found the guarded form hijacked (row 37f): a planted node ran in the hooks working directory despite the set NoDefaultCurrentDirectoryInExePath=1 prefix, so no hook command line is written until a spec 0243 delta revises the measurement of ticket #1392.`;
+        ? `${cli} statusline on Windows: the recorded measurement found the guarded form hijacked (row 37e): a planted node ran despite the set NoDefaultCurrentDirectoryInExePath=1 prefix, so no command line is written until an amendment of spec 0243 R18 revises the measurement of ticket #1392.`
+        : `${cli} hooks on Windows: the recorded measurement found the guarded form hijacked (row 37f): a planted node ran in the hooks working directory despite the set NoDefaultCurrentDirectoryInExePath=1 prefix, so no hook command line is written until an amendment of spec 0243 R33 revises the measurement of ticket #1392.`;
     case "e":
       // Never a refusal state; kept for exhaustiveness.
       return unmeasured(cli, surface);

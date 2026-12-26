@@ -106,7 +106,7 @@ describe("prompts and registry", () => {
     });
   }
 
-  it("copilot asks neither link-confirm nor profile-method (delta-02)", () => {
+  it("copilot asks neither link-confirm nor profile-method (spec 0256 R12)", () => {
     const ids = asked(copilotDescriptor);
     assert.ok(!ids.has("link-confirm") && !ids.has("profile-method"));
     assert.ok(!copilotDescriptor.steps.includes("link-confirm"));

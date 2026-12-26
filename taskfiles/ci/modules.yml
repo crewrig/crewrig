@@ -123,7 +123,7 @@ tasks:
     desc: Run the mempalace-transcript-node-24-0 CI capability (pre-push mirror of the CI job)
     cmds:
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/mempalace-transcript-entry-form.test.ts
-  # Spec 0243 delta-05 R40, R41(c) and spec 0315 R11: member of the grouped job node-24-0-floor. EXPECT_NODE_VERSION makes
+  # Spec 0243 R40, R41(c) and spec 0315 R11: member of the grouped job node-24-0-floor. EXPECT_NODE_VERSION makes
   # the suite fail on a runtime that is not the release the capability names; the omit-dev install is `requires.install`.
   crewrig-module-type-node-24-0:
     desc: Run the crewrig-module-type-node-24-0 CI capability (pre-push mirror of the CI job)

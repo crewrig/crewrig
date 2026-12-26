@@ -60,7 +60,7 @@ describe("guard", () => {
   });
 });
 
-describe("projection seed (delta-02 ADDED 6)", () => {
+describe("projection seed (spec 0308)", () => {
   test("before any charged run the projection is the seed, not the per-run cap", () => {
     assert.equal(projectedCost(createLedger(1), 0.6, 0.113), 0.113);
     assert.equal(canStart(createLedger(0.7), 0.6, 0.113).ok, true);

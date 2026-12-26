@@ -61,13 +61,13 @@ function lines(...args: string[]): string {
   return `${rows.length}:${rows.sort().join(",")}`;
 }
 
-describe("usage attribution period rollup (delta-01)", () => {
+describe("usage attribution period rollup (spec 0209 R43-R46)", () => {
   before(() => {
     c = newCase();
     const cwd = realTmp("usage-attr-nogit-");
     const store = (f: string, extra: Record<string, string> = {}) => {
       const out = driver(c, ["submit", fixture(`${f}.json`)], { ATTR_CTX_CWD: cwd, ...extra });
-      assert.match(out.stdout, /"status":"stored"/, `delta-01 fixture ${f}: ${out.stdout}`);
+      assert.match(out.stdout, /"status":"stored"/, `spec 0209 fixture ${f}: ${out.stdout}`);
     };
     for (const f of [
       "d01-session-a-sc-1",

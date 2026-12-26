@@ -269,7 +269,7 @@ agent.
 ```yaml
 zero-offerings:
   ground: <string>       # R41 — why no offering is declared
-  condition: <string>    # R42 — what a later delta must establish
+  condition: <string>    # R42 — what a later amendment must establish
   grounds: [<entry>, …]
 
 observed-not-declared:
@@ -285,13 +285,11 @@ file is grounded, and is additive rather than checked.
 
 ## Domains (spec 0195, pinned literally)
 
-The checker pins these domains literally rather than deriving them by
-parsing `specs/0195-agent-capability-profile.md`: specs are append-only, so a
-delta that adds a rung ships as a **new file**, and a derived guard would keep
-passing while stale — a green that certifies nothing. **Obligation:** a
-future delta of spec 0195 that changes one of these domains SHALL be
-accompanied by an update to this block and to the identical block in
-`scripts/check-model-mappings.ts`.
+The checker pins these domains literally and does not parse
+`specs/0195-agent-capability-profile.md`, so an amendment of that spec changes
+no check by itself. **Obligation:** a future amendment of spec 0195 that changes
+one of these domains SHALL be accompanied by an update to this block and to the
+identical block in `scripts/lib/model-mappings/vocab.ts`.
 
 | Axis | Domain | Spec 0195 |
 |---|---|---|
@@ -395,7 +393,7 @@ spec 0195 domains above.
 
 **Residual, recorded rather than re-argued.** If a future reading holds R5 to
 bind irreducibly at node granularity, R5 and R36 conflict in a merged spec,
-and the fix is a spec 0197 delta — not a correction of this document, which
+and the fix is a spec 0197 amendment — not a correction of this document, which
 adopts the per-declaration reading because it is the only one that satisfies
 both requirements as written.
 

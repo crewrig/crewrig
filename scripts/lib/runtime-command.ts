@@ -1,4 +1,4 @@
-// runtime-command.ts — the form of a command that a message names (spec 0319 R11 b; spec 0315 delta-12 R51).
+// runtime-command.ts — the form of a command that a message names (spec 0319 R11 b; spec 0315 R51).
 // A version root that holds a Taskfile.yml is a checkout and keeps the task form; one without it is an archive and
 // names the launcher form, the only form that exists there. The archive root is `type: module`, so this file is
 // ESM like every other shipped module.

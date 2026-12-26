@@ -167,7 +167,7 @@ export async function main(input: MainInput): Promise<number> {
 
     const config = input.config ?? loadConfig(sourceDir, platform, io);
     validateCanonicalRepo(config);
-    // The marker's `package` is the framework's root package name (0316 R2; spec 0315 delta-03 R6): the
+    // The marker's `package` is the framework's root package name (0316 R2; spec 0315 R6): the
     // version root in a two-root run, never the temporary out root.
     const packageFile = joinRoot(platform, frameworkDir, "package.json");
     let packageName: string;

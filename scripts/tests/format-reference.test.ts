@@ -276,7 +276,7 @@ describe("R22 (b) the generator refuses a malformed source and returns nothing",
   });
 });
 
-describe("delta-01 R20 the reference states what build does not require", () => {
+describe("spec 0320 R20 the reference states what build does not require", () => {
   const stripped = SOURCE.replace(MARKER_COMMENT, "");
 
   test("the marker comments leave the visible text of the source as it was", () => {

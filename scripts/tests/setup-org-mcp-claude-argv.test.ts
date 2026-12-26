@@ -32,7 +32,7 @@ describe("orgMcpClaudeArgv", () => {
     ]);
   });
 
-  it("stdio without env and args; a null entry or one without a command is refused (spec 0315 delta-07 R35)", () => {
+  it("stdio without env and args; a null entry or one without a command is refused (spec 0315 R35)", () => {
     assert.deepEqual(orgMcpClaudeArgv("s", map('{"command":"c"}')), [
       "--scope",
       "user",

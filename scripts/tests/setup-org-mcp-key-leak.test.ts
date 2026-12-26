@@ -1,5 +1,5 @@
 // setup-org-mcp-key-leak.test.ts — a refused env or header key never reaches an output line whole, and bidirectional
-// controls of a key or a server name are written as \u and four lower-case hex digits (spec 0315 delta-09 R41, R44;
+// controls of a key or a server name are written as \u and four lower-case hex digits (spec 0315 R41, R44;
 // security review finding L1). A key such as `Authorization: Bearer <token>` is a secret typed into the wrong place:
 // the refusal names the member, the server, the key's position and length and at most its first four allowed
 // characters, never a whole token. Split from

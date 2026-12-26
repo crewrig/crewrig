@@ -1,5 +1,5 @@
 // windows-model-ci-tooling-parity.test.ts — the cross-system proof of check-ci-parity.ts (spec 0262
-// R23, delta-02 (h), delta-05 (j)). From PowerShell on Windows, the twin runs against the real
+// R23, R24 (h), (j)). From PowerShell on Windows, the twin runs against the real
 // repository (OK verdict) and against a scratch copy whose reference drifted (DRIFT findings,
 // status 1); off Windows it runs from the default shell so the file also passes in Linux CI.
 // Interpreters are resolved from the PARENT PATH before the child PATH is narrowed. Every fixture

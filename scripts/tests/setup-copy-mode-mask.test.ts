@@ -1,5 +1,5 @@
 // setup-copy-mode-mask.test.ts — a copy placed by `placeCopy` never carries a group or other write
-// bit (spec 0255 delta-04, requirement 34). The source mode is set with chmodSync, so the assertions
+// bit (spec 0255, requirement 34). The source mode is set with chmodSync, so the assertions
 // do not depend on the process umask. Everything happens in a temporary directory.
 
 import assert from "node:assert/strict";
@@ -27,7 +27,7 @@ function placed(sourceMode: number, isDir = false): { dest: string; source: stri
   return { dest, source };
 }
 
-describe("placeCopy mode mask (spec 0255 delta-04 R34)", { skip: SKIP }, () => {
+describe("placeCopy mode mask (spec 0255 R34)", { skip: SKIP }, () => {
   for (const [from, to] of [
     [0o666, 0o644],
     [0o755, 0o755],

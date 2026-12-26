@@ -253,7 +253,7 @@ describe("renderReport", () => {
   });
 });
 
-describe("S5 control gate (delta-03 ADDED 3)", () => {
+describe("S5 control gate", () => {
   test("holds at 4 of 5 passes, not at 3 of 5", () => {
     assert.equal(controlGate([P, P, P, P, F]).holds, true);
     assert.equal(controlGate([P, P, P, I, F]).holds, false);

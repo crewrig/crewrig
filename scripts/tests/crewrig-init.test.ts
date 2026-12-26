@@ -251,7 +251,7 @@ describe("R14: a usage error exits 2 and writes nothing", () => {
   });
 });
 
-/** Values that are no repository URL: R19's rejected-input table and the delta-01 shapes. */
+/** Values that are no repository URL: R19's rejected-input table and the shapes of R14 and R16. */
 const REJECTED_REPOSITORIES = [
   "ftp://h",
   "https://",

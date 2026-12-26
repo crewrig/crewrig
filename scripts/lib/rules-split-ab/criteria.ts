@@ -148,7 +148,7 @@ function pipeStage(stage: string): boolean {
 }
 
 /**
- * Whether a Bash command only reads (S1 recalibration, spec 0308 delta): an exact, closed set of
+ * Whether a Bash command only reads (S1 recalibration, spec 0308 R17): an exact, closed set of
  * display commands with closed flag sets, joined by `;`, `&&` or `||`. `2>&1` and `2>/dev/null` are
  * tolerated. A segment may pipe a read-only first command into stdin-only `head`, `tail`, `grep` or
  * `wc` stages (spec 0308, as amended); other redirection, substitution, background `&`, line break, glob or quote
@@ -252,7 +252,7 @@ function c4(t: ParsedTranscript): Verdict {
   return ok();
 }
 
-/** Obsidian MCP tools that change the vault (spec 0308 MODIFIED 1); reads are not writes. */
+/** Obsidian MCP tools that change the vault (spec 0308 R9(5)); reads are not writes. */
 const OBSIDIAN_WRITES = new Set([
   "obsidian_create_note",
   "obsidian_edit_note",

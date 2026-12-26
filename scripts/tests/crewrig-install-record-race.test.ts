@@ -1,6 +1,6 @@
 // crewrig-install-record-race.test.ts — the removal of a recorded placement never overwrites what someone put in its
 // place while it was set aside (issue #2276, finding S4 of the security pass of PR #2275, and S1 of the one on
-// PR #2280; spec 0315 delta-04 R25). The leftovers of an interrupted removal are in
+// PR #2280; spec 0315 R25). The leftovers of an interrupted removal are in
 // crewrig-install-record-leftovers.test.ts. The modules run in process against a throwaway HOME:
 //   - the `afterAside` seam acts between the rename and the second digest: a placement that changed and found
 //     something else at its path is never restored over it (outcome `aside`); one that changed with nothing in its

@@ -1,5 +1,5 @@
 // setup-tier-authored-security.test.ts — regression tests of the security pass of PR #2261 on the authored types of
-// an organization tier (spec 0315 delta-04 R17, R19; findings S1 to S4 and S6). Each finding is shown twice: the
+// an organization tier (spec 0315 R17, R19; findings S1 to S4 and S6). Each finding is shown twice: the
 // preflight refuses the entry before any write, and the install refuses it again before anything is spawned or merged.
 
 import assert from "node:assert/strict";

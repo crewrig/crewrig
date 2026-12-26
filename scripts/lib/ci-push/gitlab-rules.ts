@@ -1,5 +1,5 @@
 // gitlab-rules.ts — the closed evaluator of GitLab `rules:` for the R6 wiring test (spec 0309
-// delta-02 R6 (d), (e)): is a job of the generated `.gitlab-ci.yml` run, unfiltered, by a branch
+// R6 (d), (e)): is a job of the generated `.gitlab-ci.yml` run, unfiltered, by a branch
 // pipeline for a push to `main` or a `release/` branch with no open merge request.
 //
 // Usage: workflowCreatesPipeline(doc, vars), jobOnPush(doc, job, vars); both throw

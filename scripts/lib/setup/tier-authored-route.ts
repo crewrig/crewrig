@@ -1,5 +1,5 @@
 // tier-authored-route.ts — the destination of each authored type of an organization tier for each CLI (spec 0315
-// delta-04 R19, R26), read from the fork-mode manage descriptors. The installer (tier-authored.ts) and the install
+// R19, R26), read from the fork-mode manage descriptors. The installer (tier-authored.ts) and the install
 // record shapes (install-record-shapes.ts) both read it; it places nothing itself.
 
 import type { Cli } from "./context.ts";

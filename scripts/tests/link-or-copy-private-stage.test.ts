@@ -1,5 +1,5 @@
 // link-or-copy-private-stage.test.ts — `placeCopy` and the fallback copy of `linkOrCopy` build in a
-// private 0700 stage beside the destination, mask the tree, then swap it in (spec 0255 delta-05 R35,
+// private 0700 stage beside the destination, mask the tree, then swap it in (spec 0255 R35,
 // ticket #2282). Real temporary directories, run under `process.umask(0)` with 0666/0777 sources.
 
 import assert from "node:assert/strict";
@@ -119,7 +119,7 @@ const placers: Record<string, Placer> = {
 };
 
 for (const [name, place] of Object.entries(placers)) {
-  describe(`${name}: private stage (spec 0255 delta-05 R35)`, { skip: SKIP }, () => {
+  describe(`${name}: private stage (spec 0255 R35)`, { skip: SKIP }, () => {
     test("a 0666 file is masked inside a 0700 stage beside dest, before the swap, and lands 0644", () => {
       const src = srcFile();
       const dest = path.join(parent, "agent.md");

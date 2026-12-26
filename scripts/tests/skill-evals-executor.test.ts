@@ -492,7 +492,7 @@ test("R40, R42 end to end in session mode: the executor child of a real run hold
   }
 });
 
-test("skillsLoaded: Skill tool_use names are collected; text-only runs yield none; a probe request carries its own tools (delta-04 R45, R47, R48)", async () => {
+test("skillsLoaded: Skill tool_use names are collected; text-only runs yield none; a probe request carries its own tools (spec 0290 R45, R47, R48)", async () => {
   const dir = tmpDir();
   const log = path.join(dir, "log.json");
   const skillUse = (skill: string) => ({

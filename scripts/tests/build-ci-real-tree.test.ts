@@ -1,4 +1,4 @@
-// Replaces scripts/tests/test-build-ci.sh (group R: real-tree cases A-F2e, spec 0048 and deltas).
+// Replaces scripts/tests/test-build-ci.sh (group R: real-tree cases A-F2e, spec 0048).
 // The committed .gitlab-ci.yml is the contract's output; `--check` writes nothing, so it runs
 // on the checkout itself. js-yaml replaces the Bash `yq` reads.
 
@@ -56,10 +56,10 @@ describe("build-ci real tree (group R)", () => {
   });
 
   const build = jobText(outputText, "build");
-  it("B1: build job script carries the command (delta-01 R10)", () => {
+  it("B1: build job script carries the command (spec 0047 R10)", () => {
     assert.ok(build.includes("npm run build --workspaces --if-present"));
   });
-  it("B2: build runtime node@24 becomes image node:24 (delta-02 R12, #2494)", () => {
+  it("B2: build runtime node@24 becomes image node:24 (spec 0047 R12, #2494)", () => {
     assert.ok(build.includes("node:24"));
   });
   it("B3: build job has the merge-request rule (trigger mapping)", () => {

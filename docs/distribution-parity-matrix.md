@@ -31,7 +31,7 @@ Rules (R33):
   run against the release-branch head. A row whose evidence is missing is
   `open`.
 - An `excluded` row names its reason and is one of the eight rows of R34; the
-  list is closed and grows only by a delta-spec of spec 0288.
+  list is closed and grows only by an amendment of spec 0288.
 - An `open` row names its owning work package in `evidence`. A row with no
   mode-B check yet stays `open`; it is not flipped `covered` without one (R36).
 - A row is never deleted. A capability found missing is added as `open`.

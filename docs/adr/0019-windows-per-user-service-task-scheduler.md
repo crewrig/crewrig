@@ -80,8 +80,8 @@ in the code: a fallback needs a new decision.
   the launcher's own console window is not hidden by the action shape. Only the
   daemon child is started with no console window. Whether the launcher window
   shows on a desktop session is **unverified** until measured on one (the hosted
-  runner has none); a decision to hide it by another action shape needs a
-  delta-spec of spec 0252.
+  runner has none); a decision to hide it by another action shape needs an
+  amendment of spec 0252.
 - **Token file protection.** The bearer token file is protected by the
   user-profile ACL instead of mode 0600. The task definition carries no secret:
   the launcher reads the token itself.

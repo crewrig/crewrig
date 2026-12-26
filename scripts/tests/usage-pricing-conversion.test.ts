@@ -35,7 +35,7 @@ before(() => {
 after(() => co?.dispose());
 
 describe(
-  "Case 19 (delta-02): a failed conversion is labelled USD, tallied apart, re-attempted (R51-R54, R56)",
+  "Case 19 (spec 0209): a failed conversion is labelled USD, tallied apart, re-attempted (R51-R54, R56)",
   { skip: SKIP_POSIX },
   () => {
     let w: World;
@@ -169,7 +169,7 @@ describe(
       assert.ok(approx(r.byFidelity["session-cumulative"].sum, 0.0012));
     });
 
-    test("19g R52: a pre-delta stored failure (USD amount labelled EUR) is recomputed, not served, and converts", () => {
+    test("19g R52: a stored failure written before the R52 rule (USD amount labelled EUR) is recomputed, not served, and converts", () => {
       w.plantLegacy();
       const p = w.price("p1", "EUR");
       assert.ok(

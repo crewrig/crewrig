@@ -32,7 +32,7 @@ export const RESOLVE_DOCUMENTED: readonly Documented[] = [
   {
     id: "r2-reasoning-one-carrier",
     clause:
-      "spec 0291 delta-02 R34, reasoning item (supersedes the word 'additionally' of spec 0197 " +
+      "spec 0291 R34, reasoning item (supersedes the word 'additionally' of spec 0197 " +
       "R31 for reasoning): under a directed guard the twin carries the reasoning on the " +
       "frontmatter `effort:` alone, the frozen shell also writes 'Give its work <rung> " +
       "reasoning effort.' into the guidance prose",

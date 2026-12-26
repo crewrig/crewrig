@@ -102,7 +102,7 @@ const CLASSES: Classification[] = [
   { class: "unrecognised", reason: "non-strict" },
 ];
 
-describe("warning texts (R5 as amended by delta-01)", () => {
+describe("warning texts (spec 0246 R5, as amended)", () => {
   for (const cli of CLIS) {
     test(`${cli}: each class names the CLI and its one repair, within 600 bytes`, () => {
       const w = (c: Classification, serving = true): string | null =>

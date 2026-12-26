@@ -1,5 +1,5 @@
 // manage-mcp-neutral.test.ts — fork mode reads a tier `mcp-servers/<name>.json` as one neutral server (spec 0315
-// delta-07 R33, R34, R35, R37): a member outside the vocabulary never reaches a CLI and is named in one warning, a
+// R33, R34, R35, R37): a member outside the vocabulary never reaches a CLI and is named in one warning, a
 // server with no endpoint is refused with an `Error:` line (siblings still installed, status 1), a native remote
 // shape is refused with its neutral replacement named, a remote declaration registers on Claude Code, and the type
 // `themes` stays verbatim. Real files in a scratch repository and HOME; `claude` is a stand-in behind the spawn seam.

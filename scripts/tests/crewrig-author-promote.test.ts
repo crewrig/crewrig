@@ -639,7 +639,7 @@ describe("R15 (a): the source", () => {
   });
 });
 
-describe("R15 (a): no link, on the path or inside the component (0315 delta-04 R16)", () => {
+describe("R15 (a): no link, on the path or inside the component (0315 R16)", () => {
   /** Move `rel` out of the organization directory into `outside` and put a link to it in its place. */
   function relink(org: string, outside: string, rel: string): string {
     const here = path.join(org, ...rel.split("/"));

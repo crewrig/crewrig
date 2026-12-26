@@ -79,7 +79,7 @@ export interface Determination {
 const IMPL_BRANCH = /^(?:feat|fix|refactor|perf|chore)\/(\d{4})-/;
 const SYNC_BRANCH = /^chore\/\d{4}-sync-main/;
 
-/** The `<NNNN>` of an implementation-form branch (spec 0168 R2 / 0109 delta-04 R20), else `undefined`. */
+/** The `<NNNN>` of an implementation-form branch (spec 0168 R2 / 0109 R20), else `undefined`. */
 export function implBranchNumber(head: string): string | undefined {
   return IMPL_BRANCH.exec(head)?.[1];
 }

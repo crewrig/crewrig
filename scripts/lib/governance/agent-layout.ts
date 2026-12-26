@@ -68,7 +68,7 @@ const TREES: readonly TreeSpec[] = [
     tree: ".agents/agents",
     footer: [
       "The compiled Antigravity agent tree must hold only regular files named",
-      "<name>.md directly inside .agents/agents/ (spec 0053 delta-01 requirements 11, 17).",
+      "<name>.md directly inside .agents/agents/ (spec 0053 requirements 11, 17).",
     ],
   },
 ];

@@ -1,4 +1,4 @@
-// crewrig-env.test.ts — the environment of `build`, `setup` and `update` (spec 0315 R12; delta-01 R12, R14; plan
+// crewrig-env.test.ts — the environment of `build`, `setup` and `update` (spec 0315 R12, R14; plan
 // v3-F1, v3-F2). env.ts strips three classes of variables and passes the closed allowlist of six; the oracle
 // (lib/env-classes.ts) is written from the spec, so a strip that drifts in either direction fails here.
 //
@@ -48,7 +48,7 @@ const valueNamed = (env: Record<string, string | undefined>, name: string): stri
 const stripped = (root: string): Record<string, string> =>
   Object.fromEntries(STRIPPED_NAMES.map((name) => [name, path.join(root, `value-of-${name}`)]));
 
-describe("delta-01 R12: exactly the six allowlisted values and the launcher variable survive", () => {
+describe("R12: exactly the six allowlisted values and the launcher variable survive", () => {
   test("a process that imported env.ts holds the six, the launcher variable and everything unrelated, and no other name of the classes", () => {
     const rig = rigs.make();
     const six = SIX(path.join(rig.root, "palace"));
@@ -190,7 +190,7 @@ describe("delta-01 R12: exactly the six allowlisted values and the launcher vari
   });
 });
 
-describe("delta-01 R14: an allowlisted setting reaches what setup writes, and the run-time readers agree", () => {
+describe("R14: an allowlisted setting reaches what setup writes, and the run-time readers agree", () => {
   test("the daemon launcher setup installs carries the six values, and a hook and the Chroma wrapper resolve the same endpoint", () => {
     const rig = rigs.make();
     const palace = path.join(rig.root, "palace");
@@ -259,7 +259,7 @@ describe("delta-01 R14: an allowlisted setting reaches what setup writes, and th
   });
 });
 
-describe("delta-01 R12: test seams have no effect", () => {
+describe("R12: test seams have no effect", () => {
   test("MEMPALACE_MCP_EVICT_CMD never fires: the marker does not appear, and the variable is gone from the process", () => {
     const rig = rigs.make();
     const marker = path.join(rig.root, "evicted");

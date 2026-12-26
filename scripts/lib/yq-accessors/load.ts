@@ -31,7 +31,7 @@
 // Multi-document input is rejected deliberately (req 24 d); duplicate keys and tags
 // js-yaml does not know surface as typed errors.
 //
-// Where js-yaml comes from (spec 0315 delta-05 R29). A release archive has no node_modules: it loads the vendored
+// Where js-yaml comes from (spec 0315 R29). A release archive has no node_modules: it loads the vendored
 // build of its version root, the one `build` and `setup` load too. A checkout keeps the installed package, as before.
 
 import fs from "node:fs";
@@ -55,7 +55,7 @@ interface JsYaml {
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const VENDORED_YAML = path.join(ROOT, "dist", "vendor", "js-yaml", "js-yaml.mjs");
 // A checkout keeps its node_modules and loads the installed js-yaml, as before. A release archive has none: it loads
-// its vendored build and nothing else, so no ancestor directory can supply another copy (spec 0315 delta-05 R29).
+// its vendored build and nothing else, so no ancestor directory can supply another copy (spec 0315 R29).
 const inArchive = !fs.existsSync(path.join(ROOT, "node_modules"));
 if (inArchive && !fs.existsSync(VENDORED_YAML))
   throw new Error(
