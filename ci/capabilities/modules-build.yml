@@ -218,6 +218,7 @@ capabilities:
       - "scripts/lib/ci-pre-push/run.ts" # gap
       - "scripts/lib/create-extension/args.ts" # gap
       - "scripts/lib/framework-release/archive.ts" # gap
+      - "scripts/lib/framework-release/component-index.ts" # gap
       - "scripts/lib/framework-release/extensions.ts" # gap
       - "scripts/lib/framework-release/git.ts" # gap
       - "scripts/lib/framework-release/manifest.ts" # gap

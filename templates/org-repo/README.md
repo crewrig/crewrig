@@ -10,6 +10,9 @@ launcher `crewrig`, which fetches the CrewRig version named by `crewrig.pin.json
 everybody in the organization uses the same version. Its address is
 `<repository URL>`.
 
+What `setup` installs on your machine is listed in `CREWRIG-COMPONENTS.md`, at the root of
+this repository: see [The component list](#the-component-list).
+
 ## Use it on your machine
 
 ### Prerequisites
@@ -208,10 +211,12 @@ Follow the steps below.
 1. Create a branch.
 2. Add the component under `artifacts/org/skills/<name>/` or
    `artifacts/org/agents/<name>/`.
-3. Run `node crewrig build`, then `node crewrig author check`, and fix what they report.
-   They name the file that fails. Look at the result in `dist/`.
-4. Commit and push the branch.
-5. Open a pull request in this repository, as for any other change.
+3. Run `node crewrig build`, then `node crewrig components`, which refreshes
+   [the component list](#the-component-list).
+4. Run `node crewrig author check`, and fix what `build` and `author check` report. They
+   name the file that fails. Look at the result in `dist/`.
+5. Commit and push the branch.
+6. Open a pull request in this repository, as for any other change.
 
 Once the pull request is merged, everybody receives the component with
 `node crewrig update --cli <name>`.
@@ -249,7 +254,8 @@ else uses it.
    [Create the feedback labels](#create-the-feedback-labels).
 
 `init` creates `config/`, `artifacts/org/skills/`, `artifacts/org/agents/`,
-`artifacts/community/hooks/`, `crewrig.config.toml` and at most one pipeline file. It
+`artifacts/community/hooks/`, `CREWRIG-COMPONENTS.md`, `crewrig.config.toml` and at most one
+pipeline file. It
 refuses, with exit code 1 and nothing written, when `crewrig.config.toml` already exists
 or when the directory holds a file or directory the template does not provide. Without
 `--feedback-repo` and without a usable `origin`, it exits with code 2 and writes nothing.
@@ -363,6 +369,26 @@ node ~/.claude/skills/harness-curator/scripts/schedule-curator.ts --frequency we
 node ~/.claude/skills/harness-curator/scripts/schedule-curator.ts --frequency weekly --hour 9
 node ~/.claude/skills/harness-curator/scripts/schedule-curator.ts --uninstall
 ```
+
+### The component list
+
+`CREWRIG-COMPONENTS.md` lists every skill, command, agent, rule, hook and MCP server that
+`setup` can install from the pinned version and from this repository, for each AI CLI. It
+gives the version of each one that declares a version, says whether it is installed by
+default, conditionally or on request, and links each CrewRig component to its source on
+GitHub, also when you use a mirror. It also names the CrewRig role and lifecycle skills and
+agents that organizations do not receive.
+
+The file is generated: do not edit it. Refresh it and commit it after a change of pin or of
+an organization component:
+
+```sh
+node crewrig components
+```
+
+`node crewrig author check`, which the CI pipeline runs, fails when the file does not match.
+A repository without the file only gets a notice; run the command once to adopt it. After a
+change of pin, the diff of the file shows what was added, removed or updated.
 
 ### Add skills and agents
 
@@ -479,6 +505,12 @@ Dependabot is not covered: it reads fixed file formats, and this file is not one
 }
 ```
 
+Renovate changes the pin only, so `author check` fails on its pull request until the
+[component list](#the-component-list) is refreshed. Check out its branch, run
+`node crewrig components`, commit and push. Renovate then
+[stops updating that branch](https://docs.renovatebot.com/updating-rebasing/): merge it, or
+close it under another title so that Renovate opens a new one.
+
 Review its pull request as you review a change made by hand: compare `version` and `sha256`
 with the digest of the asset on the
 [release page](https://github.com/crewrig/crewrig/releases), then merge. Do not enable
@@ -506,7 +538,7 @@ automatic merging for this file: that check is what protects you from a wrong di
 
 `node crewrig <command> [arguments...]` runs the pinned CrewRig version in your working
 directory with your arguments unchanged and returns its exit code. The commands are
-`init`, `build`, `setup`, `update` and the optional `author` commands, and the `usage price` form of the `usage` family
+`init`, `build`, `setup`, `update`, `components` and the optional `author` commands, and the `usage price` form of the `usage` family
 that reads this directory; any other command exits with code 2, except the families `usage`, `mempalace`, `history`,
 `machine` and the internal `extension` family described in "Install an extension".
 
@@ -516,10 +548,11 @@ that reads this directory; any other command exits with code 2, except the famil
 | `build` | `--org-dir <path>` |
 | `setup` | `--cli <claude\|gemini\|copilot\|antigravity>` (required), `--org-dir <path>`, `--answer <id>=<value>` (repeatable) |
 | `update` | the same as `setup` |
+| `components` | `--org-dir <path>`, at most once |
 | `usage price` | `--org-dir <path>`, at most once; the working directory when absent |
 
 `--org-dir` names the organization repository when you run the command from another
-directory. Once started, `build`, `setup` and `update` exit with 0 (success), 1 (failure) or 2 (usage
+directory. Once started, `build`, `setup`, `update` and `components` exit with 0 (success), 1 (failure) or 2 (usage
 error: unknown option, missing or unknown `--cli`).
 
 ### Authoring commands (optional)

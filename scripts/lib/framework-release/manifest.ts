@@ -68,7 +68,8 @@ export interface ShippedFile {
   readonly mode: number;
 }
 
-function trackedFiles(root: string): Set<string> {
+/** The repository paths git tracks (the index), the set a shipped file must belong to. */
+export function trackedFiles(root: string): Set<string> {
   return new Set(
     gitText(root, ["ls-files", "-z", "--cached"])
       .split("\0")

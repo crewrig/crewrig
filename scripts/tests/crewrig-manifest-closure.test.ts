@@ -20,7 +20,13 @@ import {
   walkClosure,
 } from "./lib/closure-walk.ts";
 import { classifyEnvName } from "./lib/env-classes.ts";
-import { PIPELINES, assertScaffold, runInit, templateOnlyDir } from "./lib/init-scaffold.ts";
+import {
+  INIT_VERSION,
+  PIPELINES,
+  assertScaffold,
+  runInit,
+  templateOnlyDir,
+} from "./lib/init-scaffold.ts";
 import {
   REPO,
   manifestArchive,
@@ -38,7 +44,8 @@ const FEEDBACK = "https://github.com/acme/crewrig-config";
 let archive: Archive;
 
 before(() => {
-  archive = manifestArchive();
+  // The version of the pin of the directories that init runs in (spec 0331 R6).
+  archive = manifestArchive(INIT_VERSION);
 });
 
 /** Extract the archive into a fresh directory (or `into`); returns the root and the archive's paths. */

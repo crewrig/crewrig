@@ -1,10 +1,13 @@
 // scaffold.ts — `crewrig init`: the scaffold of the organization config repository (spec 0314 R14-R17,
 // R20, R21). Both refusals (exit 1) and the feedback-repository check (exit 2) are decided before anything is
-// written. The scaffold is planned from the pinned version, then written with crewrig.config.toml last;
-// a failure after the first write removes what this run created and exits 1.
+// written. The scaffold is planned from the pinned version, then written; the components list is computed from
+// the scaffold and written before crewrig.config.toml, which stays last (spec 0331 R13). A failure after the first
+// write removes what this run created and exits 1.
 
 import fs from "node:fs";
 import path from "node:path";
+import { COMPONENTS_FILE } from "./components/index-file.ts";
+import type { ListResult } from "./components/list.ts";
 import { type Forge, detectForge } from "./forge.ts";
 import { feedbackRepository } from "./origin.ts";
 import { renderConfig } from "./toml.ts";
@@ -40,6 +43,9 @@ export interface InitRequest {
   origin: () => Promise<string | undefined>;
   /** The GitLab hosts that CREWRIG_GITLAB_HOSTS lists, parsed once by the entry (spec 0314 R14, R21). */
   gitlabHosts: ReadonlySet<string>;
+  /** The environment and the platform of the run, which the components list is computed with (spec 0331 R13). */
+  env: NodeJS.ProcessEnv;
+  platform: NodeJS.Platform;
 }
 
 type Step =
@@ -141,8 +147,16 @@ function rollback(created: string[]): string[] {
   return left;
 }
 
-/** Write the steps, then the configuration; a failure rolls the run back (spec 0314 R20). */
-function write(cwd: string, steps: Step[], config: string): number {
+/**
+ * Write the steps, then the components list, which reads the scaffold just written (spec 0331 R13), then the
+ * configuration; a failure rolls the run back (spec 0314 R20). The list's problems stop the run and name the file.
+ */
+async function write(
+  cwd: string,
+  steps: Step[],
+  config: string,
+  listing: () => Promise<ListResult>,
+): Promise<number> {
   const created: string[] = [];
   try {
     for (const step of steps) {
@@ -153,6 +167,11 @@ function write(cwd: string, steps: Step[], config: string): number {
       else if (step.kind === "copy") fs.copyFileSync(step.from, target, fs.constants.COPYFILE_EXCL);
       else fs.writeFileSync(target, "", { flag: "wx" });
     }
+    const result = await listing();
+    if (!result.ok) throw new Error(result.problems.join("\n"));
+    const listTarget = path.join(cwd, COMPONENTS_FILE);
+    created.push(listTarget);
+    fs.writeFileSync(listTarget, result.text, { flag: "wx" });
     const configTarget = path.join(cwd, CONFIG_FILE);
     created.push(configTarget);
     fs.writeFileSync(configTarget, config, { flag: "wx" });
@@ -220,7 +239,16 @@ export async function runInit(request: InitRequest): Promise<number> {
     );
     return 1;
   }
-  const code = write(request.cwd, steps, renderConfig(feedback, request.gitlabHosts));
+  // Loaded here, not at start-up: only `init` and `components` need the list (spec 0331 R13).
+  const { computeList } = await import("./components/list.ts");
+  const code = await write(request.cwd, steps, renderConfig(feedback, request.gitlabHosts), () =>
+    computeList({
+      versionRoot: request.templateRoot,
+      orgDir: request.cwd,
+      env: request.env,
+      platform: request.platform,
+    }),
+  );
   if (code === 0) console.log(pipelineNote(pipeline, request.ci === undefined));
   return code;
 }

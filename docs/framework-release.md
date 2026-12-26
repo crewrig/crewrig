@@ -42,6 +42,11 @@ git-ignored output of `build-components`). A mapped line `<archive-path> <- <sou
 another archive path (the archive-root `package.json` of spec 0315 R11 is the one such entry); two lines that give one
 archive path from different sources fail the build.
 
+The build also stages `dist/reference/framework-components.json`, listed in the manifest: the exact version of the
+release, and the type, name, source path and `shipped` flag of every skill, agent and command of `artifacts/core` and
+`artifacts/library`; the flag says whether organizations receive the component. `node crewrig components` reads it,
+because the archive does not ship those sources (spec 0331 R6, R7).
+
 The version lives in one place, `version` in the root `package.json`. A tag whose `X.Y.Z` differs from the declared
 version fails its job before any release exists.
 

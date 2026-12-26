@@ -8,7 +8,7 @@ metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "1.0.0"
+    version: "1.1.0"
 ---
 
 # Organization authoring
@@ -53,7 +53,10 @@ the component matches the version that the colleague runs.
    - A line that says a hook cannot be wired on a CLI is not a failure. Report that line as it is, name the CLIs on which
      the hook does not run, as the hook events section of the format says, and then the hook may be presented as done.
    - A build that exits 0 with no line naming the component's file is the only success.
+   - After a success, run `node crewrig components` so that the component list, `CREWRIG-COMPONENTS.md`, names the
+     component. Commit the file with the component: `author check` fails on an outdated list. If the launcher refuses
+     `components` as an unknown command, the pinned version has no list: skip this.
 
 7. **Promote, when asked.** To move a skill, an agent or a command from the sandbox tier (the community tier) to the
    organization after review, run `node crewrig author promote <type> <name>`. Then run the check of step 5 and the build
-   of step 6 again. Promotion does not cover a hook.
+   of step 6 again, which refreshes the component list. Promotion does not cover a hook.

@@ -20,10 +20,20 @@ import { installDir, isRealDirectory, placeMasked } from "./files.ts";
 import type { FilesCtx } from "./files.ts";
 import { skipLinkedDir } from "./home-link-guard.ts";
 import type { PromptSession } from "./prompt.ts";
-import { withoutRetiredAgents } from "./retired-agents.ts";
 import { installAuthoredTypes, tierDefinesComponent } from "./tier-authored.ts";
 import { ensureTierBuilt, isDirectory, stagingGate, stagingRoot } from "./tier-build.ts";
 import type { BuildCtx, TierBuildDeps } from "./tier-build.ts";
+import {
+  OVERLAY_TIERS,
+  compiledAgents,
+  compiledSkills,
+  isFile,
+  overlayOptions,
+  yesFirst,
+} from "./tier-placements.ts";
+
+// The overlay tiers stay importable from here: the declarations test helper reads them from this module.
+export { OVERLAY_TIERS } from "./tier-placements.ts";
 
 /** What the tier install reads from the run; `placements` collects the organization placements (spec 0315 R25). */
 export type TierCtx = FilesCtx &
@@ -32,29 +42,6 @@ export type TierCtx = FilesCtx &
 
 /** The Claude, Gemini and Copilot installers; Antigravity has its own (antigravity-tier.ts). */
 export type TierCli = Exclude<Cli, "antigravity">;
-
-/** The overlay tiers, in the order they are offered. */
-export const OVERLAY_TIERS: readonly string[] = ["community", "org"];
-
-/** Names under `dir` the shell's `*` glob matches (no hidden names), in code-unit order. */
-export function globNames(dir: string): string[] {
-  try {
-    return fs
-      .readdirSync(dir)
-      .filter((name) => !name.startsWith("."))
-      .sort();
-  } catch {
-    return [];
-  }
-}
-
-function isFile(candidate: string): boolean {
-  try {
-    return fs.statSync(candidate).isFile();
-  } catch {
-    return false;
-  }
-}
 
 /** `rm -rf dest; cp -R src dest` for one skill directory, the copy masked (spec 0255 R35). */
 function replaceDirectory(src: string, dest: string): void {
@@ -99,8 +86,7 @@ function installSkillsAndAgents(ctx: TierCtx, cli: "claude" | "gemini", tier: st
   const skillsHome = path.join(homeDir, "skills");
   if (isDirectory(skillsStaging) && !skipLinkedDir(ctx, skillsHome)) {
     fs.mkdirSync(skillsHome, { recursive: true });
-    for (const name of globNames(skillsStaging)) {
-      if (!isDirectory(path.join(skillsStaging, name))) continue;
+    for (const name of compiledSkills(skillsStaging, cli)) {
       replaceDirectory(path.join(skillsStaging, name), path.join(skillsHome, name));
       noteTierPlacement(ctx, tier, "skill", name, path.join(skillsHome, name));
       ctx.io.out(`  Installed skill: ${tier}/${name} -> ${tilde}/skills/${name}`);
@@ -119,8 +105,7 @@ function installAgents(
 ): void {
   if (!isDirectory(agentsStaging) || skipLinkedDir(ctx, agentsHome)) return;
   fs.mkdirSync(agentsHome, { recursive: true });
-  for (const file of withoutRetiredAgents(tier, globNames(agentsStaging))) {
-    if (!file.endsWith(".md") || !isFile(path.join(agentsStaging, file))) continue;
+  for (const file of compiledAgents(agentsStaging, tier, isFile)) {
     const dest = path.join(agentsHome, file);
     if (cli === "claude" && isDirectory(path.join(agentsHome, file.slice(0, -3)))) {
       fs.rmSync(path.join(agentsHome, file.slice(0, -3)), {
@@ -158,9 +143,7 @@ function installCopilotSkillsAndAgents(ctx: TierCtx, tier: string): void {
   const skillsHome = path.join(ctx.home, ".copilot", "skills");
   if (isDirectory(skillsStaging) && !skipLinkedDir(ctx, skillsHome)) {
     fs.mkdirSync(skillsHome, { recursive: true });
-    for (const name of globNames(skillsStaging)) {
-      if (!isDirectory(path.join(skillsStaging, name))) continue;
-      if (!isFile(path.join(skillsStaging, name, "SKILL.md"))) continue;
+    for (const name of compiledSkills(skillsStaging, "copilot")) {
       // The whole skill directory (scripts/, references/, assets/), read and execute bits kept, group
       // and other write bits dropped; a prior install is replaced, so a file removed from the source
       // does not linger (issue #1850).
@@ -187,14 +170,6 @@ export function installTierToHome(options: InstallTierOptions): void {
   const { ctx, cli, tier } = options;
   if (cli === "copilot") installCopilotSkillsAndAgents(ctx, tier);
   else installSkillsAndAgents(ctx, cli, tier);
-}
-
-/**
- * Whether the overlay question of `tier` takes `yes` first: the organization's tier of a two-root run (spec 0315 R6,
- * issue #2392). The header and the options both read it, so they cannot disagree.
- */
-function yesFirst(ctx: Pick<TierCtx, "org">, tier: string): boolean {
-  return ctx.org !== undefined && tier === "org";
 }
 
 /**
@@ -256,7 +231,7 @@ export async function runOverlayTiers(options: OverlayOptions): Promise<void> {
     const answer = await session.choose({
       id: `overlay.${tier}`,
       header: overlayHeader(ctx, cli, tier),
-      options: yesFirst(ctx, tier) ? ["yes", "no"] : ["no", "yes"],
+      options: overlayOptions(ctx, tier),
       cancel: "abort",
     });
     ctx.placements?.tierAnswers.set(tier, answer === "yes");

@@ -49,7 +49,7 @@ const PAIRED_TYPE: Readonly<Partial<Record<ComponentType, ComponentType>>> = {
 };
 const NEXT_STEPS = [
   "Next steps:",
-  "  1. Run `node crewrig build`.",
+  "  1. Run `node crewrig build`, then `node crewrig components`, which writes or refreshes CREWRIG-COMPONENTS.md.",
   "  2. Commit the move for review.",
   "  3. Run `node crewrig setup --cli <cli>` again, with <cli> one of claude, gemini, copilot or antigravity: its install record removes the sandbox placement and installs the organization one.",
 ];

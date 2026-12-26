@@ -191,6 +191,7 @@ capabilities:
       - "scripts/lib/setup/tier-build.ts" # gap
       - "scripts/lib/setup/tier-install.ts" # gap
       - "scripts/lib/setup/tier-operator-warning.ts" # gap
+      - "scripts/lib/setup/tier-placements.ts" # gap
       - "scripts/lib/setup/tier-preflight.ts" # gap
       - "scripts/lib/usage-capture/index.js" # gap
       - "scripts/tests/lib/claude-add-argv.ts" # gap

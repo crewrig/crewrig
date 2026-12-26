@@ -10,7 +10,11 @@
 // Pure: no I/O (the file edits live in scripts/session-check-hooks.ts).
 
 import path from "node:path";
-import type { Cli } from "./mempalace-registration.ts";
+import {
+  ANTIGRAVITY_SESSION_CHECK,
+  SESSION_CHECK_CHANNELS,
+  type Cli,
+} from "./mempalace-registration.ts";
 
 /** Gemini hook name and Antigravity named-hook key of the check. */
 export const HOOK_NAME = "crewrig-mempalace-session-check";
@@ -238,4 +242,19 @@ export function addEntry(cli: Cli, doc: Obj, command: string): Obj {
   const next: Obj = { ...base, hooks };
   if (cli === "copilot" && !("version" in next)) return { version: 1, ...next };
   return next;
+}
+
+/**
+ * Why the check must not be registered for `cli` on `platform`, or null (spec 0246 R7, R8, R11). Pure, so the component
+ * list (spec 0331 R4) can evaluate each operating system whatever the machine it runs on.
+ */
+export function exclusion(cli: Cli, platform: string): string | null {
+  if (platform !== "darwin" && platform !== "linux") return `unsupported platform ${platform}`;
+  if (cli === "antigravity") {
+    return ANTIGRAVITY_SESSION_CHECK.registered
+      ? null
+      : "not registered on Antigravity CLI (evidence fallback)";
+  }
+  const channels = SESSION_CHECK_CHANNELS[cli];
+  return channels.user === null && channels.model === null ? `no output channel on ${cli}` : null;
 }

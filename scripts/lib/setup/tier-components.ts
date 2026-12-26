@@ -16,6 +16,7 @@ import { frontmatterOfText } from "../render-command.ts";
 import { createYamlText, toYamlLib } from "../yaml-text.ts";
 import { foldKey, sourceKey } from "./install-record.ts";
 import { ORGANIZATION_TIERS } from "./org-roots.ts";
+import { isFile } from "./tier-placements.ts";
 import { DISTRIBUTION_SKILLS } from "./steps-distribution.ts";
 
 /** One compiled component: what it installs as (`kind`, `name`) and its source, relative to the root it was read in. */
@@ -47,17 +48,23 @@ function nameOf(yaml: ReturnType<typeof createYamlText>, file: string): string |
   }
 }
 
-/**
- * The skills (`skills/<dir>/SKILL.md`, and `commands/<file>.md`, which compile as skills) and agents
- * (`agents/<dir>/AGENT.md`) of `artifacts/<tier>/` under `root`, read with the vendored js-yaml namespace `yamlNs`.
- */
-export function tierComponents(root: string, tier: string, yamlNs: unknown): TierComponent[] {
-  const yaml = createYamlText(toYamlLib(yamlNs));
+/** The components of one tier that were read, and the declaring files that exist but whose name cannot be read. */
+interface TierScan {
+  readonly components: TierComponent[];
+  /** Each declaring file, relative to the root, that exists and has no readable front-matter name. */
+  readonly unreadable: string[];
+}
+
+/** Scan `artifacts/<tier>/` under `root`: every skill, command and agent entry, read as the compile reads it. */
+function scanTier(root: string, tier: string, yaml: ReturnType<typeof createYamlText>): TierScan {
   const base = `artifacts/${tier}`;
-  const found: TierComponent[] = [];
+  const components: TierComponent[] = [];
+  const unreadable: string[] = [];
   const add = (kind: TierComponent["kind"], source: string, file: string): void => {
-    const name = nameOf(yaml, path.join(root, ...source.split("/"), file));
-    if (name !== undefined) found.push({ kind, name, source });
+    const declaring = path.join(root, ...source.split("/"), file);
+    const name = nameOf(yaml, declaring);
+    if (name !== undefined) components.push({ kind, name, source });
+    else if (isFile(declaring)) unreadable.push(file === "" ? source : `${source}/${file}`);
   };
   for (const dir of entriesOf(path.join(root, base, "skills")))
     add("skill", `${base}/skills/${dir}`, "SKILL.md");
@@ -65,7 +72,30 @@ export function tierComponents(root: string, tier: string, yamlNs: unknown): Tie
     if (file.endsWith(".md")) add("skill", `${base}/commands/${file}`, "");
   for (const dir of entriesOf(path.join(root, base, "agents")))
     add("agent", `${base}/agents/${dir}`, "AGENT.md");
-  return found;
+  return { components, unreadable };
+}
+
+/**
+ * The skills (`skills/<dir>/SKILL.md`, and `commands/<file>.md`, which compile as skills) and agents
+ * (`agents/<dir>/AGENT.md`) of `artifacts/<tier>/` under `root`, read with the vendored js-yaml namespace `yamlNs`.
+ */
+export function tierComponents(root: string, tier: string, yamlNs: unknown): TierComponent[] {
+  return scanTier(root, tier, createYamlText(toYamlLib(yamlNs))).components;
+}
+
+/**
+ * The problems of the organization components whose declaring file exists but whose front-matter name cannot be read
+ * (spec 0331 R12). `build`, `setup` and `author check` skip such a source (tierComponents is unchanged); only the component
+ * list refuses it. An entry that holds no declaring file is not a component, so it is not reported.
+ */
+export function unreadableSourceProblems(orgDir: string, yamlNs: unknown): string[] {
+  const yaml = createYamlText(toYamlLib(yamlNs));
+  return ORGANIZATION_TIERS.flatMap((tier) =>
+    scanTier(orgDir, tier, yaml).unreadable.map(
+      (rel) =>
+        `${rel}: no readable name in its front matter, so the component list cannot name it; give it a name or remove the entry`,
+    ),
+  );
 }
 
 /** Every organization component of both tiers, keyed by `sourceKey`, to its source in the organization directory. */

@@ -28,6 +28,9 @@ dist/extensions
 # The organization format reference, generated from artifacts/FORMAT.md by the framework compile (spec 0320 R4).
 dist/reference/organization-format.md
 
+# The component index of this release, written by build-main before the manifest is resolved (spec 0331 R6, R7).
+dist/reference/framework-components.json
+
 # The sources of the `library` tier (spec 0315 R22, R27): a two-root `setup` recompiles the tier from them
 # with the organization mapping when that mapping declares something. They hold none of the role and lifecycle skills
 # and agents that spec 0288 R34 excludes.

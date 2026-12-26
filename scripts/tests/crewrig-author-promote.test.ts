@@ -167,7 +167,10 @@ const escapeRe = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "
 /** The three next steps, and no `task` target, no path of the CrewRig repository. */
 function assertNextSteps(out: string): void {
   assert.match(out, /Next steps:/);
-  assert.match(out, /1\. Run `node crewrig build`\./);
+  assert.match(
+    out,
+    /1\. Run `node crewrig build`, then `node crewrig components`, which writes or refreshes/,
+  );
   assert.match(out, /2\. Commit the move for review\./);
   assert.match(
     out,

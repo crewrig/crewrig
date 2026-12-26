@@ -157,16 +157,38 @@ function inspectAll(request: PreflightRequest) {
   };
 }
 
+/** What the preflight found, before anything is printed (spec 0331 R12: the component list reads it and prints nothing). */
+export interface PreflightFindings {
+  /** The `rel` of each absent overlay, in the order the preflight checks them. */
+  readonly absent: readonly string[];
+  /** The warnings, each one line of standard output, already escaped where they are built. */
+  readonly warnings: readonly string[];
+  /** The malformed reasons, one line each, before the command prefix and escaping that the printed line gets. */
+  readonly problems: readonly string[];
+}
+
+/**
+ * The findings of the preflight of `request`, without printing. An unexpected read failure is raised to the caller.
+ */
+export function preflightFindings(request: PreflightRequest): PreflightFindings {
+  const inspected = inspectAll(request);
+  return {
+    absent: inspected.results.filter((result) => result.absent).map((result) => result.rel),
+    warnings: inspected.warnings,
+    problems: [...inspected.links, ...inspected.results.flatMap((result) => result.problems)],
+  };
+}
+
 /**
  * Check every organization overlay before a command writes anything (spec 0315 R17). Prints the absent line on
  * standard output, the malformed reasons on standard error, and returns 0 when nothing is malformed, else 1.
  * It never throws: an unexpected failure is reported as a malformed overlay.
  */
 export function preflightOrganization(request: PreflightRequest): number {
-  const { orgDir, command, io } = request;
-  let inspected: ReturnType<typeof inspectAll>;
+  const { command, io } = request;
+  let found: PreflightFindings;
   try {
-    inspected = inspectAll(request);
+    found = preflightFindings(request);
   } catch (error) {
     io.err(
       escapeControl(
@@ -175,19 +197,17 @@ export function preflightOrganization(request: PreflightRequest): number {
     );
     return 1;
   }
-  const absent = inspected.results.filter((result) => result.absent).map((result) => result.rel);
-  if (absent.length > 0)
+  if (found.absent.length > 0)
     io.out(
       escapeControl(
-        `crewrig ${command}: absent organization overlays, nothing is deployed for them: ${absent.join(", ")}.`,
+        `crewrig ${command}: absent organization overlays, nothing is deployed for them: ${found.absent.join(", ")}.`,
       ),
     );
   // Each warning is escaped where it is built (droppedOrgMcpWarning): it names a member, never its value (spec 0315 R34).
-  for (const warning of inspected.warnings) io.out(warning);
-  const problems = [...inspected.links, ...inspected.results.flatMap((result) => result.problems)];
+  for (const warning of found.warnings) io.out(warning);
   // Every line carries organization-supplied text (a key, a file name, a checker message), so each is escaped (spec 0250 R35).
-  for (const problem of problems) io.err(escapeControl(`crewrig ${command}: ${problem}`));
-  if (problems.length > 0) {
+  for (const problem of found.problems) io.err(escapeControl(`crewrig ${command}: ${problem}`));
+  if (found.problems.length > 0) {
     io.err(`crewrig ${command}: the organization overlays are malformed; nothing was written.`);
     return 1;
   }

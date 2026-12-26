@@ -25,6 +25,10 @@ import path from "node:path";
 import { after } from "node:test";
 import { pathToFileURL } from "node:url";
 import { writeFrameworkArchive } from "../../lib/framework-release/archive.ts";
+import {
+  buildComponentIndex,
+  COMPONENT_INDEX_PATH,
+} from "../../lib/framework-release/component-index.ts";
 import { EXTENSIONS_DIR, stageExtensions } from "../../lib/framework-release/extensions.ts";
 import {
   MANIFEST_FILE,
@@ -57,16 +61,60 @@ export function sha256(bytes: Buffer | string): string {
   return createHash("sha256").update(bytes).digest("hex");
 }
 
-/** The entries of manifest.txt, minus any `dist/` entry the build has not produced in this checkout. */
+/**
+ * The entries of an archive of the rig: those of manifest.txt, minus any `dist/` entry the build has not produced in this
+ * checkout, plus the component index, which the rig writes itself (`releaseFiles`).
+ */
 export function testManifestEntries(): string[] {
-  return testManifestRecords().map((entry) => entry.archive);
+  return [...testManifestRecords().map((entry) => entry.archive), COMPONENT_INDEX_PATH];
 }
 
-/** The manifest records (archive path and source) of the checkout, without the absent dist/ entries. */
+/**
+ * The manifest records (archive path and source) of the checkout, without the absent dist/ entries and without the
+ * component index. The index is a per-release file (spec 0331 R6): `build-main` writes it, a checkout may or may not hold
+ * a stale one under its git-ignored `dist/`, so no test reads that one.
+ */
 export function testManifestRecords(): ManifestEntry[] {
   return parseManifestEntries(fs.readFileSync(MANIFEST_FILE, "utf8")).filter(
-    (entry) => !(entry.source.startsWith("dist/") && !fs.existsSync(path.join(REPO, entry.source))),
+    (entry) =>
+      entry.source !== COMPONENT_INDEX_PATH &&
+      !(entry.source.startsWith("dist/") && !fs.existsSync(path.join(REPO, entry.source))),
   );
+}
+
+/** The components of the checkout's own `core` and `library` sources, read once per process. */
+const INDEXED = (await buildComponentIndex(REPO, "0.0.0")).components;
+
+/** The component index that the release of `version` would carry, in the form `writeComponentIndex` writes. */
+export function componentIndexText(version: string): string {
+  return `${JSON.stringify({ schema: 1, version, components: INDEXED }, null, 2)}\n`;
+}
+
+/** The files of an archive of `version`: the manifest's and the component index, which is written under `dir`. */
+export function releaseFiles(version: string, dir: string): ShippedFile[] {
+  const index = path.join(dir, `framework-components-${version}.json`);
+  fs.writeFileSync(index, componentIndexText(version));
+  return [
+    ...resolveManifest(REPO, testManifestRecords()),
+    { path: COMPONENT_INDEX_PATH, mode: 0o644, abs: index },
+  ].sort((x, y) => (x.path < y.path ? -1 : 1));
+}
+
+/** Copy the files of an archive of `version` into `root`, the layout the launcher extracts, without the archive. */
+export function writeVersionRoot(root: string, version: string): void {
+  ensureBuiltTier();
+  stageJsYaml(REPO);
+  const scratch = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-index-"));
+  try {
+    for (const file of releaseFiles(version, scratch)) {
+      const target = path.join(root, ...file.path.split("/"));
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.copyFileSync(file.abs, target);
+      fs.chmodSync(target, file.mode);
+    }
+  } finally {
+    fs.rmSync(scratch, REMOVE_OPTIONS);
+  }
 }
 
 /**
@@ -428,7 +476,7 @@ export function manifestArchive(version = "1.0.0-test.1"): Archive {
   });
   const target = path.join(dir, `crewrig-${version}.tgz`);
   stageJsYaml(REPO);
-  const files = resolveManifest(REPO, testManifestRecords());
+  const files = releaseFiles(version, dir);
   cachedArchive = {
     file: target,
     version,
@@ -484,7 +532,7 @@ export async function extensionArchive(options: ExtensionArchiveOptions = {}): P
   });
   ensureBuiltTier();
   stageJsYaml(REPO);
-  const files: ShippedFile[] = resolveManifest(REPO, testManifestRecords()).filter(
+  const files: ShippedFile[] = releaseFiles(version, dir).filter(
     (f) => f.path !== EXTENSIONS_DIR && !f.path.startsWith(`${EXTENSIONS_DIR}/`),
   );
   if (options.withoutExtensions !== true) {

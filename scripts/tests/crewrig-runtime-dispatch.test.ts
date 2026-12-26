@@ -47,6 +47,7 @@ const SERVED = [
   "update",
   "catalog",
   "author",
+  "components",
   "mempalace",
   "history",
   "machine",

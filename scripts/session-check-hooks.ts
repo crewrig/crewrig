@@ -18,18 +18,14 @@
 import os from "node:os";
 import path from "node:path";
 import fs from "node:fs";
-import {
-  ANTIGRAVITY_SESSION_CHECK,
-  CLIS,
-  type Cli,
-  SESSION_CHECK_CHANNELS,
-} from "./lib/mempalace-registration.ts";
+import { CLIS, type Cli } from "./lib/mempalace-registration.ts";
 import {
   CHECK_FILE,
   INSTALL_DIR,
   INSTALLED_SOURCES,
   type Obj,
   addEntry,
+  exclusion,
   hookCommand,
   shellPath,
   hookFilePath,
@@ -61,18 +57,6 @@ function parseArgs(argv: readonly string[]): Args | null {
   if (extra.length > 0 || (action !== "register" && action !== "unregister")) return null;
   if (!(CLIS as readonly string[]).includes(cli ?? "")) return null;
   return { action, cli: cli as Cli, platform };
-}
-
-/** Why the check must not be registered for this CLI here, or null. */
-function exclusion(cli: Cli, platform: string): string | null {
-  if (platform !== "darwin" && platform !== "linux") return `unsupported platform ${platform}`;
-  if (cli === "antigravity") {
-    return ANTIGRAVITY_SESSION_CHECK.registered
-      ? null
-      : "not registered on Antigravity CLI (evidence fallback)";
-  }
-  const channels = SESSION_CHECK_CHANNELS[cli];
-  return channels.user === null && channels.model === null ? `no output channel on ${cli}` : null;
 }
 
 // --- file I/O ---------------------------------------------------------------------

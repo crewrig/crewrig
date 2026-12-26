@@ -760,6 +760,7 @@ Exemptions (`patternScanExemptions`):
 
 | Key (file or glob) | Kind | Reason |
 | --- | --- | --- |
+| `scripts/tests/crewrig-components.test.ts` | whole-tree-assert | asserts that every source file the generated component list links to is tracked by git; the sources span the whole tree of components and naming them would widen the launcher jobs beyond their budget, so the merge queue decides it (merge_group selects everything, ADR-0030) |
 | `scripts/tests/build-components-references.test.ts` | whole-tree-assert | asserts that no live instruction names the old component-build invocation in any tracked or untracked text file; no glob names every text file, so the merge queue decides it (merge_group selects everything, ADR-0030) |
 | `scripts/tests/install-references.test.ts` | whole-tree-assert | asserts that no live instruction names a retired install, manage or link shell script in any tracked or untracked text file; the merge queue decides it (merge_group selects everything, ADR-0030) |
 | `scripts/tests/extension-references.test.ts` | whole-tree-assert | asserts that no live instruction names a retired extension builder shell script in any tracked or untracked text file; the merge queue decides it (merge_group selects everything, ADR-0030) |
