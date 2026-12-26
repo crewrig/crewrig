@@ -176,8 +176,9 @@ tag it immediately:
 
 For automated periodic sweeps,
 `artifacts/library/skills/harness-curator/scripts/schedule-curator.ts`
-installs a macOS launchd job or a Linux crontab entry that runs the
-curator on a fixed cadence.
+installs a macOS launchd job, a Linux systemd user timer or a Windows
+Task Scheduler entry that runs the curator on a fixed cadence. It needs no
+CrewRig checkout: the skill ships the modules it uses.
 
 This path ensures that systemic improvements surface without requiring
 the person who hits the friction to also write the fix. Tag it; the

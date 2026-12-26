@@ -36,8 +36,9 @@ void (async () => {
     "#                        current working directory's git remote.",
     "#   --repo https://<host>/<owner>/<repo>",
     "#                        Target project on GitLab, through `glab`: gitlab.com, a host",
-    "#                        named gitlab.*, or a host listed in CREWRIG_GITLAB_HOSTS.",
-    "#                        A deeper path (a subgroup) is refused.",
+    "#                        named gitlab.*, or a host listed in CREWRIG_GITLAB_HOSTS. A",
+    "#                        project in a subgroup takes a deeper path, with no empty segment",
+    "#                        and no `-`; a path of fewer than two segments is refused.",
     "#   --dry-run            Print the plan (one line per label) without",
     "#                        contacting the forge. Exit 0 unless the args are",
     "#                        malformed.",
@@ -109,13 +110,15 @@ void (async () => {
     return { file, args, verbatim: false };
   };
 
-  // GitLab hosts as apply.py reads them (spec 0323 R3): gitlab.com, a host named gitlab.*, CREWRIG_GITLAB_HOSTS.
+  // GitLab hosts (spec 0323 R3): gitlab.com, a host named gitlab.*, CREWRIG_GITLAB_HOSTS; never github.com or
+  // www.github.com, even when listed (spec 0314 R21).
   const gitlabHosts = (process.env.CREWRIG_GITLAB_HOSTS ?? "")
     .split(",")
     .map((h) => h.trim().toLowerCase())
     .filter((h) => h !== "");
   const isGitlab = (host: string) =>
-    host === "gitlab.com" || host.startsWith("gitlab.") || gitlabHosts.includes(host);
+    !["github.com", "www.github.com"].includes(host) &&
+    (host === "gitlab.com" || host.startsWith("gitlab.") || gitlabHosts.includes(host));
 
   type Route =
     | { forge: "github" }
@@ -124,8 +127,10 @@ void (async () => {
 
   /**
    * The route of a `--repo` value. An https URL on a GitLab host is GitLab, once one trailing `/` and one `.git`
-   * are dropped, when it is exactly `/<owner>/<repo>` with no port (glab takes the bare host; an explicit :443 is
-   * the default port and normalises to none); any other value keeps gh. `port` is the port named, or "".
+   * are dropped, when its path has two or more segments, none empty and none `-` (a project in a subgroup has the
+   * deeper path), and no port (glab takes the bare host; an explicit :443 is the default port and normalises to
+   * none). The project is the whole path, joined with `/`, and is encoded as one name in the API call; any other
+   * value keeps gh. `port` is the port named, or "".
    */
   const routeOf = (value: string): Route => {
     if (!/^https:\/\//i.test(value)) return { forge: "github" };
@@ -137,20 +142,17 @@ void (async () => {
     }
     const host = url.hostname.toLowerCase();
     if (!isGitlab(host)) return { forge: "github" };
-    const segments = url.pathname.split("/");
-    const owner = segments[1] ?? "";
-    const repoName = segments[2] ?? "";
+    const segments = url.pathname.split("/").slice(1);
     const plain =
-      segments.length === 3 &&
-      owner !== "" &&
-      repoName !== "" &&
+      segments.length >= 2 &&
+      segments.every((segment) => segment !== "" && segment !== "-") &&
       url.port === "" &&
       url.username === "" &&
       url.password === "" &&
       url.search === "" &&
       url.hash === "";
     return plain
-      ? { forge: "gitlab", host, project: `${owner}/${repoName}` }
+      ? { forge: "gitlab", host, project: segments.join("/") }
       : { forge: "invalid", port: url.port };
   };
 
@@ -188,7 +190,7 @@ void (async () => {
     const named =
       route.port === "" ? "" : `: port ${route.port} is named, and glab takes the bare host`;
     err(
-      `ERROR: a GitLab --repo must be https://<host>/<owner>/<repo>, without a port, a subgroup path, credentials, query or fragment${named}`,
+      `ERROR: a GitLab --repo must be https://<host>/<owner>/<repo>, or the deeper path of a subgroup project, with no empty segment and no - segment, and without a port, credentials, query or fragment${named}`,
     );
     usage();
     process.exitCode = 1;

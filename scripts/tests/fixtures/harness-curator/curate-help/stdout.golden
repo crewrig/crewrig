@@ -10,7 +10,7 @@
 # auto-fix mode tracked in #42, and closes the issue.
 #
 # Usage:
-#   node scripts/curate.ts [--dry-run | --apply]
+#   node scripts/curate.ts [--dry-run | --apply [--preflight]]
 #                          [--from-stdin]
 #                          [--target-repo <url>]
 #                          [--threshold <n>]
@@ -25,6 +25,10 @@
 #   --dry-run        Output JSON of clusters that would become issues (default).
 #   --apply          Open issues via `gh`, `glab` or `tea`, by each target's forge.
 #                    Requires only those CLIs that the targets need, authenticated.
+#   --preflight      With --apply only: check what that run needs (the interpreter, the
+#                    mempalace package, the palace, the CLI of each target's forge, logged
+#                    in to its host) and file, stamp and write nothing. Exit 0 when a run
+#                    can proceed; otherwise the exit code of --apply for the same cause.
 #   --from-stdin     Read frictions JSON list from stdin instead of MemPalace.
 #                    For unit tests and dry-runs without a live wing.
 #   --target-repo    Force a single issue target repo (overrides per-friction

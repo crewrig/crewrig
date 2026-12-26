@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1337
-version: 1.6.1
+version: 1.7.0
 ---
 
 # Skill- and extension-bundled scripts in TypeScript
@@ -108,23 +108,21 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
    imports no file of its own and loads built-ins with `process.getBuiltinModule`
    (requirement 2). It SHALL NOT import anything from `scripts/lib/` and SHALL NOT use
    `scripts/lib/require-dependency.ts`, which needs a `.git` ancestor; the two
-   exceptions are the `js-yaml` lookup of `lint-skill` (requirement 11) and the checkout
-   import of `schedule-curator` below, each a run-time `createRequire` or `import()`
+   exceptions are the `js-yaml` lookup of `lint-skill` (requirement 11) and the modules
+   of `schedule-curator` below, each a run-time `createRequire` or `import()`
    made inside an async function. It SHALL NOT
-   load a helper file either: a helper with `export` fails under a package that declares
+   load a helper file either, `schedule-curator` excepted: a helper with `export` fails under a package that declares
    `"type": "commonjs"`, and a `.mts` helper escapes the toolchain scope (`.ts` files
    only, `scripts/lib/ts-scope.ts`). The few lines that scripts of one skill have in
    common (the palette, the target resolution, the tool lookup) are therefore
    repeated, and each file SHALL stay under 300 lines (spec 0238). One entry is excepted: `schedule-curator.ts`
-   registers an operating-system job through `scripts/lib/service/` (requirement 15) and
-   SHALL reach that layer by a lazy `import()` of a file found by walking up from its own
-   directory to a CrewRig checkout: the walk starts from the real path of the script
-   (`fs.realpathSync`, so a link into a checkout is followed) and stops at the first
-   ancestor that holds `scripts/lib/service/schedule-backend.ts`, a file this row
-   creates (requirement 15). When there is no such ancestor, every mode except `--help`
-   SHALL exit 1 with a diagnostic that names the missing checkout, register nothing and
-   print nothing else (deviation (n)); `--help` needs no checkout. `curate.ts` and
-   `setup-labels.ts` SHALL NOT load the layer.
+   registers an operating-system job (requirement 15) and SHALL load its modules, by a
+   lazy `import()`, from the directory `schedule/` beside it, which the build copies with
+   the skill (#2581). That directory SHALL hold a `package.json` whose only member is
+   `"type": "module"`, so that a module with `export` loads the same under a package of
+   any type. The modules SHALL import built-ins and each other only; no file of the skill
+   SHALL name or load a file of the CrewRig repository, and `schedule-curator.ts` SHALL
+   run from any directory. `curate.ts` and `setup-labels.ts` SHALL NOT load the modules.
 
 4. **Observable contract.** Each entry SHALL preserve the observable contract of the
    script it replaces (parent requirement 14): arguments, environment variables read,
@@ -139,7 +137,8 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
    runs the two `mempalace` files;
    `pipx` and the Python launchers `python3`, `python` and `py`, to locate and run
    that interpreter (requirement 13); the host operating system's service manager
-   through `scripts/lib/service/` (requirement 15); and the *wrapped tools* of
+   through the modules of requirement 15; the Node.js interpreter that runs `curate.ts`
+   for `schedule-curator`; and the *wrapped tools* of
    requirement 6. The scheduled
    command of `schedule-curator` runs the current Node.js interpreter.
 
@@ -240,6 +239,22 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     variables, and in `--apply` mode SHALL pass its standard output to `apply.py`
     (with `--dedup` when requested) on standard input. `--from-stdin` SHALL write the
     payload to an owner-only temporary file that is removed on every exit path.
+    A palace that `curate.py` cannot read is a failure in every mode that reads it: when
+    the library answers a listing, or the read of a listed drawer, with an `error`,
+    `curate.py` SHALL print that error and exit 2, and SHALL NOT take the answer for an
+    empty one (deviation (w)). "No palace found" is such an error, on a new machine too: a
+    schedule installed there would file nothing and say nothing. A palace that opens and
+    holds no friction is a valid empty state (exit 0), and a drawer deleted between the
+    listing and its read is skipped.
+    `--apply --preflight` SHALL check what the same `--apply` run needs and file, stamp
+    and write nothing: the interpreter and the `mempalace` package (by the dry run that
+    `--apply` starts with), then the CLI of each target's forge, present and, for `gh`
+    and `glab`, logged in to the host of the target; with no cluster to file, at least one
+    of `gh`, `glab` and `tea` that passes the same check, each host asked by its name so that
+    a login missing on another instance does not count: `github.com` for `gh`, and for `glab`
+    `gitlab.com`, its configured default host or a host of `CREWRIG_GITLAB_HOSTS`. It SHALL exit 0 when a run can
+    proceed, and otherwise with the exit code that `--apply` gives for the same cause (2 for
+    the interpreter, the package or the palace, 3 for a forge CLI), naming every cause it found.
 
 14. **`setup-labels`.** `setup-labels.ts` SHALL keep the nine-label vocabulary
     (names, colours, descriptions), the `--dry-run` plan lines
@@ -250,22 +265,43 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     host, whose labels go through `glab` (deviation (t)).
 
 15. **`schedule-curator`.** `schedule-curator.ts` SHALL keep `--dry-run`,
-    `--uninstall` and `--help`, and SHALL register the recurring job through the
-    row D service layer (`scripts/lib/service/`; spec 0252): a launchd agent on macOS,
+    `--uninstall` and `--help`, and SHALL register the recurring job: a launchd agent on macOS,
     a systemd user timer with its service on Linux and a Task Scheduler task on Windows
-    (parent requirement 20), under the label `io.crewrig.harness-curator`, running
-    `node <curate.ts> --apply --dedup --max-issues 5`. It SHALL NOT duplicate the unit
-    rendering, the registration or the state reading that the layer owns; where the
-    layer, written for supervised daemons, has no calendar trigger, this row SHALL add
-    one to it as additive code that no existing caller observes (the existing suites
-    of the layer SHALL pass unchanged): a job kind of the layer's names with the label
-    `io.crewrig.harness-curator` (so a plist written by the shell is replaced in place),
-    a renderer for a calendar plist, a `.service` and `.timer` pair and a Task
-    Scheduler calendar trigger, a backend selector in the new file
-    `scripts/lib/service/schedule-backend.ts`, an optional unit to enable (the
-    `.timer`), and a replace-on-reinstall path (uninstall, then install) so that a changed hour takes
-    effect. The scheduled command SHALL carry an absolute interpreter path and the
-    installer's `PATH` (the shell relied on `bash -lc` for a login `PATH`), and where
+    (parent requirement 20), under the label `io.crewrig.harness-curator` (so a plist
+    written by the shell is replaced in place), running
+    `node <schedule-curator.ts> --run`, which runs
+    `node <curate.ts> --apply --dedup --max-issues 5` beside it and ends with its exit
+    code. The modules of the job (names, specification, renderers, one backend per
+    system and its selector) SHALL live in the skill (requirement 3) and nowhere else: the
+    service layer (`scripts/lib/service/`; spec 0252), which has no other use for a
+    calendar trigger, SHALL NOT hold a copy. The primitives that both need (the bounded
+    spawn of a service manager and its executable lookup, the scrubbed child environment,
+    the staged write of a definition, the paths of a plist, a unit and a task, the choice
+    of the backend, the XML escaping, quoting and encoding, the ownership of a Windows
+    task) are repeated in the skill, and a test SHALL run the two copies on the same
+    inputs and fail when they differ. A reinstall SHALL replace the job, so that a changed hour takes
+    effect. The scheduled command SHALL carry an absolute interpreter path; on macOS and
+    Linux the installer's `PATH` (the shell relied on `bash -lc` for a login `PATH`); one
+    `--set <NAME>=<value>` for each variable of this closed list that the installer's
+    environment sets, any other name being refused: `CREWRIG_GITLAB_HOSTS`,
+    `MEMPALACE_PYTHON`, and those by which MemPalace chooses the palace,
+    `MEMPALACE_PALACE_PATH`, `MEMPALACE_PALACE`, `MEMPAL_PALACE_PATH`,
+    `MEMPALACE_CONFIG_DIR`, `MEMPALACE_BACKEND` and `XDG_CONFIG_HOME`, a relative
+    path among them being made absolute first, because the job starts in another
+    directory (a relative `XDG_CONFIG_HOME`, which MemPalace ignores, is left out); and on Windows, whose scheduler keeps no output, `--log-file <path>`, to which
+    `--run` appends the output of the run. Before it registers or, with `--dry-run`, prints
+    anything, the entry SHALL run the `--preflight` of requirement 13 from the working
+    directory of the scheduled run, the user's home, to which `--run` moves whatever the
+    scheduler gave it, and with the environment of that run: the settings above and, on macOS and Linux, `PATH` and the
+    variables that the session gives every job (no other variable of the installer's
+    shell); on Windows the installer's environment without the variables whose name
+    suggests a secret. The connection settings of a remote MemPalace backend
+    (`MEMPALACE_MILVUS_*`, `MEMPALACE_PGVECTOR_*`, `MEMPALACE_QDRANT_*`) can hold a
+    credential, so the entry SHALL NOT write one in a job: when the installer's
+    environment sets one, an installation and its `--dry-run` SHALL exit 1 naming the
+    variable, never its value. `--uninstall` SHALL depend on none of these settings and
+    run no preflight. A failed
+    preflight SHALL exit 1 and register nothing. Where
     the manager is unavailable (no user systemd session, no `schtasks`) the entry SHALL
     exit non-zero naming the missing capability and register nothing (parent
     requirement 20). It SHALL spawn no `crontab` and SHALL leave no
@@ -521,8 +557,7 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     - (m) `lint-json` rejects what `JSON.parse` rejects, which is stricter than
       `jq empty`: an empty file, several top-level values and the non-standard literals
       `nan` and `NaN` that `jq` accepted are reported as `invalid JSON`.
-    - (n) `schedule-curator` needs a CrewRig checkout in every mode but `--help`, `--dry-run` included
-      (requirement 3); the shell ran from any directory.
+    - (n) removed (see #2581): `schedule-curator` runs from any directory, as the shell did.
     - (o) When a wrapped tool dies of `SIGTERM`, bash prints its own `Terminated` line on
       standard error and the entry prints nothing, the exit status being the same as the
       shell's (143 where the wrapped tool's status passes through, as in `simulate-job` and
@@ -546,6 +581,15 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     - (t) `setup-labels --repo` with a URL on a GitLab host creates or updates the labels
       through `glab` and exits 1 when `glab` is missing (spec 0323 R10). The shell sent
       every target to `gh`.
+    - (u) `schedule-curator` checks the prerequisites of the run it schedules (requirement
+      15) where the shell checked `gh` alone, so a machine without `gh` is accepted when no
+      target needs it, and one whose Python cannot import `mempalace` is refused.
+    - (v) The scheduled command is `schedule-curator.ts --run` with its `--set` and
+      `--log-file` arguments; the shell scheduled `curate.sh` itself. A job that an earlier
+      version registered keeps running `curate.ts` until it is installed again.
+    - (w) `curate` exits 2 when the library reports an error for the palace (requirement
+      13). The shell took that answer for an empty palace, printed that there was nothing
+      to file and exited 0.
 
 32. **Shims, deletion and callers.** A script with a Bash oracle or a CI or Taskfile
     caller that is not retargeted in the same pull request SHALL become a forwarding
@@ -862,6 +906,14 @@ Given a machine with no registered curator job
 When `node schedule-curator.ts --uninstall` runs
 Then it prints a line that contains `nothing to remove`, exits 0 and has spawned no
 `crontab`.
+
+**Scenario:** The schedule is installed from a skill with no checkout above it
+
+Given a copy of the built `harness-curator` skill in a directory with no repository above it
+When `node schedule-curator.ts --frequency daily --hour 9`, the registered command, then
+`node schedule-curator.ts --uninstall` run
+Then the job names the copy, the command runs `curate.ts --apply --dedup --max-issues 5`
+beside it, and nothing of the job is left.
 
 **Scenario:** An example hook echoes its payload within budget
 

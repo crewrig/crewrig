@@ -98,17 +98,19 @@ export const RULES: readonly Rule[] = [
       ),
   },
   {
-    tag: "(n)",
-    why: "schedule-curator copied alone: both exit 1 with an error on stderr; the shell misses curate.sh beside itself, the entry misses the CrewRig checkout",
+    tag: "(u)",
+    why: "schedule-curator checks what the scheduled run needs, where the shell checked `gh` alone",
     matches: (d) =>
       d.field === "stderr" &&
-      /^Error: curate\.sh not found at /.test(d.shell) &&
-      /^Error: schedule-curator needs a CrewRig checkout: /.test(d.ts),
+      /'gh' (CLI is required|is not authenticated)/.test(d.shell) &&
+      (d.ts === "" || /nothing was registered/.test(d.ts)),
   },
   {
-    tag: "(n)",
-    why: "schedule-curator copied alone: the entry looks for the checkout before it asks `gh auth status`, the shell asked first and looked for curate.sh last",
-    matches: (d) => d.field === "calls" && d.shell === "gh <auth> <status>\n" && d.ts === "",
+    tag: "(v)",
+    why: "the scheduled command is `schedule-curator.ts --run`; the shell scheduled `curate.sh` itself",
+    matches: (d) =>
+      (d.field === "stdout" || d.field.startsWith("file ")) &&
+      /schedule-curator --run\b/.test(d.ts),
   },
 ];
 

@@ -102,7 +102,7 @@ export interface Rig {
 }
 
 const SCRUBBED =
-  /^(git_|crewrig_release_base_url$|node_options$|node_use_env_proxy$|(https?|all|no)_proxy$)/i;
+  /^(git_|crewrig_release_base_url$|crewrig_gitlab_hosts$|node_options$|node_use_env_proxy$|(https?|all|no)_proxy$)/i;
 
 /**
  * Set `key` in `env` (remove it when `value` is undefined). On Windows a name is case-insensitive but a plain object is not:

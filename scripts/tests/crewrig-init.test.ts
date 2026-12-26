@@ -40,7 +40,7 @@ const FEEDBACK = "https://github.com/acme/crewrig-config";
 
 /** What the output may legitimately repeat of a rejected value: the fixed usage text. */
 function echoes(out: string, value: string): boolean {
-  return out.split("https://<host>/<owner>/<repo>").join("").includes(value);
+  return out.replace(/https:\/\/<host>\S*/g, "").includes(value);
 }
 
 /** A refused run writes, changes and deletes nothing in the directory, nor under the home. */
@@ -460,7 +460,6 @@ describe("R14: feedback_repo from the origin remote", () => {
     ["an scp-style repository with an empty name", "git@github.com:acme/"],
     ["an scp-style repository with an empty owner", "git@github.com:/cfg"],
     ["an scp-style form on another host", "git@git.acme.example:acme/cfg.git"],
-    ["a GitLab subgroup in scp style", "git@gitlab.com:acme/team/cfg.git"],
     ["an ssh URL", "ssh://git@github.com/acme/cfg.git"],
     ["a query string", "https://github.com/acme/cfg?x=1"],
     ["a trailing space (other whitespace is not removed)", "https://github.com/acme/cfg "],
@@ -516,6 +515,137 @@ describe("R14: feedback_repo from the origin remote", () => {
 
     assert.match(run.out, /--feedback-repo/);
   });
+});
+
+/** A list as a maintainer may write it: several entries, mixed case, spaces (spec 0314 R21). */
+const HOSTS = " other.example , Code.ACME.example,git.acme.example ";
+
+describe("R14: on a GitLab host the path may be deeper than <owner>/<repo>", () => {
+  const accepted: Array<[string, string, string, string?]> = [
+    ["a subgroup on gitlab.com", "https://gitlab.com/g/s/r", "https://gitlab.com/g/s/r"],
+    [
+      "four and more segments on gitlab.com",
+      "https://gitlab.com/g/s/t/u/r",
+      "https://gitlab.com/g/s/t/u/r",
+    ],
+    [
+      "a subgroup on a host named gitlab.*",
+      "https://gitlab.acme.example/g/s/r",
+      "https://gitlab.acme.example/g/s/r",
+    ],
+    [
+      "a subgroup on a host listed in CREWRIG_GITLAB_HOSTS, compared case-insensitively",
+      "https://code.acme.EXAMPLE/g/s/r",
+      "https://code.acme.EXAMPLE/g/s/r",
+      HOSTS,
+    ],
+    [
+      "a subgroup with a trailing slash and .git, both removed",
+      "https://gitlab.com/g/s/r.git/",
+      "https://gitlab.com/g/s/r",
+    ],
+  ];
+  for (const [name, value, written, hosts] of accepted) {
+    test(`--feedback-repo accepts ${name}`, async () => {
+      const rig = rigs.make();
+      const dir = templateOnlyDir(rig);
+
+      const run = await runInit(rig, dir, ["--feedback-repo", value], {
+        env: { CREWRIG_GITLAB_HOSTS: hosts },
+      });
+
+      assert.equal(run.code, 0, run.out);
+      assertScaffold(dir, written);
+    });
+  }
+
+  const refused: Array<[string, string, string?]> = [
+    ["a deeper path on github.com", "https://github.com/acme/team/cfg"],
+    [
+      "a deeper path on github.com even when CREWRIG_GITLAB_HOSTS lists it",
+      "https://github.com/acme/team/cfg",
+      "github.com",
+    ],
+    ["a deeper path on an unlisted host", "https://code.acme.example/acme/team/cfg"],
+    ["a segment -, a page of a project", "https://gitlab.com/g/r/-/issues"],
+    ["an empty segment", "https://gitlab.com/g//r"],
+    ["the scheme http", "http://gitlab.com/g/s/r"],
+    ["credentials", "https://user:s3cret@gitlab.com/g/s/r"],
+    ["a query string", "https://gitlab.com/g/s/r?x=1"],
+    ["a fragment", "https://gitlab.com/g/s/r#f"],
+    ["a bare GitLab host", "https://gitlab.com"],
+    ["one segment on a GitLab host", "https://gitlab.com/g"],
+  ];
+  for (const [name, value, hosts] of refused) {
+    test(`--feedback-repo refuses ${name}: code 2, value unprinted, CREWRIG_GITLAB_HOSTS named`, async () => {
+      const rig = rigs.make();
+      const dir = templateOnlyDir(rig);
+
+      const run = await assertRefusal(rig, dir, ["--feedback-repo", value], 2, {
+        env: { CREWRIG_GITLAB_HOSTS: hosts },
+      });
+
+      assert.match(run.out, /CREWRIG_GITLAB_HOSTS/);
+      assert.ok(!echoes(run.out, value), `the value is echoed: ${run.out}`);
+      assert.ok(!run.out.includes("s3cret"), `a credential is printed: ${run.out}`);
+    });
+  }
+
+  const origins: Array<[string, string, string, string?]> = [
+    [
+      "an https subgroup origin on gitlab.com",
+      "https://gitlab.com/g/s/r.git",
+      "https://gitlab.com/g/s/r",
+    ],
+    ["an scp-style subgroup origin", "git@gitlab.com:g/s/r.git", "https://gitlab.com/g/s/r"],
+    [
+      "an https origin four segments deep on a gitlab.* host",
+      "https://gitlab.acme.example/g/s/t/r.git",
+      "https://gitlab.acme.example/g/s/t/r",
+    ],
+    [
+      "an https subgroup origin on a listed host",
+      "https://code.acme.example/g/s/r.git",
+      "https://code.acme.example/g/s/r",
+      HOSTS,
+    ],
+    [
+      "an scp-style subgroup origin on a listed host",
+      "git@code.acme.example:g/s/r.git",
+      "https://code.acme.example/g/s/r",
+      HOSTS,
+    ],
+  ];
+  for (const [name, origin, written, hosts] of origins) {
+    test(`${name} is written with every segment kept`, async () => {
+      const rig = rigs.make();
+      const dir = templateOnlyDir(rig);
+      withOrigin(rig, dir, origin);
+
+      const run = await runInit(rig, dir, [], { env: { CREWRIG_GITLAB_HOSTS: hosts } });
+
+      assert.equal(run.code, 0, run.out);
+      assertScaffold(dir, written, { pipeline: "gitlab" });
+    });
+  }
+
+  const absent: Array<[string, string, string?]> = [
+    ["an https subgroup origin on an unlisted host", "https://code.acme.example/g/s/r"],
+    ["an scp-style subgroup origin on an unlisted host", "git@code.acme.example:g/s/r.git"],
+    ["an scp-style deeper origin on a listed github.com", "git@github.com:g/s/r.git", "github.com"],
+    ["a page of a project as origin", "https://gitlab.com/g/r/-/issues"],
+  ];
+  for (const [name, origin, hosts] of absent) {
+    test(`${name} is treated as absent: code 2`, async () => {
+      const rig = rigs.make();
+      const dir = templateOnlyDir(rig);
+      withOrigin(rig, dir, origin);
+
+      const run = await assertRefusal(rig, dir, [], 2, { env: { CREWRIG_GITLAB_HOSTS: hosts } });
+
+      assert.match(run.out, /--feedback-repo/);
+    });
+  }
 });
 
 /** The entry point with the files of manifest.txt only, in a directory the test may spoil. */

@@ -298,17 +298,57 @@ describe("R10: setup-labels on GitLab", { skip }, () => {
     assert.match(unlisted.calls, /^gh <label> <create>/m);
   });
 
-  for (const repo of [
-    "https://gitlab.com/acme/team/crewrig-config",
-    "https://gitlab.acme.example/acme/team/sub/crewrig-config.git",
-  ]) {
-    test(`a subgroup (${repo}) exits 1 and contacts no forge`, () => {
+  for (const [repo, project] of [
+    ["https://gitlab.com/acme/team/crewrig-config", "acme%2Fteam%2Fcrewrig-config"],
+    [
+      "https://gitlab.acme.example/acme/team/sub/crewrig-config.git/",
+      "acme%2Fteam%2Fsub%2Fcrewrig-config",
+    ],
+  ] as const) {
+    test(`a subgroup (${repo}) is the whole project path, through glab`, () => {
+      const out = setup(repo, [glabStub(), ghStub()]);
+
+      assert.equal(out.status, "0", out.stderr);
+      assert.doesNotMatch(out.calls, /^gh /m);
+      const calls = glabCalls(out.calls);
+      assert.equal(calls.length, 9, out.calls);
+      for (const call of calls)
+        assert.ok(call.endpoint.startsWith(`projects/${project}/labels/`), call.endpoint);
+    });
+  }
+
+  test("--dry-run accepts a subgroup and contacts no forge", () => {
+    const out = setup("https://gitlab.com/acme/team/crewrig-config", [glabStub(), ghStub()], {}, [
+      "--dry-run",
+    ]);
+
+    assert.equal(out.status, "0", out.stderr);
+    assert.equal(out.calls, "");
+  });
+
+  for (const [name, repo] of [
+    ["a segment -", "https://gitlab.com/acme/team/crewrig-config/-/labels"],
+    ["an empty segment", "https://gitlab.com/acme//crewrig-config"],
+    ["a single segment", "https://gitlab.com/acme"],
+    ["credentials", "https://user:s3cret@gitlab.com/acme/team/crewrig-config"],
+  ] as const) {
+    test(`a GitLab URL with ${name} exits 1 and contacts no forge`, () => {
       const out = setup(repo, [glabStub(), ghStub()]);
 
       assert.equal(out.status, "1", out.stdout + out.stderr);
       assert.equal(out.calls, "");
     });
   }
+
+  test("github.com listed in CREWRIG_GITLAB_HOSTS still goes through gh", () => {
+    const out = setup("https://github.com/acme/crewrig-config", [glabStub(), ghStub()], {
+      CREWRIG_GITLAB_HOSTS: "github.com",
+    });
+
+    assert.equal(out.status, "0", out.stderr);
+    assert.doesNotMatch(out.calls, /^glab /m);
+    assert.match(out.calls, /^gh <label> <create>/m);
+  });
 
   // PR #2584 review i1-F3: the port was dropped, so the labels went to the same host on the default port.
   for (const repo of [

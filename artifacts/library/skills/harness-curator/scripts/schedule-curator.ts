@@ -1,7 +1,10 @@
-// schedule-curator.ts — TypeScript entry (spec 0258 requirements 2, 3, 15).
-// Registers (or removes) a recurring local job that runs `curate.ts --apply --dedup --max-issues 5`.
-// One self-contained file: the only file it loads is the CrewRig service layer, found by walking up
-// from its own real path to the first ancestor holding scripts/lib/service/schedule-backend.ts.
+// schedule-curator.ts — installs, runs and removes the recurring job of harness-curator (spec 0258
+// requirement 15; spec 0323 R11). It sits beside curate.ts, curate.py and the modules of schedule/
+// and needs no CrewRig checkout: the job names this file by the path it was started by.
+//
+//   node schedule-curator.ts [--frequency weekly|daily] [--hour <0-23>] [--dry-run]   install
+//   node schedule-curator.ts --uninstall                                              remove
+//   node schedule-curator.ts --run [--set NAME=value]... [--log-file <path>]          the job's run
 
 process.removeAllListeners("warning");
 
@@ -9,55 +12,69 @@ void (async () => {
   const fs = process.getBuiltinModule("node:fs");
   const os = process.getBuiltinModule("node:os");
   const path = process.getBuiltinModule("node:path");
-  const url = process.getBuiltinModule("node:url");
   const cp = process.getBuiltinModule("node:child_process");
   const readline = process.getBuiltinModule("node:readline");
-  type Backend = typeof import("../../../../../scripts/lib/service/schedule-backend.ts");
-  type Names = typeof import("../../../../../scripts/lib/service/schedule-names.ts");
-  type Exec = typeof import("../../../../../scripts/lib/service/exec.ts");
+  const settingsMod = await import("./schedule/settings.ts");
 
   const HELP =
     [
-      "# schedule-curator.ts — Install (or remove) a recurring local schedule that",
-      "# runs `curate.ts --apply --dedup --max-issues 5` on the maintainer's",
-      "# machine. Auto mode never runs on CI by design: MemPalace state is local.",
+      "# schedule-curator.ts — Install, run or remove the recurring harness-curator job.",
       "#",
       "# Usage:",
-      "#   node schedule-curator.ts             # interactive install",
-      "#   node schedule-curator.ts --dry-run   # print the plist / cron line, no install",
-      "#   node schedule-curator.ts --uninstall # remove the managed schedule entry",
+      "#   node schedule-curator.ts [--frequency weekly|daily] [--hour <0-23>] [--dry-run]",
+      "#       Install (the options, else a prompt on a terminal). --dry-run prints the",
+      "#       definitions and registers nothing. One job per machine: the last install wins.",
+      "#   node schedule-curator.ts --uninstall      Remove the job; no prerequisite is checked.",
+      "#   node schedule-curator.ts --run [--set NAME=value]... [--log-file <path>]",
+      "#       The form the job calls: runs `curate.ts --apply --dedup --max-issues 5`.",
       "#",
-      "# Idempotency: re-running install replaces the previous entry, never",
-      "# duplicates. On macOS the plist lives at",
-      "# `~/Library/LaunchAgents/io.crewrig.harness-curator.plist`. On Linux the",
-      "# crontab entry is wrapped between a recognizable marker comment.",
+      "# --set takes CREWRIG_GITLAB_HOSTS, MEMPALACE_PYTHON, MEMPALACE_PALACE_PATH,",
+      "# MEMPALACE_PALACE, MEMPAL_PALACE_PATH, MEMPALACE_CONFIG_DIR, MEMPALACE_BACKEND and",
+      "# XDG_CONFIG_HOME. The connection settings of a remote MemPalace backend are refused.",
       "",
     ].join("\n") + "\n";
   const CRON_NOTE =
     'Note: a crontab entry from an earlier version (marker "# crewrig-harness-curator") is not removed by this command; remove it manually with "crontab -e".';
   const CURATE_ARGS = ["--apply", "--dedup", "--max-issues", "5"];
 
-  const self = process.argv[1] ?? "schedule-curator.ts";
-  const out = (line: string): void => void process.stdout.write(`${line}\n`);
+  const self = path.resolve(process.argv[1] ?? "schedule-curator.ts");
+  let logPath: string | undefined;
+  const emit = (stream: { write(text: string): unknown }, lines: readonly string[]): void => {
+    for (const line of lines) {
+      stream.write(`${line}\n`);
+      if (logPath !== undefined) {
+        try {
+          fs.appendFileSync(logPath, `${line}\n`);
+        } catch {
+          // the log is best effort: the run's own output still reaches its stream
+        }
+      }
+    }
+  };
+  const out = (...lines: string[]): void => emit(process.stdout, lines);
   const err = (...lines: string[]): void => {
-    for (const line of lines) process.stderr.write(`${line}\n`);
+    emit(process.stderr, lines);
     process.exitCode = 1;
   };
 
-  // --- Arguments (the shell's order: left to right, --help exits at once) ---
+  // --- Arguments (left to right; --help exits at once) ---
   let dryRun = false;
   let uninstall = false;
+  let runMode = false;
   let frequency: string | undefined;
   let hourText: string | undefined;
+  let logArg: string | undefined;
+  const settings: [string, string][] = [];
   const argv = process.argv.slice(2);
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i] ?? "";
     if (arg === "--dry-run") dryRun = true;
     else if (arg === "--uninstall") uninstall = true;
+    else if (arg === "--run") runMode = true;
     else if (arg === "--help" || arg === "-h") {
       process.stdout.write(HELP);
       return;
-    } else if (arg === "--frequency" || arg === "--hour") {
+    } else if (["--frequency", "--hour", "--set", "--log-file"].includes(arg)) {
       const value = argv[++i];
       if (value === undefined) return err(`Error: ${arg} requires a value.`);
       if (arg === "--frequency") {
@@ -65,47 +82,60 @@ void (async () => {
           return err("Error: --frequency must be 'weekly' or 'daily'.");
         }
         frequency = value;
-      } else {
+      } else if (arg === "--hour") {
         if (!/^\d{1,2}$/.test(value) || Number(value) > 23) {
           return err("Error: --hour must be an integer from 0 to 23.");
         }
         hourText = value;
-      }
+      } else if (arg === "--set") {
+        const eq = value.indexOf("=");
+        const name = eq < 0 ? value : value.slice(0, eq);
+        if (eq < 0) return err(`Error: --set takes NAME=value; ${name} has no value.`);
+        if (!settingsMod.SETTINGS.includes(name)) {
+          return err(`Error: --set takes only ${settingsMod.SETTINGS.join(", ")}; not ${name}.`);
+        }
+        settings.push([name, value.slice(eq + 1)]);
+      } else logArg = value;
     } else return err(`Unknown option: ${arg}`, `Run '${self} --help' for usage.`);
   }
-
-  // --- The service layer, from the enclosing CrewRig checkout (deviation (n)) ---
-  let dir = path.dirname(fs.realpathSync(self));
-  let svcDir: string | null = null;
-  for (;;) {
-    const marker = path.join(dir, "scripts", "lib", "service", "schedule-backend.ts");
-    if (fs.existsSync(marker)) {
-      svcDir = path.dirname(marker);
-      break;
-    }
-    const up = path.dirname(dir);
-    if (up === dir) break;
-    dir = up;
+  if (runMode && (dryRun || uninstall || frequency !== undefined || hourText !== undefined)) {
+    return err("Error: --run is the job's form: it takes only --set and --log-file.");
   }
-  if (svcDir === null) {
-    return err(
-      `Error: schedule-curator needs a CrewRig checkout: no ancestor of ${path.dirname(fs.realpathSync(self))} holds scripts/lib/service/schedule-backend.ts.`,
-    );
+  if (!runMode && (settings.length > 0 || logArg !== undefined)) {
+    return err("Error: --set and --log-file belong to --run, the form the job calls.");
   }
-  const load = async (file: string): Promise<unknown> =>
-    // test-select: loads scripts/lib/service/schedule-backend.ts, scripts/lib/service/schedule-names.ts, scripts/lib/service/exec.ts
-    import(url.pathToFileURL(path.join(svcDir, file)).href);
-  const backendMod = (await load("schedule-backend.ts")) as Backend;
-  const namesMod = (await load("schedule-names.ts")) as Names;
-  const platform = ((await load("exec.ts")) as Exec).servicePlatform();
 
   try {
+    // --- The job's run: from the user's home, with the settings; the curator's own exit code ---
+    if (runMode) {
+      logPath = logArg;
+      process.chdir(os.homedir());
+      for (const [name, value] of settings) process.env[name] = value;
+      const curate = path.join(path.dirname(self), "curate.ts");
+      if (!fs.existsSync(curate)) return err(`Error: curate.ts not found at ${curate}`);
+      const fd = logPath === undefined ? undefined : fs.openSync(logPath, "a");
+      const run = cp.spawnSync(process.execPath, [curate, ...CURATE_ARGS], {
+        stdio: fd === undefined ? "inherit" : ["ignore", fd, fd],
+        cwd: os.homedir(),
+        env: process.env,
+      });
+      if (fd !== undefined) fs.closeSync(fd);
+      if (run.error !== undefined)
+        return err(`Error: cannot start ${curate}: ${run.error.message}`);
+      process.exitCode = run.status ?? 1;
+      return;
+    }
+
+    const manager = await import("./schedule/manager.ts");
+    const platform = manager.servicePlatform();
     const OS = { darwin: "Darwin", linux: "Linux", win32: "Windows" }[platform as string];
     if (OS === undefined) {
       return err(
         `Error: unsupported OS '${platform}' — supported systems are macOS (launchd), Linux (systemd user timer) and Windows (Task Scheduler).`,
       );
     }
+    const backendMod = await import("./schedule/backend.ts");
+    const namesMod = await import("./schedule/names.ts");
     const home = os.homedir();
     const names = namesMod.curatorNames();
     const backend = await backendMod.selectScheduleBackend(platform);
@@ -125,40 +155,31 @@ void (async () => {
       return;
     }
 
-    // --- Prerequisites: gh on PATH, then gh authenticated ---
-    const exts = OS === "Windows" ? (process.env["PATHEXT"] ?? ".EXE;.CMD;.BAT").split(";") : [""];
-    let gh: string | null = null;
-    for (const entry of (process.env["PATH"] ?? "").split(path.delimiter)) {
-      if (entry === "") continue;
-      for (const ext of exts) {
-        const candidate = path.join(entry, `gh${ext}`);
-        try {
-          if (fs.statSync(candidate).isFile()) gh ??= candidate;
-        } catch {
-          // not here
-        }
-      }
-    }
-    if (gh === null) {
+    // --- Refusals and the preflight, before anything is printed or registered ---
+    const remote = settingsMod.remoteSetting(process.env);
+    if (remote !== undefined) {
       return err(
-        "Error: 'gh' CLI is required (the scheduled run calls 'gh issue create').",
-        "Install: https://cli.github.com/",
+        `Error: ${remote} is a connection setting of a remote MemPalace backend; a scheduled job cannot hold it, since it can carry a credential. Name the backend in MemPalace's configuration file instead.`,
       );
     }
-    // A Windows .cmd/.bat shim cannot be spawned directly (CVE-2024-27980): it goes through cmd.exe.
-    const shim = OS === "Windows" && /\.(cmd|bat)$/i.test(gh);
-    const auth = shim
-      ? cp.spawnSync(
-          process.env["ComSpec"] ?? "cmd.exe",
-          ["/d", "/s", "/c", `""${gh}" auth status"`],
-          { stdio: "ignore", windowsVerbatimArguments: true },
-        )
-      : cp.spawnSync(gh, ["auth", "status"], { stdio: "ignore" });
-    if (auth.status !== 0) {
-      return err("Error: 'gh' is not authenticated. Run 'gh auth login' first.");
+    if (settingsMod.underVersionCache(self, home)) {
+      return err(
+        `Error: this copy of the skill lies in the framework's version cache (${self}); the job would stop when that version is dropped. Install from the skill directory of the CLI.`,
+      );
     }
-    const curate = path.join(path.dirname(path.resolve(self)), "curate.ts");
+    const curate = path.join(path.dirname(self), "curate.ts");
     if (!fs.existsSync(curate)) return err(`Error: curate.ts not found at ${curate}`);
+    const jobSettings = settingsMod.jobSettings(process.env);
+    const pre = cp.spawnSync(process.execPath, [curate, "--apply", "--preflight"], {
+      cwd: home,
+      env: settingsMod.jobEnvironment(process.env, jobSettings, OS === "Windows"),
+      stdio: "inherit",
+    });
+    if (pre.error !== undefined || pre.status !== 0) {
+      return err(
+        "Error: the scheduled run would fail, so nothing was registered. Fix the causes named above and install again.",
+      );
+    }
 
     const logFile =
       OS === "Darwin"
@@ -181,6 +202,7 @@ void (async () => {
     out(`Target OS:  ${OS}`);
     out(`Curator:    ${curate}`);
     out(`Logfile:    ${logFile}`);
+    out("Preflight:  ok");
     out("");
 
     // --- Schedule: the options, else a prompt on a terminal ---
@@ -218,12 +240,17 @@ void (async () => {
       }
     }
 
+    // --- The job: this file's path, then the run's arguments (the log file on Windows only) ---
     const spec = {
       frequency: frequency as "weekly" | "daily",
       hour: Number(hourText),
       nodePath: process.execPath,
-      entry: curate,
-      args: CURATE_ARGS,
+      entry: self,
+      args: [
+        "--run",
+        ...jobSettings.flatMap(([name, value]) => ["--set", `${name}=${value}`]),
+        ...(OS === "Windows" ? ["--log-file", logFile] : []),
+      ],
       pathValue: process.env["PATH"] ?? "",
       logFile,
     };
@@ -251,6 +278,7 @@ void (async () => {
     if (!result.ok) return err(`Error: ${result.reason}`);
     if (OS !== "Windows") for (const file of files) out(`Wrote: ${file.label}`);
     if (result.detail !== undefined) out(result.detail);
+    out(`Registered: ${self}`);
     if (OS === "Linux") out(CRON_NOTE);
     tail();
   } catch (error) {

@@ -34,7 +34,7 @@ void (async () => {
     "# auto-fix mode tracked in #42, and closes the issue.",
     "#",
     "# Usage:",
-    "#   node scripts/curate.ts [--dry-run | --apply]",
+    "#   node scripts/curate.ts [--dry-run | --apply [--preflight]]",
     "#                          [--from-stdin]",
     "#                          [--target-repo <url>]",
     "#                          [--threshold <n>]",
@@ -49,6 +49,10 @@ void (async () => {
     "#   --dry-run        Output JSON of clusters that would become issues (default).",
     "#   --apply          Open issues via `gh`, `glab` or `tea`, by each target's forge.",
     "#                    Requires only those CLIs that the targets need, authenticated.",
+    "#   --preflight      With --apply only: check what that run needs (the interpreter, the",
+    "#                    mempalace package, the palace, the CLI of each target's forge, logged",
+    "#                    in to its host) and file, stamp and write nothing. Exit 0 when a run",
+    "#                    can proceed; otherwise the exit code of --apply for the same cause.",
     "#   --from-stdin     Read frictions JSON list from stdin instead of MemPalace.",
     "#                    For unit tests and dry-runs without a live wing.",
     "#   --target-repo    Force a single issue target repo (overrides per-friction",
@@ -199,6 +203,7 @@ void (async () => {
     let threshold = "2";
     let maxIssues = "0";
     let dedup = false;
+    let preflight = false;
     let deep = false;
     let deepWindow = "500";
     let check = false;
@@ -224,6 +229,7 @@ void (async () => {
       else if (a === "--apply") dryRun = false;
       else if (a === "--from-stdin") fromStdin = true;
       else if (a === "--dedup") dedup = true;
+      else if (a === "--preflight") preflight = true;
       else if (a === "--deep") deep = true;
       else if (a === "--check") check = true;
       else if (a === "--summary") summary = true;
@@ -276,6 +282,8 @@ void (async () => {
       );
     if (asJson && !check && !summary)
       return fail(1, "Error: --json only applies to --check and --summary.");
+    if (preflight && dryRun)
+      return fail(1, "Error: --preflight is valid only with --apply (it checks an --apply run).");
 
     // --- Interpreter: MEMPALACE_PYTHON, pipx venv, python3; Windows adds python and `py -3` ---
     const pipx = which("pipx");
@@ -447,11 +455,93 @@ void (async () => {
         .split(",")
         .map((h) => h.trim().toLowerCase())
         .filter((h) => h !== "");
-      if (host === "github.com") return "gh";
+      // The GitHub hosts are never GitLab, even when CREWRIG_GITLAB_HOSTS lists them (as setup-labels.ts).
+      if (host === "github.com" || host === "www.github.com") return "gh";
       if (host === "gitlab.com" || host.startsWith("gitlab.") || gitlabHosts.includes(host))
         return "glab";
       return "tea";
     };
+    if (preflight) {
+      // Logged in: gh and glab, each to a named host (the host of the target, or a probe of the no-target
+      // branch below); tea is checked for presence only. A login check always names its host, since
+      // `glab auth status` without one fails when any configured instance does. The status text of those
+      // CLIs is read and never printed.
+      const loggedIn = async (cli: string, file: string, host: string): Promise<boolean> => {
+        if (cli === "tea") return true;
+        try {
+          return (
+            (await run(file, ["auth", "status", "--hostname", host], "quiet", process.env))
+              .status === 0
+          );
+        } catch {
+          return false;
+        }
+      };
+      /**
+       * The plain host names that a glab login check asks for, in order: gitlab.com, the CREWRIG_GITLAB_HOSTS hosts,
+       * then glab's default host from `glab config get host` (a failure or an empty answer adds nothing). The GitHub
+       * hosts are never GitLab hosts.
+       */
+      const glabHosts = async (file: string): Promise<string[]> => {
+        const defaultHost = await run(file, ["config", "get", "host"], "quiet", process.env).then(
+          (r) => (r.status === 0 ? r.out.trim().toLowerCase() : ""),
+          () => "",
+        );
+        const listed = [
+          "gitlab.com",
+          ...(process.env.CREWRIG_GITLAB_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()),
+          defaultHost,
+        ];
+        const plainHost = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/;
+        return [...new Set(listed)].filter(
+          (h) => plainHost.test(h) && h !== "github.com" && h !== "www.github.com",
+        );
+      };
+      const problems: string[] = [];
+      const seen = new Set<string>();
+      for (const target of targets) {
+        const cli = cliFor(target);
+        const host = hostOf(target);
+        if (seen.has(`${cli} ${host}`)) continue;
+        seen.add(`${cli} ${host}`);
+        const file = which(cli);
+        if (file === undefined) {
+          problems.push(
+            `Error: --apply requires the '${cli}' CLI to be installed and authenticated.`,
+          );
+        } else if (!(await loggedIn(cli, file, host))) {
+          problems.push(
+            `Error: --apply requires '${cli}' to be logged in to ${host} (run '${cli} auth login --hostname ${host}' in a terminal).`,
+          );
+        }
+      }
+      if (targets.length === 0) {
+        // No cluster to file: one CLI that passes, tried in the order gh, glab, tea, stopping at the first success.
+        let usable = false;
+        const asked: string[] = [];
+        const ghFile = which("gh");
+        if (ghFile !== undefined) {
+          asked.push("github.com");
+          usable = await loggedIn("gh", ghFile, "github.com");
+        }
+        const glabFile = which("glab");
+        if (!usable && glabFile !== undefined) {
+          for (const host of await glabHosts(glabFile)) {
+            asked.push(host);
+            if (await loggedIn("glab", glabFile, host)) {
+              usable = true;
+              break;
+            }
+          }
+        }
+        if (!usable && which("tea") !== undefined) usable = true;
+        if (!usable)
+          problems.push(
+            `Error: --apply with no cluster to file requires one of the 'gh', 'glab' or 'tea' CLI, installed and authenticated. Hosts asked: ${asked.join(", ") || "none"}. A self-managed GitLab under another name must be listed in CREWRIG_GITLAB_HOSTS.`,
+          );
+      }
+      return fail(problems.length === 0 ? 0 : 3, ...problems);
+    }
     const missing = [...new Set(targets.map(cliFor))].filter((cli) => which(cli) === undefined);
     if (missing.length > 0)
       return fail(

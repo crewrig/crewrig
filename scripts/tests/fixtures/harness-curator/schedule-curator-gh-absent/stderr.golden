@@ -1,2 +1,2 @@
-Error: 'gh' CLI is required (the scheduled run calls 'gh issue create').
-Install: https://cli.github.com/
+Error: --apply requires the 'gh' CLI to be installed and authenticated.
+Error: the scheduled run would fail, so nothing was registered. Fix the causes named above and install again.

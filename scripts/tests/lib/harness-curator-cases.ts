@@ -11,6 +11,7 @@ import {
   crontabStub,
   fzfStub,
   ghStub,
+  glabStub,
   managerStub,
   pipxStub,
   pythonStub,
@@ -146,6 +147,12 @@ const LABELS: HcCase[] = [
   lab("all-succeed", [], { stubs: [ghStub()] }),
 ];
 
+// The install and the dry run first run `curate.ts --apply --preflight`: the recording interpreter
+// stands in for python and answers its dry run with the clusters whose forge CLIs are then checked.
+// The preflight reads the report shape of curate.py, `{"clusters":[...]}`.
+const REPORT = `{"clusters":${CLUSTERS}}`;
+const PYTHON = pythonStub({ out: REPORT });
+const GITLAB_REPORT = REPORT.replace("github.com/o/r", "gitlab.com/o/r");
 const SCHEDULE = [
   unameStub(),
   fzfStub(),
@@ -153,6 +160,7 @@ const SCHEDULE = [
   ghStub(),
   managerStub("systemctl"),
   managerStub("launchctl"),
+  PYTHON,
 ];
 const SCHEDULE_ARGS = ["--frequency", "weekly", "--hour", "9"];
 const sch = (name: string, args: string[], rest: Partial<HcCase> = {}): HcCase => ({
@@ -161,36 +169,32 @@ const sch = (name: string, args: string[], rest: Partial<HcCase> = {}): HcCase =
   args,
   ...rest,
 });
+const dry = (name: string, stubs: NonNullable<HcCase["stubs"]>, tags: string[]): HcCase =>
+  sch(name, ["--dry-run"], {
+    entryArgs: ["--dry-run", ...SCHEDULE_ARGS],
+    stubs,
+    deviations: tags,
+  });
 
 const SCHEDULER: HcCase[] = [
   sch("help", ["--help"]),
   sch("help-short", ["-h"]),
   sch("unknown-option", ["--bogus"]),
-  sch("dry-run", ["--dry-run"], {
-    entryArgs: ["--dry-run", ...SCHEDULE_ARGS],
-    stubs: SCHEDULE,
-    deviations: ["(f)"],
-  }),
+  dry("dry-run", SCHEDULE, ["(f)", "(v)"]),
   sch("uninstall-clean", ["--uninstall"], { stubs: SCHEDULE, deviations: ["(f)"] }),
   sch("install-weekly", [], {
     entryArgs: SCHEDULE_ARGS,
     stubs: SCHEDULE,
-    deviations: ["(f)"],
+    deviations: ["(f)", "(v)"],
   }),
-  sch("gh-absent", ["--dry-run"], {
-    entryArgs: ["--dry-run", ...SCHEDULE_ARGS],
-    stubs: [unameStub(), fzfStub()],
-  }),
-  sch("gh-not-authenticated", ["--dry-run"], {
-    entryArgs: ["--dry-run", ...SCHEDULE_ARGS],
-    stubs: [unameStub(), fzfStub(), ghStub({ authExit: 1 })],
-  }),
-  sch("no-checkout", ["--dry-run"], {
-    entryArgs: ["--dry-run", ...SCHEDULE_ARGS],
-    stubs: SCHEDULE,
-    alone: true,
-    deviations: ["(n)"],
-  }),
+  dry("gh-absent", [unameStub(), fzfStub(), PYTHON], ["(u)"]),
+  dry("gh-not-authenticated", [unameStub(), fzfStub(), ghStub({ authExit: 1 }), PYTHON], ["(u)"]),
+  // Deviation (u): no `gh` on the machine, and no target needs it.
+  dry(
+    "gitlab-target-without-gh",
+    [unameStub(), fzfStub(), glabStub(), pythonStub({ out: GITLAB_REPORT })],
+    ["(f)", "(u)", "(v)"],
+  ),
 ];
 
 export const CASES: readonly HcCase[] = [...CURATE, ...LABELS, ...SCHEDULER];

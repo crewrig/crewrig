@@ -298,3 +298,32 @@ describe(
     });
   },
 );
+
+describe("spec 0105 R3 and 0323 R7: projects in a subgroup", { skip }, () => {
+  const ONE = '["harness-feedback"]';
+  const PROJECT = "https://gitlab.com/acme/platform/crewrig-config";
+
+  for (const suffix of ["/-/blob/main/skills/x/SKILL.md", "/-/tree/main", "/-/issues/4"]) {
+    test(`a GitLab URL is cut at /-/ and keeps the whole project path (${suffix})`, () => {
+      const a = apply(payload(`${PROJECT}${suffix}`, ONE));
+
+      assert.equal(a.status, 0, a.stderr);
+      assert.equal(after1(argvs(a)[0] as string[], "--repo"), PROJECT);
+    });
+  }
+
+  test("a tea target deeper than two segments warns that it is cut, naming CREWRIG_GITLAB_HOSTS", () => {
+    const a = apply(payload("https://code.acme.example/acme/platform/cfg", ONE));
+
+    assert.equal(a.status, 0, a.stderr);
+    assert.equal(after1(argvs(a)[0] as string[], "--repo"), "platform/cfg");
+    assert.match(a.stderr, /CREWRIG_GITLAB_HOSTS/);
+  });
+
+  test("a two-segment tea target and a GitLab subgroup get no such warning", () => {
+    const tea = apply(payload("https://code.acme.example/acme/cfg", ONE));
+    const glab = apply(payload(PROJECT, ONE));
+
+    assert.doesNotMatch(tea.stderr + glab.stderr, /CREWRIG_GITLAB_HOSTS/);
+  });
+});

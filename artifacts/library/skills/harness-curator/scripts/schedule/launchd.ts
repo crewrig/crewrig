@@ -1,19 +1,18 @@
-// schedule-launchd.ts — the macOS calendar-trigger backend (spec 0258 requirement 15).
+// launchd.ts — the macOS calendar-trigger backend (spec 0258 requirement 15).
 //
 // The plist carries `StartCalendarInterval` and no `RunAtLoad`, so the job does not fire
 // at install; no start verb is ever issued. The legacy verb pair stays: `launchctl unload
 // -w` (result ignored: nothing may be loaded yet) then `load -w`. Every spawn goes
-// through exec.ts `runManager`; the plist is written through a staged temp file.
+// through manager.ts `runManager`; the plist is written through a staged temp file.
 
 import { existsSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
-import { runManager } from "./exec.ts";
-import { plistPathFor } from "./launchd.ts";
-import { writeStaged } from "./program-install.ts";
-import { renderCalendarPlist } from "./schedule-render.ts";
-import type { ScheduleBackend, UninstallOutcome } from "./schedule-backend.ts";
-import type { ScheduleNames } from "./schedule-names.ts";
-import type { ScheduleSpec } from "./schedule-spec.ts";
+import type { ScheduleBackend, UninstallOutcome } from "./backend.ts";
+import { plistPathFor, writeStaged } from "./definitions.ts";
+import { runManager } from "./manager.ts";
+import type { ScheduleNames } from "./names.ts";
+import { renderCalendarPlist } from "./render.ts";
+import type { ScheduleSpec } from "./spec.ts";
 
 export function createScheduleBackend(home: string = homedir()): ScheduleBackend {
   return {

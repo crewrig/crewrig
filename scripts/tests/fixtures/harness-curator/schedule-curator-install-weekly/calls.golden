@@ -1,4 +1,12 @@
-gh <auth> <status>
+python <<SCRIPTS>/curate.py>
+  env FRICTION_WING=<harness-friction>
+  env THRESHOLD=<2>
+  env MAX_ISSUES=<0>
+  env TARGET_REPO_OVERRIDE=<>
+  env FROM_STDIN_FILE=<>
+  env DEEP_MODE=<false>
+  env DEEP_WINDOW=<500>
+gh <auth> <status> <--hostname> <github.com>
 systemctl <--user> <show-environment>
 systemctl <--user> <daemon-reload>
 systemctl <--user> <enable> <--now> <io.crewrig.harness-curator.timer>

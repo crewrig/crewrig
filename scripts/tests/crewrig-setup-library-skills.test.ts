@@ -51,9 +51,6 @@ const AGENTS_HOME: Readonly<Record<CliName, string>> = {
   antigravity: ".gemini/config/agents",
 };
 
-/** The one script that needs a checkout (owned by #2581): not started here. */
-const OWNED_ELSEWHERE = new Set(["harness-curator/scripts/schedule-curator.ts"]);
-
 const seg = (rel: string): string[] => rel.split("/");
 
 /** Files (not directories) under `root`, as `/`-separated paths relative to it, in byte order. */
@@ -80,6 +77,11 @@ describe("library-skills: each CLI receives the three library skills with the ar
         assert.ok(expected.includes("SKILL.md"), `the archive holds ${skill}/SKILL.md for ${cli}`);
         const installedRoot = path.join(world.rig.home, ...seg(SKILLS_HOME[cli]), skill);
         assert.deepEqual(filesUnder(installedRoot), expected, `${skill}: the installed file set`);
+        if (skill === "harness-curator")
+          assert.ok(
+            expected.some((file) => file.startsWith("scripts/schedule/")),
+            `${skill} ships the modules of the scheduled job`,
+          );
         for (const file of expected) {
           assert.ok(
             fs
@@ -131,9 +133,27 @@ describe("library-skills: no retired agent is left under the agents home of each
   }
 });
 
+// The scheduled job names the path the skill was started by (spec 0323 R11): each CLI holds a copy of its own.
+describe("library-skills: the installed skill directory is a real directory, not a symbolic link", () => {
+  for (const cli of CLI_NAMES) {
+    test(`${cli}: every library skill directory under ${SKILLS_HOME[cli]}`, async () => {
+      const world = await isolatedWorld(rigs, servers);
+      const dir = world.makeOrg({ gitignore: IGNORE_TEXT });
+
+      const run = await world.setup(dir, cli);
+
+      assert.equal(run.code, 0, run.out);
+      for (const skill of SKILLS) {
+        const installed = path.join(world.rig.home, ...seg(SKILLS_HOME[cli]), skill);
+        assert.ok(fs.lstatSync(installed).isDirectory(), `${installed} is a real directory`);
+      }
+    });
+  }
+});
+
 describe("library-skills: a bundled script of each skill starts from its installed location", () => {
   for (const cli of CLI_NAMES) {
-    test(`${cli}: every .ts script of the three skills exits 0 with --help (schedule-curator.ts aside)`, async () => {
+    test(`${cli}: every .ts script of the three skills exits 0 with --help (its schedule/ modules included)`, async () => {
       const world = await isolatedWorld(rigs, servers);
       const dir = world.makeOrg({ gitignore: IGNORE_TEXT });
       const cwd = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-skill-cwd-"));
@@ -146,7 +166,7 @@ describe("library-skills: a bundled script of each skill starts from its install
         filesUnder(path.join(skillsRoot, skill))
           .filter((file) => file.startsWith("scripts/") && file.endsWith(".ts"))
           .map((file) => `${skill}/${file}`),
-      ).filter((rel) => !OWNED_ELSEWHERE.has(rel));
+      );
       for (const skill of SKILLS)
         assert.ok(
           scripts.some((rel) => rel.startsWith(`${skill}/`)),

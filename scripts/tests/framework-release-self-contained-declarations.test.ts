@@ -4,14 +4,10 @@
 // in per-test temporary directories, no mock; the unit cases pass an explicit exemption list (`[]`).
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { describe, it } from "node:test";
 
-import type { ShippedFile } from "../lib/framework-release/manifest.ts";
 import {
   DEMO,
-  REPO,
   check,
   demoSkill,
   ex,
@@ -98,26 +94,5 @@ describe("self-contained check: any other occurrence of the same path stays a fi
     const files = demoSkill({ [note]: `# n\n\n// test-select: loads ${EXEC}\n` });
 
     assert.deepEqual(tokensOf(check(files, []), note), [EXEC]);
-  });
-});
-
-describe("self-contained check: the real schedule-curator declaration (spec 0325 R3)", () => {
-  const FILE = "artifacts/library/skills/harness-curator/scripts/schedule-curator.ts";
-
-  it("names no finding on its declaration line", () => {
-    const abs = path.join(REPO, FILE);
-    const at = fs
-      .readFileSync(abs, "utf8")
-      .split("\n")
-      .findIndex((line) => line.includes(`// test-select: loads ${BACKEND}`));
-    assert.ok(at >= 0, "the declaration is in the real file");
-    const files: ShippedFile[] = [{ path: FILE, abs, mode: 0o644 }];
-
-    const result = check(files, []);
-
-    assert.deepEqual(
-      result.findings.filter((f) => f.line === at + 1),
-      [],
-    );
   });
 });

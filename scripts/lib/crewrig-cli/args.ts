@@ -18,7 +18,10 @@ function isCiValue(text: string): text is Forge {
  * Parse `[--feedback-repo <url>] [--ci <github|gitlab|none>]`: the feedback value is normalised and must be a
  * repository URL; the `--ci` value must be one of the three forges, given once.
  */
-export function parseInitArguments(argv: readonly string[]): InitArguments {
+export function parseInitArguments(
+  argv: readonly string[],
+  gitlabHosts: ReadonlySet<string>,
+): InitArguments {
   let feedbackRepo: string | undefined;
   let ci: Forge | undefined;
   let ciGiven = false;
@@ -49,11 +52,11 @@ export function parseInitArguments(argv: readonly string[]): InitArguments {
         return { ok: false, message: `crewrig init: --feedback-repo needs a value. ${USAGE}` };
       }
       const normalised = normalizeRepo(value);
-      if (!isRepositoryUrl(normalised)) {
+      if (!isRepositoryUrl(normalised, gitlabHosts)) {
         return {
           ok: false,
           message:
-            "crewrig init: --feedback-repo must be a repository URL https://<host>/<owner>/<repo>",
+            "crewrig init: --feedback-repo must be a repository URL https://<host>/<owner>/<repo>. A path deeper than <owner>/<repo> is accepted on a GitLab host only: gitlab.com, a host named gitlab.*, or a host that CREWRIG_GITLAB_HOSTS lists.",
         };
       }
       feedbackRepo = normalised;

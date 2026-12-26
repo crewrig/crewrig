@@ -357,6 +357,18 @@ describe("R13 and R19: the template, the launcher and init, end to end", () => {
     assert.ok(run.out.includes(".gitlab-ci.yml"), run.out);
   });
 
+  test("the launcher hands CREWRIG_GITLAB_HOSTS to init: a subgroup on a listed host is accepted", async () => {
+    const { rig, server, dir } = await world();
+    withOrigin(rig, dir, "git@code.acme.example:acme/team/cfg.git");
+
+    const run = await runLauncher(rig, dir, ["init"], {
+      env: { [VARIABLE]: server.origin, CREWRIG_GITLAB_HOSTS: "code.acme.example" },
+    });
+
+    assert.equal(run.code, 0, run.out);
+    assertScaffold(dir, "https://code.acme.example/acme/team/cfg", { pipeline: "gitlab" });
+  });
+
   test("init on an unknown forge scaffolds no pipeline, and --ci gives one (scenario)", async () => {
     const { rig, server, dir } = await world();
     const env = { [VARIABLE]: server.origin };
@@ -443,7 +455,7 @@ describe("R19: every rejected value, through the launcher", () => {
       const run = await runLauncher(rig, dir, ["init", "--feedback-repo", value], { env });
 
       assert.equal(run.code, 2, `${JSON.stringify(value)}: ${run.out}`);
-      assert.ok(!run.out.split("https://<host>/<owner>/<repo>").join("").includes(value), run.out);
+      assert.ok(!run.out.replace(/https:\/\/<host>\S*/g, "").includes(value), run.out);
       assert.deepEqual(snapshot(dir), before);
     }
   });

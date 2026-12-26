@@ -1,14 +1,14 @@
-# schedule-curator.ts — Install (or remove) a recurring local schedule that
-# runs `curate.ts --apply --dedup --max-issues 5` on the maintainer's
-# machine. Auto mode never runs on CI by design: MemPalace state is local.
+# schedule-curator.ts — Install, run or remove the recurring harness-curator job.
 #
 # Usage:
-#   node schedule-curator.ts             # interactive install
-#   node schedule-curator.ts --dry-run   # print the plist / cron line, no install
-#   node schedule-curator.ts --uninstall # remove the managed schedule entry
+#   node schedule-curator.ts [--frequency weekly|daily] [--hour <0-23>] [--dry-run]
+#       Install (the options, else a prompt on a terminal). --dry-run prints the
+#       definitions and registers nothing. One job per machine: the last install wins.
+#   node schedule-curator.ts --uninstall      Remove the job; no prerequisite is checked.
+#   node schedule-curator.ts --run [--set NAME=value]... [--log-file <path>]
+#       The form the job calls: runs `curate.ts --apply --dedup --max-issues 5`.
 #
-# Idempotency: re-running install replaces the previous entry, never
-# duplicates. On macOS the plist lives at
-# `~/Library/LaunchAgents/io.crewrig.harness-curator.plist`. On Linux the
-# crontab entry is wrapped between a recognizable marker comment.
+# --set takes CREWRIG_GITLAB_HOSTS, MEMPALACE_PYTHON, MEMPALACE_PALACE_PATH,
+# MEMPALACE_PALACE, MEMPAL_PALACE_PATH, MEMPALACE_CONFIG_DIR, MEMPALACE_BACKEND and
+# XDG_CONFIG_HOME. The connection settings of a remote MemPalace backend are refused.
 

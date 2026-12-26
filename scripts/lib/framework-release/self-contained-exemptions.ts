@@ -1,21 +1,19 @@
 // self-contained-exemptions.ts — the interim exemptions of the self-contained check (spec 0318 R3 and R5; spec 0310
-// R20). The list is concatenated from two modules, in this order: self-contained-exemptions-sources.ts and
-// self-contained-exemptions-dist.ts. Every entry that remains is owned by #2581 (the harness-curator schedule-curator
-// script and its compiled copies); the entries owned by #2236 were removed by its dead-instructions package (spec 0319 R11, row
-// `dead-instructions`). The list is checked when this module loads (assertWellFormed): a malformed entry stops the
-// import.
+// R20). The list is empty: the entries of the harness-curator schedule-curator script (owner #2581) were removed by
+// that ticket's pull request (spec 0323 R8 and R11), and the entries owned by #2236 were removed by its dead-instructions
+// package (spec 0319 R11, row `dead-instructions`). The list is checked when this module loads (assertWellFormed): a
+// malformed entry stops the import.
 
 import type { CheckResult, CountMismatch, Exemption, Finding } from "./self-contained-types.ts";
 import { byteCompare, compareFindings } from "./self-contained-text.ts";
-import { SOURCE_EXEMPTIONS } from "./self-contained-exemptions-sources.ts";
-import { DIST_EXEMPTIONS } from "./self-contained-exemptions-dist.ts";
 
 /**
  * Exemptions of the build, each for one exact (archive path, token) pair. Every entry names the owner
  * ticket whose diff removes it, in the same diff that gives the instruction its launcher form; the check
- * fails on a stale entry, so a removal cannot be forgotten. No glob is allowed.
+ * fails on a stale entry, so a removal cannot be forgotten. No glob is allowed. The list is empty: a new
+ * entry needs a reason that the shipped text cannot carry.
  */
-export const INTERIM_EXEMPTIONS: readonly Exemption[] = [...SOURCE_EXEMPTIONS, ...DIST_EXEMPTIONS];
+export const INTERIM_EXEMPTIONS: readonly Exemption[] = [];
 
 const TICKET = /^#\d+$/;
 

@@ -9,13 +9,14 @@
 //       defines the classes for these commands and for the families alike);
 //   (c) MCP_DAEMON_REPLACE_DEADLINE.
 // `setup` and `update` keep CREWRIG_TLS_CA, which their TLS step reads as a path (spec 0319 R10, spec 0315 R52); `build`,
-// every family and any other command strip it like the rest of class (a).
+// every family and any other command strip it like the rest of class (a). `init` keeps CREWRIG_GITLAB_HOSTS, the GitLab
+// hosts of its forge detection (spec 0314 R21); no other command keeps it.
 // Nothing else is removed: HOME, PATH, TMPDIR, NODE_EXTRA_CA_CERTS and SSL_CERT_FILE keep their meaning.
 // This file must keep no top-level read of `process.env`; the closure test checks it.
 
 import {
   inStrippedClasses,
-  keepsForTls,
+  keepsForCommand,
   MEMPALACE_ALLOWLIST,
   stripForFamily,
 } from "./runtime/env-policy.ts";
@@ -28,13 +29,13 @@ export { MEMPALACE_ALLOWLIST };
  * commands pass through. The classes are defined once, in runtime/env-policy.ts.
  */
 export function isStrippedVariable(name: string, command?: string): boolean {
-  if (keepsForTls(command, name)) return false;
+  if (keepsForCommand(command, name)) return false;
   return inStrippedClasses(name) && !MEMPALACE_ALLOWLIST.has(name.toUpperCase());
 }
 
 /**
  * Remove every stripped variable from `env` (`process.env` by default); returns the removed names. `command` is the
- * first argument of the entry: `setup` and `update` keep `CREWRIG_TLS_CA`, no other command does.
+ * first argument of the entry: `setup` and `update` keep `CREWRIG_TLS_CA`, and `init` keeps `CREWRIG_GITLAB_HOSTS`.
  */
 export function stripEnvironment(env: NodeJS.ProcessEnv = process.env, command?: string): string[] {
   const removed: string[] = [];

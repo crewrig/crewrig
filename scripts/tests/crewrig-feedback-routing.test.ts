@@ -22,6 +22,7 @@ import path from "node:path";
 import { after, before, describe, test } from "node:test";
 import { trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import { findTool } from "./lib/harness-curator-observe.ts";
+import { readConfig, runInit, templateOnlyDir, withOrigin } from "./lib/init-scaffold.ts";
 import { SKILL_MD, newWorld, type World } from "./lib/org-rig.ts";
 
 const rigs = trackRigs();
@@ -598,5 +599,117 @@ describe(
         ["gh", "glab"],
       );
     });
+  },
+);
+
+// --------------------------------------------------------------------------- a GitLab project in a subgroup
+
+const SUBGROUP_FEEDBACK = "https://gitlab.com/acme/platform/crewrig-config";
+
+describe(
+  "spec 0323 R7 and R10: a project in a GitLab subgroup keeps its whole path",
+  { skip: SKIP_WIN32 },
+  () => {
+    let orgSub: string;
+    let pythonPath: string;
+    let config: ReturnType<typeof readConfig>;
+
+    before(async () => {
+      const python = findTool("python3");
+      assert.ok(python !== undefined, "python3 not found: the curator needs it");
+      scratch = fs.realpathSync(
+        fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-fr-sg-")),
+      );
+      home = path.join(scratch, "home");
+      fs.mkdirSync(home);
+      shim = makeShims(python);
+      pythonPath = stubMempalace();
+
+      const rig = rigs.make();
+      const scaffold = templateOnlyDir(rig);
+      withOrigin(rig, scaffold, "git@gitlab.com:acme/platform/crewrig-config.git");
+      const init = await runInit(rig, scaffold);
+      assert.equal(init.code, 0, init.out);
+      config = readConfig(scaffold);
+
+      world = await newWorld(rigs, servers);
+      orgSub = world.makeOrg({
+        files: { "crewrig.config.toml": config.text, [ORG_SKILL]: SKILL_MD("acme-skill") },
+      });
+      const built = await world.run(orgSub, "build");
+      assert.equal(built.code, 0, built.out);
+    });
+
+    after(() => {
+      if (scratch !== undefined) fs.rmSync(scratch, { recursive: true, force: true });
+    });
+
+    const component = (root: string): string =>
+      path.join(orgSub, "dist", "org", root, "skills", "acme-skill", "SKILL.md");
+
+    test("init records the whole path and leaves canonical_repo upstream on two segments", () => {
+      assert.equal(config.feedback, SUBGROUP_FEEDBACK);
+      assert.equal(config.canonical, "https://github.com/crewrig/crewrig");
+    });
+
+    test("the built marker, the clustering and friction.ts forge all name the whole path", () => {
+      for (const root of CLI_ROOTS) {
+        const installed = installScripts(root);
+        const { payload, fields } = payloadOf(installed, component(root));
+        assert.equal(fields.feedback, SUBGROUP_FEEDBACK, root);
+        assert.equal(fields.canonical, "https://github.com/crewrig/crewrig", root);
+
+        const report = curate(installed, payload);
+        const filing = forge(installed, payload);
+
+        assert.equal(report.clusters[0]?.target_repo, SUBGROUP_FEEDBACK, root);
+        assert.deepEqual(report.routing_failures, []);
+        assert.equal(filing.forge, "glab");
+        assert.equal(filing.argv[filing.argv.indexOf("--repo") + 1], SUBGROUP_FEEDBACK);
+      }
+    });
+
+    test("--apply with a stand-in glab and no gh opens the issue on the subgroup project", () => {
+      const installed = installScripts(".claude");
+      const { payload } = payloadOf(installed, component(".claude"));
+      const stubs = forgeShims(["glab"], "subgroup-apply");
+
+      const out = run(
+        installed.dir,
+        installed.curate,
+        ["--from-stdin", "--apply"],
+        drawers(payload),
+        { PATH: stubs.path, PYTHONPATH: pythonPath },
+      );
+
+      assert.equal(out.status, 0, out.stdout + out.stderr);
+      const issues = stubs.calls().filter((argv) => argv[1] === "issue" && argv[2] === "create");
+      assert.equal(issues.length, 1, JSON.stringify(stubs.calls()));
+      assert.equal(issues[0]?.[issues[0].indexOf("--repo") + 1], SUBGROUP_FEEDBACK);
+    });
+
+    for (const [name, extra, expected] of [
+      ["the dry run contacts no forge", ["--dry-run"], 0],
+      ["the labels are created on the subgroup project through glab", [], 9],
+    ] as const) {
+      test(`setup-labels.ts on a subgroup: ${name}`, () => {
+        const installed = installScripts(".claude");
+        const script = path.join(installed.dir, "harness-curator", "scripts", "setup-labels.ts");
+        const stubs = forgeShims(["glab"], `subgroup-labels-${expected}`);
+
+        const out = run(installed.dir, script, ["--repo", SUBGROUP_FEEDBACK, ...extra], undefined, {
+          PATH: stubs.path,
+        });
+
+        assert.equal(out.status, 0, out.stdout + out.stderr);
+        const calls = stubs.calls();
+        assert.equal(calls.length, expected, JSON.stringify(calls));
+        for (const argv of calls)
+          assert.ok(
+            argv.some((arg) => arg.startsWith("projects/acme%2Fplatform%2Fcrewrig-config/labels/")),
+            argv.join(" "),
+          );
+      });
+    }
   },
 );

@@ -1,4 +1,4 @@
-// schedule-spec.ts — what a scheduled job runs and when (spec 0258 requirement 15).
+// spec.ts — what a scheduled job runs and when (spec 0258 requirement 15).
 
 export type ScheduleFrequency = "weekly" | "daily";
 

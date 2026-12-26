@@ -1,6 +1,8 @@
 // plain-url.ts — plain URLs and repository URLs of the framework entry point (spec 0314, shared
 // definitions; R14, R16). The launcher keeps its own copy: it must run before any file is installed.
 
+import { isGitlabHost } from "./forge.ts";
+
 /** The canonical repository of the framework, the value of `canonical_repo` (spec 0314 R16). */
 export const CANONICAL_REPO = "https://github.com/crewrig/crewrig";
 
@@ -26,13 +28,20 @@ export function normalizeRepo(text: string): string {
   return slashed.endsWith(".git") ? slashed.slice(0, -".git".length) : slashed;
 }
 
-/** A repository URL: `https://<host>/<owner>/<repo>` with no query, no fragment and exactly two path segments. */
-export function isRepositoryUrl(text: string): boolean {
+/**
+ * A repository URL: `https://<host>/<owner>/<repo>` with no query and no fragment, and exactly two path segments.
+ * On a GitLab host (spec 0314 R21) the path may have more, a project in a subgroup, when no segment is `-`, the
+ * separator of a project's pages.
+ */
+export function isRepositoryUrl(text: string, gitlabHosts: ReadonlySet<string>): boolean {
   if (!isPlainUrl(text) || text.includes("?") || text.includes("#")) return false;
   const url = new URL(text);
   if (url.protocol !== "https:") return false;
-  const segments = url.pathname.split("/");
-  return segments.length === 3 && segments[1] !== "" && segments[2] !== "";
+  const segments = url.pathname.split("/").slice(1);
+  if (segments.some((segment) => segment === "")) return false;
+  if (isGitlabHost(url.hostname, gitlabHosts))
+    return segments.length >= 2 && !segments.includes("-");
+  return segments.length === 2;
 }
 
 /**

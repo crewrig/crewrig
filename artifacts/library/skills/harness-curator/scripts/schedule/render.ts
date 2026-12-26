@@ -1,16 +1,15 @@
-// schedule-render.ts — PURE renderers of the calendar-triggered job of the
-// service layer (spec 0258 requirement 15; PLAN v2 step 16): a launchd plist, a
-// systemd `.service` + `.timer` pair and a Task Scheduler XML. No file is read or
-// written and nothing is spawned; the caller writes the text (the Task Scheduler
-// XML is encoded with `encodeUtf16le`). Every renderer validates the spec first.
+// render.ts — PURE renderers of the calendar-triggered job (spec 0258 requirement 15): a launchd
+// plist, a systemd `.service` + `.timer` pair and a Task Scheduler XML. No file is read or
+// written and nothing is spawned; the caller writes the text (the Task Scheduler XML is encoded
+// with `encodeUtf16le`). Every renderer validates the spec first.
 //
-// There is no `bash -lc` and no `RunAtLoad`/`Restart`: the job fires on its
-// calendar only, runs `<nodePath> <entry> <args>` and carries the installer's PATH.
+// There is no `bash -lc` and no `RunAtLoad`/`Restart`: the job fires on its calendar only, runs
+// `<nodePath> <entry> <args>` and carries the installer's PATH.
 
-import type { ScheduleNames } from "./schedule-names.ts";
-import { validateSchedule } from "./schedule-spec.ts";
-import type { ScheduleSpec } from "./schedule-spec.ts";
-import { TASK_MARKER, quoteArg, xmlEscape } from "./windows-task-xml.ts";
+import type { ScheduleNames } from "./names.ts";
+import { validateSchedule } from "./spec.ts";
+import type { ScheduleSpec } from "./spec.ts";
+import { TASK_MARKER, quoteArg, xmlEscape } from "./windows-task.ts";
 
 const hh = (hour: number): string => String(hour).padStart(2, "0");
 
@@ -127,7 +126,7 @@ function checkXmlText(label: string, value: string): void {
 
 /**
  * The Task Scheduler XML (text; the caller encodes it with `encodeUtf16le`). The
- * Description carries `crewrig:service-task <URI>` so `task-ownership.ts`
+ * Description carries `crewrig:service-task <URI>` so `windows-task.ts`
  * classifies it. The interpreter and entry paths may not hold a double quote:
  * the entry is always quoted in `Arguments`, as in the daemon templates.
  */

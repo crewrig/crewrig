@@ -10,6 +10,7 @@ const ROOT = path.resolve(import.meta.dirname, "..", "..");
 const LIMIT = 300;
 const PATTERNS = [
   "scripts/lib/service/**/*.ts",
+  "artifacts/library/skills/harness-curator/scripts/schedule/*.ts",
   "scripts/lib/mempalace-python.ts",
   "scripts/lib/mempalace-pin.ts",
   "scripts/tests/service-*.test.ts",

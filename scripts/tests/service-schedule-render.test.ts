@@ -1,17 +1,20 @@
-// service-schedule-render.test.ts — scripts/lib/service/schedule-{spec,render}.ts
+// service-schedule-render.test.ts — the harness-curator skill's schedule/{spec,render}.ts
 // (spec 0258 requirement 15): the three pure renderers, weekly and daily.
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { curatorNames } from "../../artifacts/library/skills/harness-curator/scripts/schedule/names.ts";
 import {
   renderCalendarPlist,
   renderCalendarTaskXml,
   renderTimerPair,
-} from "../lib/service/schedule-render.ts";
-import { curatorNames } from "../lib/service/schedule-names.ts";
-import { validateSchedule } from "../lib/service/schedule-spec.ts";
-import type { ScheduleSpec } from "../lib/service/schedule-spec.ts";
-import { classifyTask, expectationFromDefinition } from "../lib/service/task-ownership.ts";
+} from "../../artifacts/library/skills/harness-curator/scripts/schedule/render.ts";
+import { validateSchedule } from "../../artifacts/library/skills/harness-curator/scripts/schedule/spec.ts";
+import type { ScheduleSpec } from "../../artifacts/library/skills/harness-curator/scripts/schedule/spec.ts";
+import {
+  classifyTask,
+  expectationFromDefinition,
+} from "../../artifacts/library/skills/harness-curator/scripts/schedule/windows-task.ts";
 
 const names = curatorNames();
 const weekly: ScheduleSpec = {
