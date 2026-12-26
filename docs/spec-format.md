@@ -208,14 +208,18 @@ them into the base in the same pull request, and delete the delta files
 
 #### Fold status rule
 
-A fold needs every file of the id, base and deltas, to carry the same `status`.
-Before folding, each delta whose status lags its evidence is flipped on that
-evidence, in its own commit, with the `pr-logbook` skill's `flip-spec-status.ts`.
+The base file sets the status of the fold. Before folding, each file of the id,
+base or delta, whose status lags its evidence is flipped on that evidence, in its
+own commit, with the `pr-logbook` skill's `flip-spec-status.ts`. If the base is
+then still less advanced than a delta, because requirements of its own have not
+shipped, the folded spec keeps the status of the base, which describes the whole
+document, and the trace records the status and the evidence of each delta.
+
 The evidence is the related issue closed as completed, plus the behaviour
 present on the default branch: an implementing commit, or the shipped artifact
 cited by path and line. The evidence is quoted in the trace comment. When a
-delta's content has not shipped, the fold, and so the amendment, waits until it
-has.
+delta's content has not shipped and the base is ahead of it, the fold, and so the
+amendment, waits until it has.
 
 `task spec:derive-status -- --branch HEAD --scope approved-deltas` lists the
 evidence for every `approved` legacy delta: the related issue state and the
@@ -225,12 +229,13 @@ implementing commit when one is found, with a `Verdict` of `flip-implemented`
 report only; the flip stays a manual `flip-spec-status.ts` commit, and the
 ambiguous cases still need a human reading of the shipped artifact.
 
-If the evidence cannot be established, or the content was abandoned, the
-amendment is escalated to the user in every interaction mode. The user either
+Two cases are escalated to the user in every interaction mode: content that was
+abandoned, and a delta that the base is ahead of and whose evidence cannot be
+established. A base that is behind its deltas is not one of them. The user either
 confirms that the content is abandoned, in which case the fold drops it as a
 removal and tombstones its requirement ids, or keeps the amendment waiting. A
-fold never lowers a status: the flips come first, so the folded base already
-carries the common status.
+fold never lowers a status: apart from the flips, the status line of the base does
+not change.
 
 ### Trace template
 
@@ -266,16 +271,16 @@ changes no shared contract is covered by the pull request review.
 Before ADR-0029, a spec changed through delta-spec files,
 `/specs/<NNNN>-<slug>.delta-<NN>.md`, each with the three H2 sections `## ADDED`,
 `## MODIFIED` and `## REMOVED` (quote the original line, then show the
-replacement). Those files stay on `main` as read-only history until they are
-folded:
+replacement). None is left on `main` since issue #2358. The rules below,
+and the fold rules above, serve a branch or a fork that still carries some, where
+they stay as read-only history until they are folded:
 
 - No new delta-spec file is created. The linter rejects one that is absent from
   the base branch (spec 0009 R11).
 - The linter still checks the three headings of a legacy delta (spec 0009 R6),
   and its frontmatter like any other spec.
 - A legacy delta's `status` may be flipped on its evidence (*Fold status rule*).
-- Consolidating the remaining legacy deltas is a follow-up ticket, batched per
-  spec family. Requirement 15 of spec 0003 keeps them readable until then.
+- Requirement 15 of spec 0003 keeps them readable by the tooling until then.
 
 While a spec still has legacy deltas, its cumulative version is the `version` of
 its highest-numbered delta-spec, as before ADR-0029. The fold copies that version
