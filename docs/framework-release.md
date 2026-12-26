@@ -45,6 +45,14 @@ archive path from different sources fail the build.
 The version lives in one place, `version` in the root `package.json`. A tag whose `X.Y.Z` differs from the declared
 version fails its job before any release exists.
 
+Two pull requests on `main` surround a stable release:
+
+1. Before the first tag of a version, prerelease included, one sets `version` in `package.json` and `package-lock.json`
+   (`npm version <X.Y.Z> --no-git-tag-version`). Spec 0288 R10 gives the number: MAJOR for a breaking change to a
+   public surface, at least MINOR for an additive one.
+2. After the stable release, one sets `templates/org-repo/crewrig.pin.json` to its version and digest (spec 0314 R13).
+   Until then, a new organization repository starts on the previous version.
+
 ## Publishing once
 
 The publisher creates the release unpublished, attaches the asset, compares the SHA-256 GitHub computed for it

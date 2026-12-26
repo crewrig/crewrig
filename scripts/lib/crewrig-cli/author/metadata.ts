@@ -1,17 +1,23 @@
-// metadata.ts — the front matter rules of `author check` for one component source (spec 0320 R12 (a) and (d)): the
+// metadata.ts — the front matter rules of `author check` for one component source (spec 0320 R12 (a), (d) and (f)): the
 // description cap of an agent or a command (a skill's cap is the lint's, spec 0293 R3, run by the quality check), the
 // `metadata.model` profile of an agent (the fork-mode checker of spec 0195 R23 to R25, handed the source text and no
-// file) and the SemVer MAJOR.MINOR.PATCH of `metadata.provenance.version`, for every type when the key is present.
+// file), the SemVer MAJOR.MINOR.PATCH of `metadata.provenance.version`, for every type when the key is present, and the
+// `not-built` error of a component that `build` skips for want of a name (the question that `build` asks, tiers.ts).
 
 import { checkSource } from "../../governance/agent-profiles.ts";
 import { AgentProfilesError } from "../../governance/agent-profiles-yq.ts";
 import { MAX_DESCRIPTION_CHARS, readDescription } from "../../governance/description-length.ts";
 import { firstLine } from "../../first-line.ts";
+import { hasNoName } from "../../build-components/tiers.ts";
+import type { SourceDoc } from "../../build-components/types.ts";
 import type { YamlNamespace } from "../../skill-quality/types.ts";
 import type { Component } from "./components.ts";
 import type { Finding } from "./output.ts";
 
 const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+
+const NOT_BUILT_MESSAGE =
+  "build skips this component because it reads no name in it; give it a non-empty name in a closed front matter block (between two --- lines) that parses as YAML.";
 
 /** The object at `key` of `parent`, or undefined when it is absent or not an object. */
 function objectAt(parent: unknown, key: string): Record<string, unknown> | undefined {
@@ -29,6 +35,14 @@ export function provenanceVersion(front: Record<string, unknown> | null): unknow
 
 function error(file: string, rule: string, message: string): Finding {
   return { severity: "error", file, rule, message };
+}
+
+/**
+ * The `not-built` finding of a component whose source `build` reads no name in (spec 0320 R12 (f)), or none. `source` is
+ * read by the build's reader, so the question is the one `build` asks; the finding is beside the other findings.
+ */
+export function notBuiltFindings(component: Component, source: SourceDoc): Finding[] {
+  return hasNoName(source) ? [error(component.file, "not-built", NOT_BUILT_MESSAGE)] : [];
 }
 
 /** The front matter findings of one component source whose text is `text` and whose parsed front matter is `front`. */

@@ -52,6 +52,59 @@ async function world(): Promise<{ rig: Rig; server: TestServer; dir: string }> {
   return { rig, server, dir: copyTemplate(rig, pinOf(archive)) };
 }
 
+// ------------------------------------------------------------------------------------ R25: the documented bot
+
+// Not evaluated here: the JSONata `transformTemplates` of the custom datasource, which needs a JSONata
+// implementation the repository does not depend on. A real Renovate run proves it.
+
+interface Renovate {
+  customDatasources: Record<string, { defaultRegistryUrlTemplate: string }>;
+  customManagers: {
+    managerFilePatterns: string[];
+    matchStrings: string[];
+    datasourceTemplate: string;
+  }[];
+  packageRules: { matchDatasources: string[]; automerge?: boolean }[];
+}
+
+const templateReadme = (): string => fs.readFileSync(path.join(TEMPLATE_DIR, "README.md"), "utf8");
+
+/** The one Renovate configuration that the template README prints. */
+function renovate(): Renovate {
+  const blocks = [...templateReadme().matchAll(/^```json\n([\s\S]*?)^```$/gm)]
+    .map((match) => match[1] as string)
+    .filter((block) => block.includes('"customManagers"'));
+  assert.equal(blocks.length, 1, "one Renovate configuration in the README");
+  return JSON.parse(blocks[0] as string) as Renovate;
+}
+
+const shippedPin = (): Record<string, string> =>
+  JSON.parse(fs.readFileSync(path.join(TEMPLATE_DIR, "crewrig.pin.json"), "utf8")) as Record<
+    string,
+    string
+  >;
+
+/** The expression of the recipe, run over `text`. */
+function pinMatch(text: string): RegExpExecArray | null {
+  const [expression] = renovate().customManagers[0]?.matchStrings ?? [];
+  assert.ok(expression !== undefined, "the manager has an expression");
+  return new RegExp(expression, "d").exec(text);
+}
+
+/** The shipped pin as a file, with `base_url` at `position` among its members, or absent. */
+function pinText(position?: number): string {
+  const members = Object.entries(shippedPin()).filter(([key]) => key !== "base_url");
+  if (position !== undefined) members.splice(position, 0, ["base_url", "https://mirror.example/r"]);
+  return `${JSON.stringify(Object.fromEntries(members), null, 2)}\n`;
+}
+
+const PLACES: readonly (readonly [string, number | undefined])[] = [
+  ["no base_url", undefined],
+  ["base_url before", 0],
+  ["base_url between", 1],
+  ["base_url after", 2],
+];
+
 describe("R12 and R13: the template directory", () => {
   test("holds exactly the launcher, the pin and the README", () => {
     assert.deepEqual(treeList(TEMPLATE_DIR).sort(), ["README.md", "crewrig", "crewrig.pin.json"]);
@@ -124,6 +177,98 @@ describe("R12 and R13: the template directory", () => {
     ]) {
       assert.ok(readme.includes(phrase), `the README mentions ${phrase}`);
     }
+  });
+
+  test("R25: the README's Renovate configuration parses and manages crewrig.pin.json only", () => {
+    const patterns = renovate().customManagers.flatMap((manager) => manager.managerFilePatterns);
+    const managed = (file: string): boolean =>
+      patterns.some((pattern) => {
+        const body = /^\/(.*)\/$/.exec(pattern)?.[1];
+        assert.ok(body !== undefined, `a regular expression between slashes: ${pattern}`);
+        return new RegExp(body).test(file);
+      });
+
+    assert.ok(managed("crewrig.pin.json"));
+    for (const other of [
+      "sub/crewrig.pin.json",
+      "crewrig.pin.json5",
+      "crewrigXpin.json",
+      "old-crewrig.pin.json",
+      "package.json",
+    ]) {
+      assert.ok(!managed(other), other);
+    }
+  });
+
+  test("R25: its expression captures version and sha256 of the shipped pin, wherever base_url stands", () => {
+    const { version, sha256 } = shippedPin();
+
+    for (const [label, position] of PLACES) {
+      const match = pinMatch(pinText(position));
+
+      assert.equal(match?.groups?.["currentValue"], version, label);
+      assert.equal(match?.groups?.["currentDigest"], sha256, label);
+    }
+    assert.ok(
+      pinMatch(fs.readFileSync(path.join(TEMPLATE_DIR, "crewrig.pin.json"), "utf8")),
+      "the shipped file as written",
+    );
+  });
+
+  test("R25: with sha256 before version the expression finds nothing, as the README warns", () => {
+    const { version, sha256 } = shippedPin();
+
+    const match = pinMatch(JSON.stringify({ sha256, version }, null, 2));
+
+    assert.equal(match, null);
+    assert.match(templateReadme(), /Keep `version` before `sha256`/);
+  });
+
+  test("R25: replacing the two captured values gives the new pin, base_url untouched", () => {
+    const next = { version: "99.0.1", sha256: "ab".repeat(32) };
+    for (const [label, position] of PLACES) {
+      const before = pinText(position);
+      const indices = pinMatch(before)?.indices?.groups;
+      const value = indices?.["currentValue"];
+      const digest = indices?.["currentDigest"];
+      assert.ok(value !== undefined && digest !== undefined, label);
+
+      // The later capture first, so that the earlier indices stay valid.
+      const after = [
+        before.slice(0, value[0]),
+        next.version,
+        before.slice(value[1], digest[0]),
+        next.sha256,
+        before.slice(digest[1]),
+      ].join("");
+
+      const expected = { ...(JSON.parse(before) as Record<string, string>), ...next };
+      assert.deepEqual(JSON.parse(after), expected, label);
+    }
+  });
+
+  test("R25: one datasource, read 100 releases at a time, never merged automatically", () => {
+    const config = renovate();
+    const [name] = Object.keys(config.customDatasources);
+    const datasource = `custom.${name}`;
+    const url = new URL(config.customDatasources[name as string]!.defaultRegistryUrlTemplate);
+
+    assert.equal(Object.keys(config.customDatasources).length, 1);
+    assert.equal(url.searchParams.get("per_page"), "100");
+    assert.equal(config.customManagers[0]?.datasourceTemplate, datasource);
+    const rules = config.packageRules.filter((rule) => rule.matchDatasources.includes(datasource));
+    assert.equal(rules.length, 1, "a package rule for the datasource of the manager");
+    assert.equal(rules[0]?.automerge, false);
+  });
+
+  test("R25: the README keeps the check of the digest by a person against the release page", () => {
+    const readme = templateReadme().replace(/\s+/g, " ");
+
+    assert.match(readme, /The reviewer checks the digest against the release page again/);
+    assert.match(
+      readme,
+      /compare `version` and `sha256` with the digest of the asset on the \[release page\]\(https:\/\/github\.com\/crewrig\/crewrig\/releases\)/,
+    );
   });
 });
 

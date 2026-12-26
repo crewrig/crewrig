@@ -24,3 +24,5 @@ crewrig-build:
     paths: [.crewrig-home/.crewrig/versions/]
   script:
     - HOME="$CI_PROJECT_DIR/.crewrig-home" node crewrig build
+    # `build` skips a component whose `name` it cannot read, with a warning; this command refuses it.
+    - HOME="$CI_PROJECT_DIR/.crewrig-home" node crewrig author check
