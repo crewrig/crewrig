@@ -30,9 +30,8 @@ import { skipLinkedConfig, skipLinkedDir } from "./home-link-guard.ts";
 import { protectBeforeWrite } from "./home-backup.ts";
 import { noteWritten } from "./rule-digests.ts";
 import { escapeBidi } from "./org-mcp-members.ts";
-import { overlayPath, tierRoot } from "./org-roots.ts";
-import { stagingRoot } from "./tier-build.ts";
 import { CLI_LABELS, authoredRoute, type AuthoredRoute } from "./tier-authored-route.ts";
+import { authoredSourceDir, globNames } from "./tier-placements.ts";
 import type { TierCtx } from "./tier-install.ts";
 import { operatorWarning } from "./tier-operator-warning.ts";
 
@@ -72,18 +71,6 @@ export function tierDefinesComponent(orgDir: string, tier: string): boolean {
   return TIER_COMPONENT_TYPES.some(
     (type) => !holdsNothingButKeep(path.join(orgDir, "artifacts", tier, type), type),
   );
-}
-
-/** The entries of `dir` a shell `*` glob matches (no hidden names), in code-unit order. */
-function entriesOf(dir: string): string[] {
-  try {
-    return fs
-      .readdirSync(dir)
-      .filter((name) => !name.startsWith("."))
-      .sort();
-  } catch {
-    return [];
-  }
 }
 
 /** `~/<rel>` with forward slashes, the form the setup lines show a home path in. */
@@ -194,11 +181,8 @@ function installDeclaration(
 /** Install one type of the tier by its route; returns the number of entries that failed. */
 function installType(options: AuthoredOptions, type: string, route: AuthoredRoute): number {
   const { ctx, cli, tier } = options;
-  const sourceDir =
-    route.kind === "place" && route.staged !== undefined
-      ? path.join(stagingRoot(tierRoot(ctx, tier), cli, tier), route.staged)
-      : overlayPath(ctx, `artifacts/${tier}/${type}`);
-  const entries = entriesOf(sourceDir);
+  const sourceDir = authoredSourceDir(ctx, cli, tier, type, route);
+  const entries = globNames(sourceDir);
   if (entries.length === 0) return 0;
   const singular = SINGULAR[type] ?? type;
   let failed = 0;
