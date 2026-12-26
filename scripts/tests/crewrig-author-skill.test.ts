@@ -87,7 +87,7 @@ describe("R7 and R8: one library skill, a description of at most 1024 characters
     const front = rig.frontmatterOf(rig.sourceText("SKILL.md")).join("\n");
     assert.match(front, /^name: org-authoring$/m);
     assert.match(front, /^type: skill$/m);
-    assert.match(front, /version: "1\.0\.0"/);
+    assert.match(front, /version: "1\.1\.0"/);
     assert.match(front, /canonical: "\$\{CANONICAL_REPO\}"/);
     const description = /^description: '(.*)'$/m.exec(front)?.[1] ?? "";
     const size = description.length;

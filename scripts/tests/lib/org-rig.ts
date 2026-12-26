@@ -14,17 +14,16 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { writeFrameworkArchive } from "../../lib/framework-release/archive.ts";
-import { resolveManifest } from "../../lib/framework-release/manifest.ts";
 import { stageJsYaml } from "../../lib/framework-release/vendor.ts";
 import {
   REPO,
   copyTemplate,
   ensureBuiltTier,
   pinOf,
+  releaseFiles,
   runLauncher,
   runNode,
   serveArchive,
-  testManifestRecords,
   type Archive,
   type Rig,
   type RunOptions,
@@ -117,7 +116,7 @@ export function archiveOfVersion(version: string, variant: ArchiveVariant = {}):
   const target = path.join(dir, `crewrig-${version}.tgz`);
   const removed = new Set(variant.remove ?? []);
   const replaced = variant.replace ?? {};
-  const files = resolveManifest(REPO, testManifestRecords())
+  const files = releaseFiles(version, dir)
     .filter((file) => !removed.has(file.path) && !(file.path in replaced))
     .map((file) => ({ ...file }));
   for (const [rel, content] of Object.entries(replaced)) {

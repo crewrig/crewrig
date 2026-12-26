@@ -11,13 +11,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
 import { pathToFileURL } from "node:url";
-import { resolveManifest } from "../lib/framework-release/manifest.ts";
 import {
   CANONICAL_REPO,
   assertScaffold,
   git,
   type Pipeline,
   runInit,
+  INIT_VERSION,
   templateOnlyDir,
   withOrigin,
 } from "./lib/init-scaffold.ts";
@@ -27,7 +27,7 @@ import {
   REPO,
   runNode,
   snapshot,
-  testManifestRecords,
+  writeVersionRoot,
   trackRigs,
   treeList,
   type Rig,
@@ -648,14 +648,10 @@ describe("R14: on a GitLab host the path may be deeper than <owner>/<repo>", () 
   }
 });
 
-/** The entry point with the files of manifest.txt only, in a directory the test may spoil. */
+/** The entry point with the files of an archive only, in a directory the test may spoil. */
 function copyVersionRoot(rig: Rig): string {
   const root = rig.newDir("version");
-  for (const file of resolveManifest(REPO, testManifestRecords())) {
-    const target = path.join(root, ...file.path.split("/"));
-    fs.mkdirSync(path.dirname(target), { recursive: true });
-    fs.copyFileSync(file.abs, target);
-  }
+  writeVersionRoot(root, INIT_VERSION);
   return path.join(root, "scripts", "crewrig-cli.ts");
 }
 

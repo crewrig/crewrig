@@ -8,15 +8,16 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { loadConfig, validateCanonicalRepo } from "../../lib/build-components/config.ts";
 import {
   NO_TYPELESS_WARNING,
-  ENTRY_POINT,
   REPO,
   copyTemplate,
   runNode,
   treeList,
+  writeVersionRoot,
   type Rig,
   type RunOptions,
   type RunResult,
@@ -57,6 +58,7 @@ export function expectedListing(
     ...template,
     ...(pipeline === "none" ? [] : [PIPELINES[pipeline].rel]),
     "crewrig.config.toml",
+    "CREWRIG-COMPONENTS.md",
     "config/ORGANIZATION.md",
     "config/TOOLS.md",
     ...catalogFiles(),
@@ -153,19 +155,45 @@ export function assertScaffold(
   }
 }
 
-/** A directory holding only what the template provides, with a pin that no run of init reads. */
+/** The version of the pin of `templateOnlyDir`, and so of the version root that `runInit` runs from. */
+export const INIT_VERSION = "1.0.0-next.1";
+
+/**
+ * A directory holding only what the template provides. Its pin's digest is never read by init; its version must be the
+ * one of the version root that runs it (spec 0331 R6: the list refuses another one).
+ */
 export function templateOnlyDir(rig: Rig): string {
-  return copyTemplate(rig, { version: "1.0.0-next.1", sha256: "0".repeat(64) });
+  return copyTemplate(rig, { version: INIT_VERSION, sha256: "0".repeat(64) });
 }
 
-/** `node <entry point> init <args>` in `dir`, as the launcher would run it from a verified version. */
+let cachedEntry: string | undefined;
+
+/**
+ * The entry point of a version root of INIT_VERSION: the files of a release archive, component index included, which a
+ * checkout does not hold (spec 0331 R6). Written once per process outside the checkout.
+ */
+export function initEntry(): string {
+  if (cachedEntry === undefined) {
+    const root = fs.realpathSync.native(
+      fs.mkdtempSync(path.join(fs.realpathSync.native(os.tmpdir()), "crewrig-init-root-")),
+    );
+    process.once("exit", () => {
+      fs.rmSync(root, { recursive: true, force: true });
+    });
+    writeVersionRoot(root, INIT_VERSION);
+    cachedEntry = path.join(root, "scripts", "crewrig-cli.ts");
+  }
+  return cachedEntry;
+}
+
+/** `node <entry point> init <args>` in `dir`, as the launcher would run it from a verified version (`initEntry`). */
 export function runInit(
   rig: Rig,
   dir: string,
   args: readonly string[] = [],
   options: RunOptions & { entry?: string } = {},
 ): Promise<RunResult> {
-  const { entry = ENTRY_POINT, ...rest } = options;
+  const { entry = initEntry(), ...rest } = options;
   return runNode(rig, entry, ["init", ...args], {
     cwd: dir,
     nodeArgs: [NO_TYPELESS_WARNING],
