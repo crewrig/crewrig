@@ -1,4 +1,4 @@
-// schedule-systemd.ts — the Linux calendar-trigger backend (spec 0258 requirement 15).
+// systemd.ts — the Linux calendar-trigger backend (spec 0258 requirement 15).
 //
 // A `Type=oneshot` `<unit>.service` and the `<unit>.timer` that fires it, both under
 // `~/.config/systemd/user`, written through staged temp files. The timer is the unit that
@@ -11,14 +11,13 @@
 import { existsSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import path from "node:path";
-import { runManager } from "./exec.ts";
-import type { ExecResult } from "./exec.ts";
-import { writeStaged } from "./program-install.ts";
-import { renderTimerPair } from "./schedule-render.ts";
-import type { ScheduleBackend, UninstallOutcome } from "./schedule-backend.ts";
-import type { ScheduleNames } from "./schedule-names.ts";
-import type { ScheduleSpec } from "./schedule-spec.ts";
-import { unitPathFor } from "./systemd.ts";
+import type { ScheduleBackend, UninstallOutcome } from "./backend.ts";
+import { unitPathFor, writeStaged } from "./definitions.ts";
+import { runManager } from "./manager.ts";
+import type { ExecResult } from "./manager.ts";
+import type { ScheduleNames } from "./names.ts";
+import { renderTimerPair } from "./render.ts";
+import type { ScheduleSpec } from "./spec.ts";
 
 function systemctl(...args: string[]): ExecResult {
   return runManager("systemctl", ["--user", ...args]);

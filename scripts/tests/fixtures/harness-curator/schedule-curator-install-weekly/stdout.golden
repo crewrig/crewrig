@@ -5,10 +5,12 @@
 Target OS:  Linux
 Curator:    <SCRIPTS>/curate
 Logfile:    <HOME>/.local/state/crewrig/harness-curator.log
+Preflight:  ok
 
 Wrote: <HOME>/.config/systemd/user/io.crewrig.harness-curator.service
 Wrote: <HOME>/.config/systemd/user/io.crewrig.harness-curator.timer
 Enabled and scheduled: io.crewrig.harness-curator.timer
+Registered: <SCRIPTS>/schedule-curator
 Note: a crontab entry from an earlier version (marker "# crewrig-harness-curator") is not removed by this command; remove it manually with "crontab -e".
 
 Reactive trigger (run manually when a severity:high friction is filed):

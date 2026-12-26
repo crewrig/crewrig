@@ -276,11 +276,7 @@ describe("row `dead-instructions`: the interim exemptions owned by #2236 are gon
     );
   });
 
-  test("what remains is owned by #2581 and names the harness-curator skill", () => {
-    assert.ok(INTERIM_EXEMPTIONS.length > 0);
-    for (const entry of INTERIM_EXEMPTIONS) {
-      assert.equal(entry.ticket, "#2581", `${entry.file} ${entry.token}`);
-      assert.match(entry.file, /harness-curator/);
-    }
+  test("the interim list is empty: the last entries went with #2581", () => {
+    assert.deepEqual(INTERIM_EXEMPTIONS, []);
   });
 });

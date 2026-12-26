@@ -97,8 +97,8 @@ describe("self-contained check: exemptions are exact and expire", () => {
 });
 
 describe("self-contained check: the interim exemption list", () => {
-  it("holds only well-formed, exact entries", () => {
-    assert.ok(INTERIM_EXEMPTIONS.length > 0);
+  it("is empty, and holds only well-formed, exact entries", () => {
+    assert.equal(INTERIM_EXEMPTIONS.length, 0);
     const seen = new Set<string>();
     for (const e of INTERIM_EXEMPTIONS) {
       assert.match(e.ticket, /^#[0-9]+$/, `ticket of ${e.file} ${e.token}`);

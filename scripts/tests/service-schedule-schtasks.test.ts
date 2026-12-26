@@ -1,5 +1,5 @@
-// service-schedule-schtasks.test.ts — scripts/lib/service/schedule-schtasks.ts (spec 0258
-// requirement 15; PLAN v2 step 17), driven through the fake schtasks behind the exec.ts
+// service-schedule-schtasks.test.ts — the harness-curator skill's schedule/schtasks.ts (spec 0258
+// requirement 15; PLAN v2 step 17), driven through the fake schtasks behind the skill's manager.ts
 // seam so it runs on macOS and Linux: no `/Run`, a foreign task is refused untouched, and
 // nothing is left on a failure. Throwaway leaves only; no real task is ever registered.
 
@@ -7,11 +7,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { setExecutableOverride } from "../lib/service/exec.ts";
-import { curatorNames } from "../lib/service/schedule-names.ts";
-import { renderCalendarTaskXml } from "../lib/service/schedule-render.ts";
-import { createScheduleBackend } from "../lib/service/schedule-schtasks.ts";
-import type { ScheduleSpec } from "../lib/service/schedule-spec.ts";
+import { setExecutableOverride } from "../../artifacts/library/skills/harness-curator/scripts/schedule/manager.ts";
+import { curatorNames } from "../../artifacts/library/skills/harness-curator/scripts/schedule/names.ts";
+import { renderCalendarTaskXml } from "../../artifacts/library/skills/harness-curator/scripts/schedule/render.ts";
+import { createScheduleBackend } from "../../artifacts/library/skills/harness-curator/scripts/schedule/schtasks.ts";
+import type { ScheduleSpec } from "../../artifacts/library/skills/harness-curator/scripts/schedule/spec.ts";
 import { installFakeSchtasks } from "./lib/fake-schtasks.ts";
 import type { FakeSchtasks } from "./lib/fake-schtasks.ts";
 
@@ -30,7 +30,7 @@ const spec: ScheduleSpec = {
 let fake: FakeSchtasks;
 let savedUser: string | undefined;
 beforeEach(() => {
-  fake = installFakeSchtasks();
+  fake = installFakeSchtasks(setExecutableOverride);
   savedUser = process.env["USERNAME"];
   process.env["USERNAME"] = "dev";
 });

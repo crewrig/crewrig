@@ -1,1 +1,2 @@
-Error: 'gh' is not authenticated. Run 'gh auth login' first.
+Error: --apply requires 'gh' to be logged in to github.com (run 'gh auth login --hostname github.com' in a terminal).
+Error: the scheduled run would fail, so nothing was registered. Fix the causes named above and install again.

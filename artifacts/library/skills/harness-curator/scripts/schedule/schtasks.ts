@@ -1,28 +1,33 @@
-// schedule-schtasks.ts — the Windows calendar-trigger backend (spec 0258 requirement 15).
+// schtasks.ts — the Windows calendar-trigger backend (spec 0258 requirement 15).
 //
-// An own flow, not the daemon backend's: there is NO `/Run` (the job fires on its calendar
-// only). An existing task is read through task-ownership.ts; a task that is not CrewRig's is
-// refused untouched; an own one is disabled, ended and deleted before the new definition is
-// created from a UTF-16LE XML in a 0600 temp file. A created task that `/Query` does not
-// return is deleted again. Presence and every mutation are decided by exit statuses only,
-// no localized text is parsed (the verbatim text is quoted in diagnostics).
+// An own flow: there is NO `/Run` (the job fires on its calendar only). An existing task is read
+// and classified (windows-task.ts); a task that is not CrewRig's is refused untouched; an own one
+// is disabled, ended and deleted before the new definition is created from a UTF-16LE XML in a
+// 0600 temp file. A created task that `/Query` does not return is deleted again. Presence and
+// every mutation are decided by exit statuses only, no localized text is parsed (the verbatim
+// text is quoted in diagnostics).
 //
 // Ownership is the marker and the task URI; the first argument of the existing task is not
-// compared, because the entry lives in a checkout and a reinstall from another checkout must
-// still replace its own task (the daemon tasks compare it: their program path is fixed).
+// compared, because the entry lives in a user directory and a reinstall from another copy of the
+// skill must still replace its own task.
 
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runManager } from "./exec.ts";
-import type { ExecResult } from "./exec.ts";
-import { renderCalendarTaskXml } from "./schedule-render.ts";
-import type { Outcome, ScheduleBackend, UninstallOutcome } from "./schedule-backend.ts";
-import type { ScheduleNames } from "./schedule-names.ts";
-import type { ScheduleSpec } from "./schedule-spec.ts";
-import { GROUP_POLICY_SENTENCE } from "./schtasks.ts";
-import { classifyTask, expectationFromDefinition, readTaskXml } from "./task-ownership.ts";
-import { currentUserId, encodeUtf16le } from "./windows-task-xml.ts";
+import type { Outcome, ScheduleBackend, UninstallOutcome } from "./backend.ts";
+import { runManager } from "./manager.ts";
+import type { ExecResult } from "./manager.ts";
+import type { ScheduleNames } from "./names.ts";
+import { renderCalendarTaskXml } from "./render.ts";
+import type { ScheduleSpec } from "./spec.ts";
+import {
+  GROUP_POLICY_SENTENCE,
+  classifyTask,
+  currentUserId,
+  encodeUtf16le,
+  expectationFromDefinition,
+  readTaskXml,
+} from "./windows-task.ts";
 
 const mgr = (...args: string[]): ExecResult => runManager("schtasks", args);
 const verbatim = (r: ExecResult): string => `${r.stderr}${r.stdout}`.trim() || `(${r.kind})`;
@@ -95,7 +100,7 @@ export function createScheduleBackend(): ScheduleBackend {
       if (query.kind !== "ok") {
         mgr("/Delete", "/TN", task, "/F");
         return fail(
-          `the created task is not returned by schtasks /Query /TN ${task}: ${verbatim(query)}; deleted it`,
+          `the created Task Scheduler entry is not returned by schtasks /Query /TN ${task}: ${verbatim(query)}; deleted it`,
         );
       }
       return { ok: true, detail: `Registered ${task}` };

@@ -171,4 +171,4 @@ tasks:
   test-harness-curate:
     desc: Run the test-harness-curate CI capability (pre-push mirror of the CI job)
     cmds:
-      - 'node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/harness-curator-curate-fixture.test.ts {{.REPO_DIR}}/scripts/tests/harness-curator-curate-units.test.ts {{.REPO_DIR}}/scripts/tests/harness-curator-apply-dry-run.test.ts {{.REPO_DIR}}/scripts/tests/harness-curator-apply-units.test.ts {{.REPO_DIR}}/scripts/tests/harness-curator-setup-schedule.test.ts {{.REPO_DIR}}/scripts/tests/harness-curator-real-palace.test.ts'
+      - 'node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test {{.REPO_DIR}}/scripts/tests/harness-curator-curate-fixture.test.ts {{.REPO_DIR}}/scripts/tests/harness-curator-curate-units.test.ts {{.REPO_DIR}}/scripts/tests/harness-curator-apply-dry-run.test.ts {{.REPO_DIR}}/scripts/tests/harness-curator-apply-units.test.ts {{.REPO_DIR}}/scripts/tests/harness-curator-setup-schedule.test.ts {{.REPO_DIR}}/scripts/tests/harness-curator-real-palace.test.ts {{.REPO_DIR}}/scripts/tests/harness-curator-palace-errors.test.ts'

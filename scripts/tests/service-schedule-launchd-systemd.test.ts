@@ -1,4 +1,4 @@
-// service-schedule-launchd-systemd.test.ts — scripts/lib/service/schedule-{backend,launchd,systemd}.ts
+// service-schedule-launchd-systemd.test.ts — the harness-curator skill's schedule/{backend,launchd,systemd}.ts
 // (spec 0258 requirement 15; PLAN v2 step 17): the exact verb order, no start verb, rollback,
 // and an uninstall that spawns nothing when there is nothing to remove. The stubs sit behind
 // CREWRIG_TEST_SERVICE_BIN_DIR and record their argv; the names are throwaway leaves and HOME
@@ -17,16 +17,18 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { UnsupportedOsError } from "../lib/service/backend.ts";
-import { setExecutableOverride } from "../lib/service/exec.ts";
-import { plistPathFor } from "../lib/service/launchd.ts";
-import { selectScheduleBackend } from "../lib/service/schedule-backend.ts";
-import type { ScheduleBackend } from "../lib/service/schedule-backend.ts";
-import { createScheduleBackend as createLaunchd } from "../lib/service/schedule-launchd.ts";
-import { curatorNames } from "../lib/service/schedule-names.ts";
-import { createScheduleBackend as createSystemd } from "../lib/service/schedule-systemd.ts";
-import type { ScheduleSpec } from "../lib/service/schedule-spec.ts";
-import { unitPathFor } from "../lib/service/systemd.ts";
+import { selectScheduleBackend } from "../../artifacts/library/skills/harness-curator/scripts/schedule/backend.ts";
+import type { ScheduleBackend } from "../../artifacts/library/skills/harness-curator/scripts/schedule/backend.ts";
+import {
+  UnsupportedOsError,
+  plistPathFor,
+  unitPathFor,
+} from "../../artifacts/library/skills/harness-curator/scripts/schedule/definitions.ts";
+import { createScheduleBackend as createLaunchd } from "../../artifacts/library/skills/harness-curator/scripts/schedule/launchd.ts";
+import { setExecutableOverride } from "../../artifacts/library/skills/harness-curator/scripts/schedule/manager.ts";
+import { curatorNames } from "../../artifacts/library/skills/harness-curator/scripts/schedule/names.ts";
+import type { ScheduleSpec } from "../../artifacts/library/skills/harness-curator/scripts/schedule/spec.ts";
+import { createScheduleBackend as createSystemd } from "../../artifacts/library/skills/harness-curator/scripts/schedule/systemd.ts";
 
 const names = curatorNames("crewrig-test-schedule");
 const spec: ScheduleSpec = {
@@ -58,11 +60,8 @@ function calls(): string[] {
   const file = path.join(dir, "calls.log");
   return existsSync(file) ? readFileSync(file, "utf8").trim().split("\n") : [];
 }
-const noStartVerb = (): void =>
-  assert.deepEqual(
-    calls().filter((c) => START_VERBS.test(c)),
-    [],
-  );
+const startCalls = (): string[] => calls().filter((c) => START_VERBS.test(c));
+const noStartVerb = (): void => assert.deepEqual(startCalls(), []);
 
 beforeEach(() => {
   dir = mkdtempSync(path.join(tmpdir(), "sched-fake-"));

@@ -1,10 +1,14 @@
-// service-schedule-names.test.ts — scripts/lib/service/schedule-names.ts (spec 0258 requirement 15).
+// service-schedule-names.test.ts — the harness-curator skill's schedule/names.ts (spec 0258 requirement 15).
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { serviceNames } from "../lib/service/names.ts";
 import type { DaemonKind, ServiceNames } from "../lib/service/names.ts";
-import { CURATOR_LABEL, CURATOR_UNIT, curatorNames } from "../lib/service/schedule-names.ts";
+import {
+  CURATOR_LABEL,
+  CURATOR_UNIT,
+  curatorNames,
+} from "../../artifacts/library/skills/harness-curator/scripts/schedule/names.ts";
 
 test("the curator label is the one the shell wrote, the unit the same string", () => {
   assert.equal(CURATOR_LABEL, "io.crewrig.harness-curator");

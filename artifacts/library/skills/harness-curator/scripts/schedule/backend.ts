@@ -1,23 +1,20 @@
-// schedule-backend.ts — the calendar-trigger backend contract and its platform
-// selection (spec 0258 requirements 3 and 15; PLAN v2 steps 16 and 17).
+// backend.ts — the calendar-trigger backend contract and its platform selection (spec 0258
+// requirement 15).
 //
-// This file is also the checkout marker of requirement 3: the skill script
-// `schedule-curator.ts` walks up from its own directory to the first ancestor
-// that holds `scripts/lib/service/schedule-backend.ts`.
-//
-// One interface, three implementations (schedule-launchd.ts, schedule-systemd.ts,
-// schedule-schtasks.ts), each exporting `createScheduleBackend()`. The backends are
-// additive: they do not extend `ServiceBackend` (a calendar job has no start, stop,
-// status or supervisor pid) and they never start the job at install. The module of
-// a platform is loaded lazily, so a platform never loads another's code.
+// One interface, three implementations (launchd.ts, systemd.ts, schtasks.ts), each exporting
+// `createScheduleBackend()`. The backends are additive: they never start the job at install.
+// The module of a platform is loaded lazily, so a platform never loads another's code.
 
-import { UnsupportedOsError, backendKindFor } from "./backend.ts";
-import type { BackendKind, ServiceOutcome } from "./backend.ts";
-import { servicePlatform } from "./exec.ts";
-import type { ScheduleNames } from "./schedule-names.ts";
-import type { ScheduleSpec } from "./schedule-spec.ts";
+import { UnsupportedOsError, backendKindFor } from "./definitions.ts";
+import type { BackendKind } from "./definitions.ts";
+import { servicePlatform } from "./manager.ts";
+import type { ScheduleNames } from "./names.ts";
+import type { ScheduleSpec } from "./spec.ts";
 
-export type Outcome = ServiceOutcome;
+/** The outcome of an operation that changes the registration or the process. */
+export type Outcome =
+  | { readonly ok: true; readonly detail?: string }
+  | { readonly ok: false; readonly reason: string };
 
 export type ProbeResult =
   | { readonly ok: true }
@@ -49,11 +46,10 @@ export interface ScheduleBackend {
 /** Loads the implementation module of a backend; a seam for tests. */
 export type ScheduleBackendLoader = (kind: BackendKind) => Promise<unknown>;
 
+/** One literal import per platform: only the module of the chosen one is loaded. */
 const loadModule: ScheduleBackendLoader = (kind) => {
-  // The specifier is a variable so each platform loads only its own module.
-  const specifier: string = `./schedule-${kind}.ts`;
-  // test-select: loads scripts/lib/service/schedule-launchd.ts, scripts/lib/service/schedule-systemd.ts, scripts/lib/service/schedule-schtasks.ts
-  return import(specifier);
+  if (kind === "launchd") return import("./launchd.ts");
+  return kind === "systemd" ? import("./systemd.ts") : import("./schtasks.ts");
 };
 
 function isScheduleBackend(value: unknown): value is ScheduleBackend {
@@ -66,9 +62,8 @@ function isScheduleBackend(value: unknown): value is ScheduleBackend {
 }
 
 /**
- * The calendar backend of `platform` (default: `servicePlatform()`, which honours the
- * `CREWRIG_TEST_SERVICE_PLATFORM` seam on POSIX). Throws `UnsupportedOsError` on any
- * other platform and `Error` when the module does not export a conforming
+ * The calendar backend of `platform` (default: `servicePlatform()`). Throws `UnsupportedOsError`
+ * on any other platform and `Error` when the module does not export a conforming
  * `createScheduleBackend`.
  */
 export async function selectScheduleBackend(

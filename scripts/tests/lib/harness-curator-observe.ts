@@ -44,8 +44,6 @@ export interface HcCase {
   /** Tools linked in on top of BASE_TOOLS. */
   readonly tools?: readonly string[];
   readonly stubs?: readonly StubFile[];
-  /** Copy the script ALONE into `work/` and run that copy (the no-checkout case, deviation (n)). */
-  readonly alone?: boolean;
   /** Deviation tags (spec R31) this case may hit; the only way it may carry overlay goldens. */
   readonly deviations?: readonly string[];
 }
@@ -172,11 +170,7 @@ export function observe(testCase: HcCase, leg: ResolvedLeg): Observed {
     }
 
     const ext = leg === "shell" ? "sh" : "ts";
-    let script = scriptFile(testCase.script, ext);
-    if (testCase.alone === true) {
-      script = path.join(work, `${testCase.script}.${ext}`);
-      fs.copyFileSync(scriptFile(testCase.script, ext), script);
-    }
+    const script = scriptFile(testCase.script, ext);
     const bash = findTool("bash");
     if (leg === "shell" && bash === undefined) throw new Error("harness-curator: no bash");
     const args =

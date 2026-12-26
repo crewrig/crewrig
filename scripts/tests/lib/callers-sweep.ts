@@ -34,10 +34,6 @@ export const ALLOWED: readonly Allowed[] = [
   { prefix: ".agents/", reason: "built mirror of artifacts/, regenerated" },
   { prefix: ".github/skills/", reason: "built mirror of artifacts/, regenerated" },
   { prefix: ".github/agents/", reason: "built mirror of artifacts/, regenerated" },
-  {
-    prefix: "scripts/lib/service/schedule-names.ts",
-    reason: "a comment on the plist the old schedule-curator.sh wrote (history)",
-  },
   { prefix: "ci/shell-allowlist.txt", reason: "lists the shims and oracles that stay shell" },
 ];
 

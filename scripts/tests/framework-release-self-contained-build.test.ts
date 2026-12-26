@@ -18,6 +18,18 @@ import { REPO, check, FINDING_CLASSES } from "./lib/framework-release-self-conta
 describe("framework release build runs the self-contained check (spec 0310 R20)", () => {
   let fx: Fixture;
   let manifestFile = "";
+  // The interim list is empty (#2581). The build reads that very array, so a synthetic entry, pushed
+  // for one test and removed after it, keeps its stale and live handling proved.
+  const list = INTERIM_EXEMPTIONS as Exemption[];
+  const ENTRY_FILE = "artifacts/library/skills/ok/references/exempt.md";
+  const ENTRY: Exemption = {
+    file: ENTRY_FILE,
+    token: "docs/exempt.md",
+    ticket: "#1",
+    note: "synthetic entry of this test",
+    count: 1,
+  };
+  afterEach(() => void list.splice(0, list.length));
   beforeEach(() => {
     fx = new Fixture();
     manifestFile = path.join(fx.root, "manifest.txt");
@@ -72,39 +84,11 @@ describe("framework release build runs the self-contained check (spec 0310 R20)"
     }
   }
 
-  /**
-   * The real files of every interim exemption (and the skill markers above them), copied from this
-   * checkout into the fixture, so each entry still matches its token there. `stale` blanks one entry's
-   * file, which makes that entry stale. Returns the archive paths seeded.
-   */
-  function seedInterim(stale?: Exemption): string[] {
-    const files: Record<string, string> = {};
-    for (const e of INTERIM_EXEMPTIONS) {
-      const real = path.join(REPO, e.file);
-      if (!fs.existsSync(real)) continue; // an unbuilt dist/ copy is not in this checkout either
-      files[e.file] = stale?.file === e.file ? "# clean\n" : fs.readFileSync(real, "utf8");
-      let dir = path.posix.dirname(e.file);
-      while (dir !== "." && dir !== "") {
-        for (const marker of ["SKILL.md", "AGENT.md"]) {
-          const rel = `${dir}/${marker}`;
-          if (fs.existsSync(path.join(REPO, rel)) && files[rel] === undefined)
-            files[rel] = fs.readFileSync(path.join(REPO, rel), "utf8");
-        }
-        // a skill's own scripts/ siblings ship with it, so the reference to them stays resolvable
-        const scriptsDir = path.join(REPO, dir, "scripts");
-        if (fs.existsSync(scriptsDir) && fs.statSync(scriptsDir).isDirectory()) {
-          for (const name of fs.readdirSync(scriptsDir)) {
-            const rel = `${dir}/scripts/${name}`;
-            const abs = path.join(REPO, rel);
-            if (fs.statSync(abs).isFile() && files[rel] === undefined)
-              files[rel] = fs.readFileSync(abs, "utf8");
-          }
-        }
-        dir = path.posix.dirname(dir);
-      }
-    }
-    fx.commit(files);
-    return Object.keys(files);
+  /** Lists the synthetic entry and commits its file with `text`; returns the archive path. */
+  function seedEntry(text = "See `docs/exempt.md`.\n"): string[] {
+    list.push(ENTRY);
+    fx.commit({ [ENTRY_FILE]: text });
+    return [ENTRY_FILE];
   }
 
   const CLEAN_SKILL = {
@@ -115,7 +99,7 @@ describe("framework release build runs the self-contained check (spec 0310 R20)"
   function seedClean(): string[] {
     vendorYaml();
     fx.commit({ ...CLEAN_SKILL });
-    return [...Object.keys(CLEAN_SKILL), ...seedInterim()];
+    return [...Object.keys(CLEAN_SKILL), ...seedEntry()];
   }
 
   it("builds a list with no finding and no stale exemption", async () => {
@@ -151,53 +135,29 @@ describe("framework release build runs the self-contained check (spec 0310 R20)"
     assert.match(err, /ok\/references\/p\.md:1: .*scripts\/setup-/);
   });
 
+  const STALE = `stale exemption: ${ENTRY.file} ${ENTRY.token} (owner ${ENTRY.ticket}): remove the entry`;
+
   it("fails on a stale exemption, with its message, and writes no archive", async () => {
     vendorYaml();
     fx.commit({ ...CLEAN_SKILL });
-    const target = INTERIM_EXEMPTIONS.find((e) => fs.existsSync(path.join(REPO, e.file)));
-    assert.ok(target, "an interim entry whose file exists in this checkout");
-    const seeded = seedInterim(target);
+    const seeded = seedEntry("# clean\n");
 
     const res = await build([...Object.keys(CLEAN_SKILL), ...seeded]);
 
     assert.notEqual(res.code, 0);
     assertNothingWritten(res.outDir);
-    assert.ok(
-      res.err
-        .join("\n")
-        .includes(
-          `stale exemption: ${target.file} ${target.token} (owner ${target.ticket}): remove the entry`,
-        ),
-      res.err.join("\n"),
-    );
+    assert.ok(res.err.join("\n").includes(STALE), res.err.join("\n"));
   });
 
   it("takes only the interim entries of the files a --manifest lists: unlisted ones are not stale", async () => {
     vendorYaml();
     fx.commit({ ...CLEAN_SKILL });
-    // none of the interim entries' files is listed, so none of them can be reported stale
-    assert.ok(INTERIM_EXEMPTIONS.length > 0);
+    seedEntry("# clean\n");
 
     const res = await build(Object.keys(CLEAN_SKILL));
 
     assert.equal(res.code, 0, res.err.join("\n"));
     assert.doesNotMatch(res.err.join("\n"), /stale exemption/);
-  });
-
-  it("still reports stale an interim entry whose file the --manifest lists with the token absent", async () => {
-    vendorYaml();
-    fx.commit({ ...CLEAN_SKILL });
-    const target = INTERIM_EXEMPTIONS.find((e) => fs.existsSync(path.join(REPO, e.file)));
-    assert.ok(target, "an interim entry whose file exists in this checkout");
-    fx.commit({ [target.file]: "# clean\n" });
-
-    const res = await build([...Object.keys(CLEAN_SKILL), target.file]);
-
-    assert.notEqual(res.code, 0);
-    assert.ok(
-      res.err.join("\n").includes(`stale exemption: ${target.file} ${target.token} (`),
-      res.err.join("\n"),
-    );
   });
 
   it("fails an absent manifest entry at the R3 message with no line from the check", async () => {

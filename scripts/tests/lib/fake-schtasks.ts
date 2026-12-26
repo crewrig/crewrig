@@ -77,11 +77,14 @@ function lines(file: string): unknown[] {
     : [];
 }
 
-export function installFakeSchtasks(): FakeSchtasks {
+/** `override` is the seam of the module under test: the service layer's, or the skill's own copy. */
+export function installFakeSchtasks(
+  override: (tool: "schtasks", executable: string | null) => void = setExecutableOverride,
+): FakeSchtasks {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "fake-schtasks-"));
   const exe = path.join(dir, "schtasks.cjs");
   fs.writeFileSync(exe, SCRIPT, { mode: 0o755 });
-  setExecutableOverride("schtasks", exe);
+  override("schtasks", exe);
   process.env["FAKE_SCHTASKS_DIR"] = dir;
   const store = (task: string): string => path.join(dir, `t_${Buffer.from(task).toString("hex")}`);
   return {
@@ -92,7 +95,7 @@ export function installFakeSchtasks(): FakeSchtasks {
     has: (task) => fs.existsSync(store(task)),
     setMode: (mode) => fs.writeFileSync(path.join(dir, "mode.json"), JSON.stringify(mode)),
     cleanup: () => {
-      setExecutableOverride("schtasks", null);
+      override("schtasks", null);
       delete process.env["FAKE_SCHTASKS_DIR"];
       fs.rmSync(dir, { recursive: true, force: true });
     },

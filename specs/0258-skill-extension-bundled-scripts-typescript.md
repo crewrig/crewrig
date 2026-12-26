@@ -286,7 +286,7 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     `MEMPALACE_PALACE_PATH`, `MEMPALACE_PALACE`, `MEMPAL_PALACE_PATH`,
     `MEMPALACE_CONFIG_DIR`, `MEMPALACE_BACKEND` and `XDG_CONFIG_HOME`, a relative
     path among them being made absolute first, because the job starts in another
-    directory; and on Windows, whose scheduler keeps no output, `--log-file <path>`, to which
+    directory (a relative `XDG_CONFIG_HOME`, which MemPalace ignores, is left out); and on Windows, whose scheduler keeps no output, `--log-file <path>`, to which
     `--run` appends the output of the run. Before it registers or, with `--dry-run`, prints
     anything, the entry SHALL run the `--preflight` of requirement 13 from the working
     directory of the scheduled run, the user's home, to which `--run` moves whatever the

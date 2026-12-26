@@ -17,7 +17,7 @@ import {
 } from "../lib/framework-release/self-contained.ts";
 import { generateFormatReference } from "../lib/format-reference/generate.ts";
 import { testManifestRecords } from "./lib/launcher-rig.ts";
-import { REPO, listOf, check, tokensOf } from "./lib/framework-release-self-contained-rig.ts";
+import { REPO, listOf, check, ex, tokensOf } from "./lib/framework-release-self-contained-rig.ts";
 
 describe("self-contained check: the vault AGENTS.md mention is not a finding", () => {
   const FILE = "artifacts/core/system-context/obsidian-protocol.md";
@@ -121,6 +121,30 @@ describe("self-contained check: the real manifest list", () => {
         `interim entry is stale against the real manifest: ${e.file} ${e.token} (${e.ticket})`,
       );
     }
+  });
+
+  // The interim list is empty (#2581), so the two cases below keep the mechanism proved over the real set.
+  const FILE = "artifacts/core/rules/synthetic-exemption.md";
+  const seeded = () => [...files, ...listOf({ [FILE]: "See `docs/x.md`.\n" })];
+
+  it("hides a finding of the real set plus one seeded file through its live entry", () => {
+    const bare = findSelfContainedViolations(seeded(), []);
+    assert.deepEqual(
+      bare.findings.map((f) => [f.path, f.token]),
+      [[FILE, "docs/x.md"]],
+    );
+
+    const result = findSelfContainedViolations(seeded(), [ex(FILE, "docs/x.md")]);
+
+    assert.deepEqual(formatReport(result), []);
+  });
+
+  it("reports an entry that no file of the real set needs as stale", () => {
+    const stale = ex("artifacts/library/skills/harness-curator/SKILL.md", "docs/gone.md");
+
+    const result = findSelfContainedViolations(files, [stale]);
+
+    assert.deepEqual(result.staleExemptions, [stale]);
   });
 
   it("keeps the system-context store at its five files", () => {

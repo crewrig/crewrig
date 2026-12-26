@@ -35,6 +35,49 @@ export const sampleFrictions = (): Buffer =>
 // test-select: loads artifacts/library/skills/harness-curator/scripts/curate.ts
 export const entryPath = (name: string): string => path.join(SCRIPTS_DIR, `${name}.ts`);
 
+/**
+ * A copy of the source skill under `root`, outside any checkout (spec 0323 R11 (e)); returns its
+ * `scripts/` directory.
+ */
+export function copySkill(root: string): string {
+  const to = path.join(root, "harness-curator");
+  fs.cpSync(path.join(SCRIPTS_DIR, ".."), to, {
+    recursive: true,
+    filter: (src) => path.basename(src) !== "__pycache__",
+  });
+  return path.join(to, "scripts");
+}
+
+// Replaces curate.ts in a copy of the skill: it records how it was called beside itself and exits 0,
+// so no case opens a palace or reaches a forge through the job or its preflight.
+const CURATE_STAND_IN = `const fs = process.getBuiltinModule("node:fs");
+const os = process.getBuiltinModule("node:os");
+const record = { args: process.argv.slice(2), cwd: process.cwd(), home: os.homedir(), hosts: process.env["CREWRIG_GITLAB_HOSTS"] ?? "" };
+fs.appendFileSync(process.argv[1] + ".calls", JSON.stringify(record) + "\\n");
+process.stdout.write("curate stand-in ran\\n");
+`;
+
+export interface StandInCall {
+  readonly args: string[];
+  readonly cwd: string;
+  readonly home: string;
+  readonly hosts: string;
+}
+
+export function standInCurate(scriptsDir: string): void {
+  fs.writeFileSync(path.join(scriptsDir, "curate.ts"), CURATE_STAND_IN);
+}
+
+export function standInCalls(scriptsDir: string): StandInCall[] {
+  const file = path.join(scriptsDir, "curate.ts.calls");
+  if (!fs.existsSync(file)) return [];
+  return fs
+    .readFileSync(file, "utf8")
+    .split("\n")
+    .filter((l) => l !== "")
+    .map((l) => JSON.parse(l) as StandInCall);
+}
+
 // A CommonJS stub: logs its argv, `auth status` exits GH_AUTH_EXIT (0), the label named by
 // GH_FAIL_LABEL fails.
 const GH_STUB = `const fs = require("fs");
@@ -134,6 +177,8 @@ export interface Invocation {
   readonly entry: string;
   readonly args: readonly string[];
   readonly shell: Shell;
+  /** The `scripts/` directory the entry is run from; default: the source one of the checkout. */
+  readonly scriptsDir?: string;
   readonly gh?: boolean;
   readonly python?: boolean;
   readonly input?: Buffer;
@@ -168,7 +213,9 @@ export function runCurator(o: Invocation): CuratorRun {
   const env: NodeJS.ProcessEnv = {};
   for (const [key, value] of Object.entries(baseEnv(childPath(o), fx.home, fx.tmp, extra)))
     setEnv(env, key, value);
-  const script = entryPath(o.entry);
+  const script =
+    // test-select: loads artifacts/library/skills/harness-curator/scripts/*.ts
+    o.scriptsDir === undefined ? entryPath(o.entry) : path.join(o.scriptsDir, `${o.entry}.ts`);
   const argv = [process.execPath, script, ...o.args];
   const quoted = argv.map((a) => `'${a.replaceAll("'", "''")}'`).join(" ");
   // The console encoding is set to UTF-8 without a BOM: the output of a native command is decoded

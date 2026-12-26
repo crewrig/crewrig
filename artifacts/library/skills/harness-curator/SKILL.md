@@ -8,7 +8,7 @@ metadata:
   provenance:
     canonical: "${CANONICAL_REPO}"
     feedback: "${CANONICAL_REPO}"
-    version: "2.6.1"
+    version: "2.7.0"
 claude:
   allowed-tools:
     - Read
@@ -38,8 +38,11 @@ Python library, parses every `FRICTION:` payload and clusters them. Run it from 
 directory); `node <skill-dir>/scripts/curate.ts --help` lists every option. It needs no CrewRig checkout.
 
 Exit codes of `curate.ts`: `0` ok, `1` a usage error or an unhealthy `--check`, `2` python or MemPalace not
-found (or the backend failed), `3` `--apply` without the authenticated forge CLI of a target (`gh`, `glab` or `tea`). A usage error prints
-`Error:` or `Unknown option` on stderr, which tells it from an unhealthy wing.
+found, or a palace that cannot be read, `3` `--apply` without the authenticated forge CLI of a target (`gh`, `glab` or `tea`). A usage error prints
+`Error:` or `Unknown option` on stderr, which tells it from an unhealthy wing. A missing or unreadable palace
+("No palace found", "Backend open failed") is a failure in every mode, not an empty wing: a mistyped
+`MEMPALACE_PALACE_PATH` gives the same answer as a machine with no palace. A palace that opens and holds no
+friction exits `0`.
 
 Test mode: `--from-stdin` reads a JSON list of drawers (`drawer_id`, `room`, `content`) instead of MemPalace,
 so a dry run needs no server and no forge. `assets/sample-frictions.json` is a sample.
@@ -102,7 +105,9 @@ rule above then sends the issue to `feedback_repo`, and a friction on a shipped 
 `feedback` is the upstream repository, still goes upstream. The direct filing of `harness-report`
 (`friction.ts forge`, when MemPalace is unreachable) follows the same rule. The forge CLI follows the host of the
 target: `gh` for GitHub, `glab` for a GitLab project on gitlab.com, on a host named `gitlab.*`, or on a host listed in
-`CREWRIG_GITLAB_HOSTS`. A GitLab project in a subgroup is not accepted as `feedback_repo`, because `feedback_repo` must be exactly `https://<host>/<owner>/<repo>`.
+`CREWRIG_GITLAB_HOSTS`. A project in a GitLab subgroup keeps its
+whole path (`https://<host>/<group>/<subgroup>/<repo>`). On a self-managed GitLab whose host is not named
+`gitlab.*`, set `CREWRIG_GITLAB_HOSTS` wherever the curator runs: without it the target is taken for Gitea.
 
 ### Labels must exist first
 
@@ -111,10 +116,10 @@ repository; the script is idempotent and safe to re-run after a vocabulary chang
 
 ```sh
 node scripts/setup-labels.ts --repo <owner/repo>        # add --dry-run to preview
-node scripts/setup-labels.ts --repo https://<host>/<owner>/<repo>   # a GitLab project, through glab
+node scripts/setup-labels.ts --repo https://<host>/<group>/<repo>   # a GitLab project, subgroups included, through glab
 ```
 
-A GitLab project with a port or in a subgroup is refused: the script exits `1` and contacts no forge. An explicit `:443` is the default port and is accepted.
+A GitLab URL with a port or a `-` segment (a page of the project, not the project) is refused: the script exits `1` and contacts no forge. An explicit `:443` is the default port and is accepted.
 
 A missing label shows up as a `failures:` entry of the run summary; create it and retry.
 
@@ -130,11 +135,40 @@ excludes `--apply`. To promote a candidate, tag it with the `harness-report` ski
 
 ## Scheduled mode
 
-`node scripts/schedule-curator.ts` (it still needs a CrewRig checkout) installs a weekly Monday 09:00 run of
-`node scripts/curate.ts --apply --dedup --max-issues 5` (launchd on macOS, cron on Linux; re-running replaces
-the entry; `--dry-run` previews, `--uninstall` removes it). It runs on the maintainer's machine, never in CI,
-because the MemPalace state is local. Run the same command by hand right after filing a `severity: high`
-friction.
+`node scripts/schedule-curator.ts --frequency weekly --hour 9` installs a recurring run of
+`node scripts/curate.ts --apply --dedup --max-issues 5`: a launchd agent on macOS, a systemd user timer on Linux, a Task
+Scheduler entry on Windows. A weekly job fires on Monday. `--dry-run` previews, `--uninstall` removes. It runs on
+a user's machine, never in CI, because the MemPalace state is local. Run the same command by hand right after
+filing a `severity: high` friction.
+
+**Prerequisites**, checked in the environment the job will have before anything is registered (exit `1` names what
+is missing; `node scripts/curate.ts --apply --preflight` runs the same check alone): a Python that
+imports `mempalace`, a palace it can open, and the forge CLI of each target, logged in with its own
+`auth login`. A login that lives only in a token variable does not reach a scheduled job.
+
+**What the job carries:** `PATH`, `CREWRIG_GITLAB_HOSTS` and the settings by which MemPalace picks its Python and
+its palace. Install again after changing one. The connection settings of a remote MemPalace backend
+(`MEMPALACE_QDRANT_*`, `MEMPALACE_PGVECTOR_*`, `MEMPALACE_MILVUS_*`) can hold a credential, so the installer
+refuses to write them.
+
+**What the job names:** this skill directory, by the path you started it with, and the current Node.js
+interpreter. An update of the skill in place keeps it valid. Install again after removing that Node.js version.
+There is one job per machine: with the skill in several CLIs, it names the copy that installed it last, and
+installing from another copy replaces it. If that copy is removed, each run fails, files nothing and leaves the
+error in the log that the installer printed; `--uninstall` from any other copy removes the job.
+
+With no copy of the skill left, remove the job by hand:
+
+```sh
+# macOS
+launchctl unload -w ~/Library/LaunchAgents/io.crewrig.harness-curator.plist
+rm ~/Library/LaunchAgents/io.crewrig.harness-curator.plist
+# Linux
+systemctl --user disable --now io.crewrig.harness-curator.timer
+rm ~/.config/systemd/user/io.crewrig.harness-curator.timer ~/.config/systemd/user/io.crewrig.harness-curator.service
+# Windows
+schtasks /Delete /TN "\CrewRig\io.crewrig.harness-curator" /F
+```
 
 ## Step 3: report the run
 

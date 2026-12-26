@@ -274,6 +274,31 @@ def read_from_stdin_file() -> List[Dict[str, Any]]:
     return data
 
 
+# The library answers a read it cannot make with {"error": ...} and none of the members the read
+# expects: "No palace found" or "Backend open failed" on a listing, an error on a drawer read.
+# That answer is a failure, never an empty palace (spec 0258 R13, deviation (w)). A drawer that
+# was deleted between the listing and its read is the one error that is skipped. MemPalace words
+# it "Drawer not found: <drawer_id>", so the prefix is compared.
+DRAWER_GONE = "Drawer not found"
+
+
+def library_checked(answer: Any) -> Dict[str, Any]:
+    """The answer of one library read. Exits 2, printing the library's error, when it reports one."""
+    if isinstance(answer, dict) and not answer.get("error"):
+        return answer
+    error = answer.get("error") if isinstance(answer, dict) else answer
+    print(f"Error: MemPalace could not read the palace: {error}", file=sys.stderr)
+    sys.exit(2)
+
+
+def read_drawer(get_drawer: Any, did: str) -> Optional[Dict[str, Any]]:
+    """One drawer read. None when the drawer is gone since the listing; exits 2 on any other error."""
+    full = get_drawer(drawer_id=did)
+    if isinstance(full, dict) and str(full.get("error", "")).startswith(DRAWER_GONE):
+        return None
+    return library_checked(full)
+
+
 def read_from_mempalace() -> List[Dict[str, Any]]:
     """Walk wing=WING via the in-process mempalace API. Read-only.
 
@@ -295,7 +320,7 @@ def read_from_mempalace() -> List[Dict[str, Any]]:
     drawers: List[Dict[str, Any]] = []
     offset = 0
     while len(drawers) < MAX_TOTAL_DRAWERS:
-        page = tool_list_drawers(wing=WING, limit=PAGE_SIZE, offset=offset)
+        page = library_checked(tool_list_drawers(wing=WING, limit=PAGE_SIZE, offset=offset))
         batch = page.get("drawers", [])
         if not batch:
             break
@@ -303,7 +328,9 @@ def read_from_mempalace() -> List[Dict[str, Any]]:
             did = stub.get("drawer_id")
             if not did:
                 continue
-            full = tool_get_drawer(drawer_id=did)
+            full = read_drawer(tool_get_drawer, did)
+            if full is None:
+                continue
             drawers.append({
                 "drawer_id": did,
                 "room": full.get("room", "") or stub.get("room", ""),
@@ -674,7 +701,9 @@ def read_transcripts_window(window: int) -> List[Dict[str, Any]]:
     offset = 0
     while len(drawers) < window:
         page_size = min(PAGE_SIZE, window - len(drawers))
-        page = tool_list_drawers(wing="transcripts", limit=page_size, offset=offset)
+        page = library_checked(
+            tool_list_drawers(wing="transcripts", limit=page_size, offset=offset)
+        )
         batch = page.get("drawers", [])
         if not batch:
             break
@@ -682,7 +711,9 @@ def read_transcripts_window(window: int) -> List[Dict[str, Any]]:
             did = stub.get("drawer_id")
             if not did:
                 continue
-            full = tool_get_drawer(drawer_id=did)
+            full = read_drawer(tool_get_drawer, did)
+            if full is None:
+                continue
             drawers.append({
                 "drawer_id": did,
                 "room": full.get("room", "") or stub.get("room", ""),

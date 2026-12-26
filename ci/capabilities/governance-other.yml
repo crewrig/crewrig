@@ -131,12 +131,31 @@ capabilities:
       - "artifacts/library/skills/harness-curator/**"
       - "scripts/tests/harness-curator-*"
       - "scripts/tests/lib/**"
+      - "scripts/lib/build-components/**" # gap
+      - "scripts/lib/model-resolve/**" # gap
+      - "scripts/lib/skill-citations/**" # gap
+      - "package-lock.json" # gap
+      - "scripts/build-components.ts" # gap
+      - "scripts/lib/component-resolve.ts" # gap
+      - "scripts/lib/escape-control.ts" # gap
+      - "scripts/lib/line-endings.ts" # gap
       - "scripts/lib/mempalace-python.ts" # gap
+      - "scripts/lib/model-resolve.ts" # gap
+      - "scripts/lib/paths.ts" # gap
+      - "scripts/lib/provenance-carrying.ts" # gap
+      - "scripts/lib/provenance-marker.ts" # gap
+      - "scripts/lib/render-command.ts" # gap
+      - "scripts/lib/require-dependency.ts" # gap
+      - "scripts/lib/tmp-file.ts" # gap
+      - "scripts/lib/yaml-text.ts" # gap
+      - "scripts/lib/format-reference/generate.ts" # gap
+      - "scripts/lib/format-reference/markers.ts" # gap
+      - "scripts/lib/format-reference/self-contained.ts" # gap
     portability: portable
     requires:
       runtime: node@24
     command:
-      - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/harness-curator-curate-fixture.test.ts scripts/tests/harness-curator-curate-units.test.ts scripts/tests/harness-curator-apply-dry-run.test.ts scripts/tests/harness-curator-apply-units.test.ts scripts/tests/harness-curator-setup-schedule.test.ts scripts/tests/harness-curator-real-palace.test.ts"
+      - "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/harness-curator-curate-fixture.test.ts scripts/tests/harness-curator-curate-units.test.ts scripts/tests/harness-curator-apply-dry-run.test.ts scripts/tests/harness-curator-apply-units.test.ts scripts/tests/harness-curator-setup-schedule.test.ts scripts/tests/harness-curator-real-palace.test.ts scripts/tests/harness-curator-palace-errors.test.ts"
 
   # Spec 0314 R4, R10 (ticket #2101) and R19 as amended by #2494: the organization launcher's runtime floor, on Node.js 24.
   # On a runtime below 24 the launcher prints one sentence naming Node.js 24, exits 10 and reads neither the pin nor the

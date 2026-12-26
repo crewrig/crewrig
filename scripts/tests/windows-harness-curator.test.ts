@@ -6,6 +6,7 @@
 // so the leg also runs on the host. The pipe of `apply.py` through a `.cmd` stub is NOT tested on
 // Windows. Failures of a leg are aggregated, each with its command, stdout and stderr. The two
 // legs that touch the real Task Scheduler (a read-only query, a throwaway task) run on Windows only.
+// The job cases run from a copy of the skill outside any checkout, with a stand-in curate.ts (R11 (e)).
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -13,15 +14,18 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, it } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
+import { pathToFileURL } from "node:url";
 
+import type * as Names from "../../artifacts/library/skills/harness-curator/scripts/schedule/names.ts";
+import type * as Render from "../../artifacts/library/skills/harness-curator/scripts/schedule/render.ts";
+import type * as Schtasks from "../../artifacts/library/skills/harness-curator/scripts/schedule/schtasks.ts";
+import type { ScheduleSpec } from "../../artifacts/library/skills/harness-curator/scripts/schedule/spec.ts";
+import type * as WindowsTask from "../../artifacts/library/skills/harness-curator/scripts/schedule/windows-task.ts";
 import { defaultIsFile } from "../lib/worktree-claim/launch-windows.ts";
-import { curatorNames } from "../lib/service/schedule-names.ts";
-import { renderCalendarTaskXml } from "../lib/service/schedule-render.ts";
-import { createScheduleBackend } from "../lib/service/schedule-schtasks.ts";
-import type { ScheduleSpec } from "../lib/service/schedule-spec.ts";
-import { currentUserId } from "../lib/service/windows-task-xml.ts";
 import {
   assertNoCarriageReturn,
+  copySkill,
   entryPath,
   findPython,
   golden,
@@ -29,6 +33,8 @@ import {
   noBashCalled,
   runCurator,
   sampleFrictions,
+  standInCalls,
+  standInCurate,
 } from "./lib/windows-curator-proof.ts";
 import type { Fixture, Invocation } from "./lib/windows-curator-proof.ts";
 import { expectStatus, resolveInterpreters, why, WIN } from "./lib/windows-proof-support.ts";
@@ -122,20 +128,36 @@ describe("harness-curator entries from PowerShell and cmd.exe (directly on POSIX
           assert.equal(r.ghCalls.length, 9, why(r, "every label is attempted"));
         });
         attempt("wc-schedule-dry-run", () => {
+          const scriptsDir = copySkill(fx.root);
+          standInCurate(scriptsDir);
           const r = run("schedule-curator", ["--dry-run", "--frequency", "weekly", "--hour", "9"], {
-            gh: true,
+            scriptsDir,
           });
           expectStatus(r, 0);
           const markers = SCHEDULE_MARKERS[process.platform] ?? [];
           assert.notEqual(markers.length, 0, `no markers for ${process.platform}`);
           for (const marker of markers)
             assert.ok(r.out.includes(marker), why(r, `stdout lacks ${JSON.stringify(marker)}`));
-          assert.ok(r.out.includes(entryPath("curate")), why(r, "stdout names curate.ts"));
+          assert.ok(
+            r.out.includes(path.join(scriptsDir, "schedule-curator.ts")),
+            why(r, "the job names the copy it was installed from"),
+          );
+          assert.ok(!r.out.includes(entryPath("curate")), why(r, "nothing names the checkout"));
+          assert.deepEqual(
+            standInCalls(scriptsDir).map((c) => c.args),
+            [["--apply", "--preflight"]],
+            why(r, "the preflight ran"),
+          );
         });
         if (WIN)
           attempt("wc-schedule-uninstall-nothing", () => {
-            // Queries the REAL Task Scheduler, read-only, for the curator's own task name.
-            const r = run("schedule-curator", ["--uninstall"]);
+            // Queries the REAL Task Scheduler; a machine that holds a real curator job keeps it.
+            const task = "\\CrewRig\\io.crewrig.harness-curator";
+            if (spawnSync("schtasks", ["/Query", "/TN", task]).status === 0) {
+              t.diagnostic(`uninstall case skipped: ${task} exists on this machine`);
+              return;
+            }
+            const r = run("schedule-curator", ["--uninstall"], { scriptsDir: copySkill(fx.root) });
             expectStatus(r, 0);
             assert.ok(r.out.includes("nothing to remove"), why(r, "stdout"));
           });
@@ -149,27 +171,41 @@ describe("harness-curator entries from PowerShell and cmd.exe (directly on POSIX
   }
 });
 
+async function waitFor(ready: () => boolean, ms: number): Promise<void> {
+  for (const end = Date.now() + ms; !ready() && Date.now() < end;) await sleep(500);
+}
+
 describe(
-  "harness-curator service layer on the real Task Scheduler",
+  "the harness-curator job of a copied skill on the real Task Scheduler",
   { skip: !WIN && NOT_WINDOWS },
   () => {
-    it("registers, finds and removes a throwaway task, with no carriage return in its XML", () => {
-      const names = curatorNames(`crewrig-test-curator-${process.pid}-${Date.now()}`);
-      const backend = createScheduleBackend();
+    it("registers, runs and removes a throwaway task, with no carriage return in its XML", async () => {
       const root = fs.realpathSync.native(
         fs.mkdtempSync(path.join(os.tmpdir(), "windows-curator-")),
       );
+      const scripts = copySkill(root);
+      standInCurate(scripts);
+      const load = (name: string): Promise<unknown> =>
+        // test-select: loads artifacts/library/skills/harness-curator/scripts/schedule/*.ts
+        import(pathToFileURL(path.join(scripts, "schedule", `${name}.ts`)).href);
+      const { curatorNames } = (await load("names")) as typeof Names;
+      const { renderCalendarTaskXml } = (await load("render")) as typeof Render;
+      const { createScheduleBackend } = (await load("schtasks")) as typeof Schtasks;
+      const { currentUserId } = (await load("windows-task")) as typeof WindowsTask;
+      const names = curatorNames(`crewrig-test-curator-${process.pid}-${Date.now()}`);
+      const backend = createScheduleBackend();
+      const logFile = path.join(root, "curator.log");
       const spec: ScheduleSpec = {
         frequency: "weekly",
         hour: 9,
         nodePath: process.execPath,
-        entry: entryPath("curate"),
-        args: ["--apply", "--dedup", "--max-issues", "5"],
+        entry: path.join(scripts, "schedule-curator.ts"),
+        args: ["--run", "--set", "CREWRIG_GITLAB_HOSTS=git.test.invalid", "--log-file", logFile],
         pathValue: process.env["PATH"] ?? "C:\\Windows\\System32",
-        logFile: path.join(root, "curator.log"),
+        logFile,
       };
-      const query = () =>
-        spawnSync("schtasks", ["/Query", "/TN", names.taskPath, "/XML"], { encoding: "utf8" });
+      const schtasks = (...args: string[]) => spawnSync("schtasks", args, { encoding: "utf8" });
+      const query = () => schtasks("/Query", "/TN", names.taskPath, "/XML");
       try {
         assert.ok(
           !renderCalendarTaskXml(names, spec, currentUserId()).includes("\r"),
@@ -179,14 +215,26 @@ describe(
         assert.ok(installed.ok, `install: ${JSON.stringify(installed)}`);
         const found = query();
         assert.equal(found.status, 0, `${found.stdout}\n${found.stderr}`);
-        for (const marker of ["ScheduleByWeek", "crewrig:service-task"])
+        for (const marker of ["ScheduleByWeek", "crewrig:service-task", "--run"])
           assert.ok(found.stdout.includes(marker), `${marker} missing from ${found.stdout}`);
+
+        const started = schtasks("/Run", "/TN", names.taskPath);
+        assert.equal(started.status, 0, `${started.stdout}\n${started.stderr}`);
+        const logged = (): string =>
+          fs.existsSync(logFile) ? fs.readFileSync(logFile, "utf8") : "";
+        await waitFor(() => logged().includes("curate stand-in ran"), 90_000);
+        assert.match(logged(), /curate stand-in ran/, "the run left its output in the log file");
+        const [call] = standInCalls(scripts);
+        assert.deepEqual(call?.args, ["--apply", "--dedup", "--max-issues", "5"]);
+        assert.equal(call?.hosts, "git.test.invalid");
+        assert.equal(call?.cwd.toLowerCase(), call?.home.toLowerCase());
+
         const removed = backend.uninstall(names);
         assert.ok(removed.ok, `uninstall: ${JSON.stringify(removed)}`);
         assert.notEqual(query().status, 0, "the task is still registered");
       } finally {
         backend.uninstall(names);
-        fs.rmSync(root, { recursive: true, force: true });
+        fs.rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 500 });
       }
     });
   },

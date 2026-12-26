@@ -39,6 +39,7 @@ capabilities:
       - "ci/capabilities/**"
       - "taskfiles/ci.yml"
       - "taskfiles/ci/integration.yml"
+      - "artifacts/library/skills/harness-curator/scripts/schedule/names.ts" # gap
       - "ci/task-pin.json" # gap
       - ".gitlab-ci.yml" # gap
     portability: portable
@@ -366,6 +367,7 @@ capabilities:
       - "tests/e2e/lib/llm_judge_drivers/**" # gap
       - "package-lock.json" # gap
       - "artifacts/core/skills/pr-reviewer/scripts/lint-skill.ts" # gap
+      - "artifacts/library/skills/harness-curator/scripts/schedule/settings.ts" # gap
       - "scripts/build-ci.ts" # gap
       - "scripts/build-components.ts" # gap
       - "scripts/check-skill-versions.ts" # gap
