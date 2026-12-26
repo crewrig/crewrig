@@ -21,13 +21,10 @@ import {
   temporaryDirectory,
 } from "../compile.ts";
 import { checkOrgDir } from "../org-dir.ts";
-import { IndexError, pinProblem, readComponentIndex } from "./index-file.ts";
+import { COMPONENTS_FILE, IndexError, pinProblem, readComponentIndex } from "./index-file.ts";
 import { buildModel } from "./model.ts";
 import { renderComponents } from "./render.ts";
 import { parseComponentsArguments } from "../command-args.ts";
-
-/** The file the command writes, at the root of the organization directory (R1). */
-export const COMPONENTS_FILE = "CREWRIG-COMPONENTS.md";
 
 export type ListResult =
   | { readonly ok: true; readonly text: string }

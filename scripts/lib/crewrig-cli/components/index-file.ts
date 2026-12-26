@@ -8,8 +8,11 @@ import path from "node:path";
 /** The index's path under the version root, with forward slashes; the same path the release build writes. */
 export const COMPONENT_INDEX_FILE = "dist/reference/framework-components.json";
 
-/** The organization's pin file, at the root of the organization directory (scaffold.ts writes it). */
+/** The organization's pin file, at the root of the organization directory; the template of the repository creates it. */
 export const PIN_FILE = "crewrig.pin.json";
+
+/** The list the command writes at the root of the organization directory (spec 0331 R1); `init` writes it too (R13). */
+export const COMPONENTS_FILE = "CREWRIG-COMPONENTS.md";
 
 export interface IndexedSource {
   readonly type: "skill" | "agent" | "command";

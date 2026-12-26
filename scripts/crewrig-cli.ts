@@ -186,6 +186,8 @@ async function dispatch(argv: readonly string[]): Promise<number> {
     ci: parsed.ci,
     origin: originReader(cwd),
     gitlabHosts,
+    env: process.env,
+    platform: process.platform,
   });
 }
 
