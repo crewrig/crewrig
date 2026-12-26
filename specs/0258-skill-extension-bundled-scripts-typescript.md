@@ -284,7 +284,9 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     environment sets, any other name being refused: `CREWRIG_GITLAB_HOSTS`,
     `MEMPALACE_PYTHON`, and those by which MemPalace chooses the palace,
     `MEMPALACE_PALACE_PATH`, `MEMPALACE_PALACE`, `MEMPAL_PALACE_PATH`,
-    `MEMPALACE_CONFIG_DIR`, `MEMPALACE_BACKEND` and `XDG_CONFIG_HOME`; and on Windows, whose scheduler keeps no output, `--log-file <path>`, to which
+    `MEMPALACE_CONFIG_DIR`, `MEMPALACE_BACKEND` and `XDG_CONFIG_HOME`, a relative
+    path among them being made absolute first, because the job starts in another
+    directory; and on Windows, whose scheduler keeps no output, `--log-file <path>`, to which
     `--run` appends the output of the run. Before it registers or, with `--dry-run`, prints
     anything, the entry SHALL run the `--preflight` of requirement 13 with the environment
     of the scheduled run: the settings above and, on macOS and Linux, `PATH` and the
@@ -293,7 +295,9 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     suggests a secret. The connection settings of a remote MemPalace backend
     (`MEMPALACE_MILVUS_*`, `MEMPALACE_PGVECTOR_*`, `MEMPALACE_QDRANT_*`) can hold a
     credential, so the entry SHALL NOT write one in a job: when the installer's
-    environment sets one it SHALL exit 1 naming the variable, never its value. A failed
+    environment sets one, an installation and its `--dry-run` SHALL exit 1 naming the
+    variable, never its value. `--uninstall` SHALL depend on none of these settings and
+    run no preflight. A failed
     preflight SHALL exit 1 and register nothing. Where
     the manager is unavailable (no user systemd session, no `schtasks`) the entry SHALL
     exit non-zero naming the missing capability and register nothing (parent
