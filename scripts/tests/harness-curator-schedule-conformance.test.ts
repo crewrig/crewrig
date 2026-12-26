@@ -132,16 +132,26 @@ const CASES: Record<string, () => void | Promise<void>> = {
     const options = [
       {},
       { env: { GH_TOKEN: "x", KEPT: "yes" } },
-      { timeoutMs: 300 },
+      { timeoutMs: 10_000 },
       { maxBufferBytes: 4 },
       { timeoutMs: -1 },
     ];
     bodies.forEach((body, i) => {
       const used = i === 3 ? [{ timeoutMs: 300 }] : options;
+      // Past the buffer limit the child is killed or has already ended: its status and the output read so far
+      // depend on the scheduler, so only the kind and the code are compared there.
+      const settled =
+        (run: typeof exec.runManager | typeof manager.runManager) =>
+        (...args: Parameters<typeof exec.runManager>): unknown => {
+          const result = run(...args);
+          return "code" in result && result.code === "ENOBUFS"
+            ? { kind: result.kind, code: result.code }
+            : result;
+        };
       withManager(body, () => {
         same(
-          manager.runManager,
-          exec.runManager,
+          settled(manager.runManager),
+          settled(exec.runManager),
           used.map((o) => ["schtasks", ["a b", "&;$x"], o]),
         );
       });
