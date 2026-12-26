@@ -118,34 +118,128 @@ capabilities:
       - "scripts/lib/model-resolve/**" # gap
       - "scripts/lib/skill-citations/**" # gap
       - "package-lock.json" # gap
+      - "hooks/org-hook-runner.cjs" # gap
       - "scripts/build-components.ts" # gap
       - "scripts/crewrig-cli.ts" # gap
+      - "scripts/manage-antigravity-component.ts" # gap
+      - "scripts/manage-claude-component.ts" # gap
+      - "scripts/manage-copilot-component.ts" # gap
+      - "scripts/manage-workspace-component.ts" # gap
+      - "scripts/mempalace-session-check.ts" # gap
+      - "scripts/session-check-hooks.ts" # gap
+      - "scripts/setup-gemini-interactive.ts" # gap
       - "scripts/usage-task.ts" # gap
+      - "scripts/lib/antigravity-migrate.ts" # gap
       - "scripts/lib/component-resolve.ts" # gap
       - "scripts/lib/escape-control.ts" # gap
+      - "scripts/lib/hook-command.ts" # gap
+      - "scripts/lib/hook-config.ts" # gap
+      - "scripts/lib/hook-descriptor.ts" # gap
+      - "scripts/lib/jsonc.ts" # gap
       - "scripts/lib/line-endings.ts" # gap
+      - "scripts/lib/link-or-copy-classify.ts" # gap
+      - "scripts/lib/link-or-copy-swap.ts" # gap
+      - "scripts/lib/link-or-copy-types.ts" # gap
+      - "scripts/lib/link-or-copy.ts" # gap
+      - "scripts/lib/mempalace-python.ts" # gap
+      - "scripts/lib/mempalace-registration.ts" # gap
       - "scripts/lib/model-resolve.ts" # gap
+      - "scripts/lib/org-mcp.ts" # gap
       - "scripts/lib/paths.ts" # gap
       - "scripts/lib/provenance-carrying.ts" # gap
       - "scripts/lib/provenance-marker.ts" # gap
       - "scripts/lib/render-command.ts" # gap
       - "scripts/lib/require-dependency.ts" # gap
+      - "scripts/lib/session-check-config.ts" # gap
+      - "scripts/lib/session-check-throttle.ts" # gap
+      - "scripts/lib/tls-env-quote.ts" # gap
+      - "scripts/lib/tls-env.ts" # gap
       - "scripts/lib/tmp-file.ts" # gap
       - "scripts/lib/yaml-text.ts" # gap
       - "scripts/lib/build-cli-matrix/run.ts" # gap
       - "scripts/lib/ci-budget/data.ts" # gap
       - "scripts/lib/ci-pre-push/run.ts" # gap
       - "scripts/lib/crewrig-cli/build.ts" # gap
+      - "scripts/lib/crewrig-cli/org-dir.ts" # gap
+      - "scripts/lib/crewrig-cli/toml-read.ts" # gap
       - "scripts/lib/crewrig-cli/extension/index.ts" # gap
       - "scripts/lib/crewrig-cli/runtime/run.ts" # gap
       - "scripts/lib/format-reference/generate.ts" # gap
       - "scripts/lib/format-reference/markers.ts" # gap
       - "scripts/lib/format-reference/self-contained.ts" # gap
+      - "scripts/lib/extension/descriptors.ts" # gap
+      - "scripts/lib/extension/entry-ctx.ts" # gap
+      - "scripts/lib/extension/hooks-vocab.ts" # gap
+      - "scripts/lib/extension/json-ordered.ts" # gap
+      - "scripts/lib/extension/json-write.ts" # gap
+      - "scripts/lib/extension/resolve.ts" # gap
+      - "scripts/lib/extension/tree-copy.ts" # gap
+      - "scripts/lib/extension/types.ts" # gap
+      - "scripts/lib/extension/validate-mcp.ts" # gap
+      - "scripts/lib/extension/validate-percli.ts" # gap
+      - "scripts/lib/install/ctx.ts" # gap
+      - "scripts/lib/install/write-mode.ts" # gap
+      - "scripts/lib/manage/confirm.ts" # gap
+      - "scripts/lib/manage/descriptors.ts" # gap
+      - "scripts/lib/manage/mcp-claude.ts" # gap
+      - "scripts/lib/manage/mcp-json.ts" # gap
+      - "scripts/lib/manage/types.ts" # gap
       - "scripts/lib/mempalace-transcript/run.ts" # gap
+      - "scripts/lib/org-hooks/key.ts" # gap
+      - "scripts/lib/org-hooks/manifest-files.ts" # gap
+      - "scripts/lib/org-hooks/manifest.ts" # gap
+      - "scripts/lib/org-hooks/verdict.ts" # gap
+      - "scripts/lib/org-hooks/wiring.ts" # gap
       - "scripts/lib/probe-antigravity/run.ts" # gap
       - "scripts/lib/probe-extension-hooks/run.ts" # gap
       - "scripts/lib/probe-extension-mcp-token/run.ts" # gap
       - "scripts/lib/service/exec.ts" # gap
+      - "scripts/lib/setup/antigravity-tier.ts" # gap
+      - "scripts/lib/setup/backup.ts" # gap
+      - "scripts/lib/setup/catalogue.ts" # gap
+      - "scripts/lib/setup/cli-antigravity.ts" # gap
+      - "scripts/lib/setup/cli-claude.ts" # gap
+      - "scripts/lib/setup/cli-copilot.ts" # gap
+      - "scripts/lib/setup/cli-gemini.ts" # gap
+      - "scripts/lib/setup/context.ts" # gap
+      - "scripts/lib/setup/deps-step.ts" # gap
+      - "scripts/lib/setup/descriptor.ts" # gap
+      - "scripts/lib/setup/exit.ts" # gap
+      - "scripts/lib/setup/files.ts" # gap
+      - "scripts/lib/setup/home-backup.ts" # gap
+      - "scripts/lib/setup/home-link-guard.ts" # gap
+      - "scripts/lib/setup/install-record-crewrig.ts" # gap
+      - "scripts/lib/setup/install-record-file.ts" # gap
+      - "scripts/lib/setup/install-record-shapes.ts" # gap
+      - "scripts/lib/setup/install-record.ts" # gap
+      - "scripts/lib/setup/json-secure.ts" # gap
+      - "scripts/lib/setup/org-hook-entries.ts" # gap
+      - "scripts/lib/setup/org-link-target.ts" # gap
+      - "scripts/lib/setup/org-mcp-claude-argv.ts" # gap
+      - "scripts/lib/setup/org-mcp-fold.ts" # gap
+      - "scripts/lib/setup/org-mcp-members.ts" # gap
+      - "scripts/lib/setup/org-roots.ts" # gap
+      - "scripts/lib/setup/prerequisites.ts" # gap
+      - "scripts/lib/setup/prompt-queue.ts" # gap
+      - "scripts/lib/setup/prompt.ts" # gap
+      - "scripts/lib/setup/retired-agents.ts" # gap
+      - "scripts/lib/setup/rule-digests.ts" # gap
+      - "scripts/lib/setup/rule-names.ts" # gap
+      - "scripts/lib/setup/session-check.ts" # gap
+      - "scripts/lib/setup/spawner.ts" # gap
+      - "scripts/lib/setup/steps-distribution.ts" # gap
+      - "scripts/lib/setup/steps-rules-pick.ts" # gap
+      - "scripts/lib/setup/steps.ts" # gap
+      - "scripts/lib/setup/tier-authored-route.ts" # gap
+      - "scripts/lib/setup/tier-authored.ts" # gap
+      - "scripts/lib/setup/tier-build.ts" # gap
+      - "scripts/lib/setup/tier-components.ts" # gap
+      - "scripts/lib/setup/tier-install.ts" # gap
+      - "scripts/lib/setup/tier-operator-warning.ts" # gap
+      - "scripts/lib/setup/tier-placements.ts" # gap
+      - "scripts/lib/setup/tier-preflight.ts" # gap
+      - "scripts/lib/setup/tls-detect.ts" # gap
+      - "scripts/lib/setup/tls-offer.ts" # gap
       - "scripts/lib/skill-evals/run.ts" # gap
       - "scripts/lib/skill-quality/run.ts" # gap
       - "scripts/lib/sync-from-upstream/run.ts" # gap
@@ -153,7 +247,9 @@ capabilities:
       - "scripts/lib/tls-exec/run.ts" # gap
       - "scripts/lib/usage-capture/index.js" # gap
       - "scripts/lib/usage-dashboard/server.js" # gap
+      - "scripts/lib/worktree-claim/launch-windows.ts" # gap
       - "scripts/lib/worktree-claim/run.ts" # gap
+      - "scripts/lib/worktree-claim/types.ts" # gap
       - "scripts/lib/yq-accessors/index.ts" # gap
       - "scripts/tests/lib/build-fixture-tree.ts" # gap
       - "scripts/tests/lib/fast-clock.ts" # gap
