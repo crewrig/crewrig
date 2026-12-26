@@ -45,23 +45,18 @@ for tracking only: its `description` should be a one-liner (e.g.
 `"Implement feature X — full brief in Agent prompt"`), not a duplicate of
 the Agent prompt. Never write the same brief in both places.
 
-**Handoff reference rule**: Every non-seat `Agent` spawn brief carries the
+**Handoff reference rule**: A non-seat `Agent` spawn brief carries the
 `handoff_key` (bare decimal ticket number) and the handoff drawer id (the
-`drawer_id` of the `[TASK:ongoing]` drawer found by sweep step 2; omit when
-none exists). The subagent never runs the sweep, MAY make one
-`mempalace_get_drawer` call when its task needs it, and reports its outcome in
-its final report; the orchestrator writes the handoff drawer and the diary
+`drawer_id` of the `[TASK:ongoing]` drawer found by sweep step 2) only when
+the task needs the stored context. The subagent never runs the sweep, MAY make
+one `mempalace_get_drawer` call when its task needs it, and reports its outcome
+in its final report; the orchestrator writes the handoff drawer and the diary
 entry once.
 
 **Seat brief lint rule**: The orchestrator SHALL run
 `scripts/check-seat-brief.ts` on every seated-pass brief before the spawn and
 SHALL NOT spawn on a non-zero exit (form check only; see
 `docs/reviewer-seat.md` → *Instantiating a seated pass*).
-
-**Role-file citation rule**: A spawn brief cites
-`docs/agent-team-protocol/<role-file>.md#<anchor>` for the role it spawns,
-using the table in [`docs/agent-team-protocol.md`](../agent-team-protocol.md),
-not the whole protocol.
 
 **Verified-claim rule**: Technical assertions embedded in a developer
 brief (package names, install paths, command flags, file locations,
@@ -227,6 +222,31 @@ explicit `subagent_type` matching the role, carrying a self-contained brief
 result in the orchestrating session before spawning the next role. This
 sequential discipline delivers the same specialist division of labour the
 coordination bus provides elsewhere.
+
+<a id="subagent-brief"></a>
+
+## Subagent brief
+
+On every CLI, the brief of a non-seated subagent says what only its caller
+knows:
+
+```text
+Goal: the outcome, and why it matters
+Context: worktree, branch, issue, plan and spec links
+Scope: the files the subagent owns, and the files others own
+Done when: the observable result, and the command that proves it
+Report: what to return, including what was not verified
+```
+
+`Goal`, `Done when` and `Report` SHALL always be present.
+
+- Leave out the agent's role, the method of its skill and the conventions block
+  that every compiled agent carries: the subagent already has them.
+- Describe the expected result. Give steps only when their order matters, and
+  give the reason for a constraint that is not obvious.
+- The single-source, handoff, verified-claim and user-intent rules above still
+  apply. A seated pass takes a references-only brief instead
+  ([`docs/reviewer-seat.md`](../reviewer-seat.md)).
 
 <a id="solo-work-prohibition"></a>
 <a id="staffing-rule"></a>

@@ -18,19 +18,6 @@ is staffed for a `standard`-tier ticket; trivial / small / large
 tiers adjust the composition per ADR-0010 → *Complexity tiers and
 team sizing*.
 
-## Which file to cite
-
-A spawn brief cites the one role file (and anchor) its role needs, not the whole protocol.
-
-| Role | Cite |
-|---|---|
-| `developer` | [worktree-isolation](agent-team-protocol/worktree-isolation.md#worktree-isolation); add [built-components](agent-team-protocol/built-components.md#built-components) when the ticket edits `artifacts/` |
-| `tester` | [staffing-rule](agent-team-protocol/orchestrator.md#staffing-rule) |
-| `architect` | [seated-review-passes](agent-team-protocol/templates.md#seated-review-passes) |
-| `pr-logbook` | [shared-template-rules](agent-team-protocol/templates.md#shared-template-rules) |
-| `pr-reviewer` | [seated-review-passes](agent-team-protocol/templates.md#seated-review-passes) |
-| `security` | [worktree-isolation](agent-team-protocol/worktree-isolation.md#worktree-isolation) |
-
 ## When this applies
 
 Moved to [orchestrator](agent-team-protocol/orchestrator.md#when-this-applies).
@@ -106,6 +93,10 @@ Moved to [orchestrator](agent-team-protocol/orchestrator.md#team-shutdown).
 ### On a harness that genuinely exposes team primitives
 
 Moved to [orchestrator](agent-team-protocol/orchestrator.md#harness-team-primitives).
+
+## Subagent brief
+
+Stated in [orchestrator](agent-team-protocol/orchestrator.md#subagent-brief).
 
 ## Coordinator playbook
 

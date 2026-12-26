@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: AUTO
 related-issue: 1728
-version: 1.0.0
+version: 1.1.0
 ---
 
 # Run the memory sweep in the orchestrator only
@@ -51,8 +51,9 @@ checkpoint is written.
    `mempalace_status`; it SHALL be attempted only after the first scoped
    sweep call has succeeded, and SHALL be skipped silently otherwise.
 5. A non-seat subagent (developer, tester, `pr-logbook`, an `architect` pass
-   authoring, and the like) SHALL receive the `handoff_key` and the handoff
-   drawer id in its brief, and MAY fetch that drawer with exactly one scoped
+   authoring, and the like) MAY receive the `handoff_key` and the handoff
+   drawer id in its brief, which the orchestrator gives only when the task needs
+   the stored context, and MAY fetch that drawer with exactly one scoped
    get-by-id call, only when it needs it. A seated reviewer pass SHALL receive
    neither, and the references-only brief of `docs/reviewer-seat.md` SHALL
    remain unchanged.

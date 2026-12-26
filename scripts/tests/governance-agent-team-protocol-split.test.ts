@@ -1,7 +1,7 @@
 // governance-agent-team-protocol-split.test.ts — guards for the split of
 // docs/agent-team-protocol.md into an index plus role files (spec 0274 R3, R4, R6, R11).
 //
-// Four guards, each a function over a repository root so the mutation tests run the same
+// Five guards, each a function over a repository root so the mutation tests run the same
 // code on a mutated copy under a mkdtemp directory:
 //   - no-content-lost: every paragraph of the frozen baseline survives in the index plus the
 //     role files (multiset, link targets resolved to repo-root paths), and every baseline
@@ -10,7 +10,9 @@
 //   - anchor resolution: every link fragment, named `*Section → Subsection*` form and index
 //     stub reaches a heading, an explicit anchor, a rule entry or a bold lead-in;
 //   - staffing rule: each key sentence of the `## Staffing rule` section of orchestrator.md
-//     occurs inside that section, whatever the line wrapping (#2559).
+//     occurs inside that section, whatever the line wrapping (#2559);
+//   - subagent brief: the five fields and the always-present sentence of the `## Subagent
+//     brief` section occur inside that section (spec 0274 R17, #2372).
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -300,6 +302,14 @@ const AMENDMENTS: readonly Amendment[] = [
     to: "FULL, never silently in INTERMEDIATE / MINIMAL / AUTO; a ledger route there records its reason.",
     requirement: "0005 R10, 0026 R3",
   },
+  // Spec 0271 R5, #2372: the handoff drawer id is given only when the task needs the stored context,
+  // and the rest of the paragraph is re-wrapped around that change.
+  {
+    prefix: "**Handoff reference rule**: Every non-seat `Agent` spawn bri",
+    from: "Every non-seat `Agent` spawn brief carries the\n`handoff_key` (bare decimal ticket number) and the handoff drawer id (the\n`drawer_id` of the `[TASK:ongoing]` drawer found by sweep step 2; omit when\nnone exists). The subagent never runs the sweep, MAY make one\n`mempalace_get_drawer` call when its task needs it, and reports its outcome in\nits final report; the orchestrator writes the handoff drawer and the diary\nentry once.",
+    to: "A non-seat `Agent` spawn brief carries the\n`handoff_key` (bare decimal ticket number) and the handoff drawer id (the\n`drawer_id` of the `[TASK:ongoing]` drawer found by sweep step 2) only when\nthe task needs the stored context. The subagent never runs the sweep, MAY make\none `mempalace_get_drawer` call when its task needs it, and reports its outcome\nin its final report; the orchestrator writes the handoff drawer and the diary\nentry once.",
+    requirement: "0271 R5, #2372",
+  },
 ];
 
 /** The paragraph as amended, or undefined when the baseline paragraph carries no amendment. */
@@ -588,34 +598,103 @@ export function checkAnchors(root: string): string[] {
   return failures;
 }
 
-// The `## Staffing rule` section of orchestrator.md (#2559): each key sentence must occur inside that
-// section, not merely somewhere in the file. Whitespace is collapsed before matching, so a sentence
-// wrapped over several lines still matches.
-const STAFFING_FILE = `${ROLE_DIR}/orchestrator.md`;
+// Sections of orchestrator.md whose body must hold fixed items (#2559, spec 0274 R17). Each item
+// must occur inside its own section, not merely somewhere in the file. A sentence may be wrapped
+// over any whitespace; a field must start a line of its section.
+interface SectionSpec {
+  readonly file: string;
+  readonly heading: string;
+  readonly sentences: readonly string[];
+  readonly fields: readonly string[];
+}
+
+const ORCHESTRATOR_FILE = `${ROLE_DIR}/orchestrator.md`;
 const STAFFING_KEY_SENTENCES: readonly string[] = [
   "On a tracked issue, the `trivial` tier is set or confirmed by the user, and a logbook comment quotes that confirmation.",
   "A `complexity: trivial` line alone is not a confirmation; without one, staff the ticket as `small`.",
   "Every pull request gets a cold `pr-reviewer`, whatever its tier.",
 ];
+const STAFFING_SPEC: SectionSpec = {
+  file: ORCHESTRATOR_FILE,
+  heading: "## Staffing rule",
+  sentences: STAFFING_KEY_SENTENCES,
+  fields: [],
+};
 
-/** Line bounds of the section body: the lines after `## Staffing rule`, up to the next level-2 heading. */
-function staffingBody(lines: readonly string[]): { start: number; end: number } | undefined {
-  const start = lines.indexOf("## Staffing rule");
+// Spec 0274 R17 (#2372): the brief names five fields, and Goal, Done when and Report always stay.
+const SUBAGENT_BRIEF_SPEC: SectionSpec = {
+  file: ORCHESTRATOR_FILE,
+  heading: "## Subagent brief",
+  sentences: ["`Goal`, `Done when` and `Report` SHALL always be present."],
+  fields: ["Goal:", "Context:", "Scope:", "Done when:", "Report:"],
+};
+
+function escapeRegExp(s: string): string {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** A sentence as a pattern that also matches it when its words are wrapped over any whitespace. */
+function wrappedPattern(sentence: string): RegExp {
+  return new RegExp(sentence.split(" ").map(escapeRegExp).join("\\s+"));
+}
+
+/** A field as a pattern: a line that starts with its label, matched with the line and its newline. */
+function fieldPattern(label: string): RegExp {
+  return new RegExp(`^${escapeRegExp(label)}.*\\n?`, "m");
+}
+
+/** A required item of a section: a key sentence, or a field label that starts one of its lines. */
+interface Requirement {
+  readonly kind: "key sentence" | "field";
+  readonly text: string;
+  readonly pattern: RegExp;
+}
+
+function requirements(spec: SectionSpec): Requirement[] {
+  const sentences = spec.sentences.map((text): Requirement => ({
+    kind: "key sentence",
+    text,
+    pattern: wrappedPattern(text),
+  }));
+  const fields = spec.fields.map((text): Requirement => ({
+    kind: "field",
+    text,
+    pattern: fieldPattern(text),
+  }));
+  return [...sentences, ...fields];
+}
+
+/** Line bounds of a section body: the lines after its heading, up to the next level-2 heading. */
+function sectionBody(
+  lines: readonly string[],
+  heading: string,
+): { start: number; end: number } | undefined {
+  const start = lines.indexOf(heading);
   if (start === -1) return undefined;
   const next = lines.findIndex((l, i) => i > start && /^## /.test(l));
   return { start: start + 1, end: next === -1 ? lines.length : next };
 }
 
+function sectionFailure(spec: SectionSpec, kind: Requirement["kind"], text: string): string {
+  return `${spec.file}: ${kind} missing from "${spec.heading}": ${JSON.stringify(text)}`;
+}
+
 function staffingFailure(sentence: string): string {
-  return `${STAFFING_FILE}: key sentence missing from "## Staffing rule": ${JSON.stringify(sentence)}`;
+  return sectionFailure(STAFFING_SPEC, "key sentence", sentence);
+}
+
+function checkSection(root: string, spec: SectionSpec): string[] {
+  const lines = read(root, spec.file).split("\n");
+  const body = sectionBody(lines, spec.heading);
+  if (body === undefined) return [`${spec.file}: "${spec.heading}" heading missing`];
+  const section = lines.slice(body.start, body.end).join("\n");
+  return requirements(spec)
+    .filter((r) => !r.pattern.test(section))
+    .map((r) => sectionFailure(spec, r.kind, r.text));
 }
 
 export function checkStaffingRule(root: string): string[] {
-  const lines = read(root, STAFFING_FILE).split("\n");
-  const body = staffingBody(lines);
-  if (body === undefined) return [`${STAFFING_FILE}: "## Staffing rule" heading missing`];
-  const section = lines.slice(body.start, body.end).join("\n").replace(/\s+/g, " ");
-  return STAFFING_KEY_SENTENCES.filter((s) => !section.includes(s)).map(staffingFailure);
+  return checkSection(root, STAFFING_SPEC);
 }
 
 function checkAll(root: string): string[] {
@@ -624,6 +703,7 @@ function checkAll(root: string): string[] {
     ...checkSizes(root),
     ...checkAnchors(root),
     ...checkStaffingRule(root),
+    ...checkSection(root, SUBAGENT_BRIEF_SPEC),
   ];
 }
 
@@ -788,30 +868,32 @@ describe("worktree remote naming (#2470)", () => {
   });
 });
 
-/** A key sentence as a pattern that also matches it when its words are wrapped over any whitespace. */
-function wrappedPattern(sentence: string): RegExp {
-  const words = sentence.split(" ").map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
-  return new RegExp(words.join("\\s+"));
+/** Removes one required item from a section body; the caller fails if it is not there. */
+function dropItem(body: string, pattern: RegExp, text: string): string {
+  assert.match(body, pattern, `item not in the section: ${text}`);
+  return body.replace(pattern, "");
 }
 
 /** Removes one key sentence from a section body; the caller fails if it is not there. */
 function dropSentence(body: string, sentence: string): string {
-  const pattern = wrappedPattern(sentence);
-  assert.match(body, pattern, `key sentence not in the section: ${sentence}`);
-  return body.replace(pattern, "");
+  return dropItem(body, wrappedPattern(sentence), sentence);
 }
 
-/** Rewrites only the section body of the copy's orchestrator.md; the heading stays. */
-function editStaffingBody(root: string, edit: (body: string) => string): void {
-  const f = path.join(root, STAFFING_FILE);
+/** Rewrites only the section body of the copy's file; the heading stays. */
+function editSectionBody(root: string, spec: SectionSpec, edit: (body: string) => string): void {
+  const f = path.join(root, spec.file);
   const lines = fs.readFileSync(f, "utf8").split("\n");
-  const body = staffingBody(lines);
-  assert.ok(body, "the copy holds the Staffing rule heading");
+  const body = sectionBody(lines, spec.heading);
+  assert.ok(body, `the copy holds the ${spec.heading} heading`);
   const edited = edit(lines.slice(body.start, body.end).join("\n")).split("\n");
   fs.writeFileSync(
     f,
     [...lines.slice(0, body.start), ...edited, ...lines.slice(body.end)].join("\n"),
   );
+}
+
+function editStaffingBody(root: string, edit: (body: string) => string): void {
+  editSectionBody(root, STAFFING_SPEC, edit);
 }
 
 describe("Staffing rule key sentences (#2559)", () => {
@@ -846,8 +928,56 @@ describe("Staffing rule key sentences (#2559)", () => {
     const sentence = STAFFING_KEY_SENTENCES[2]!;
     const failures = withMutation((root) => {
       editStaffingBody(root, (body) => dropSentence(body, sentence));
-      fs.appendFileSync(path.join(root, STAFFING_FILE), `\n${sentence}\n`);
+      fs.appendFileSync(path.join(root, ORCHESTRATOR_FILE), `\n${sentence}\n`);
     });
     assert.deepEqual(failures, [staffingFailure(sentence)]);
+  });
+});
+
+describe("Subagent brief fields (spec 0274 R17, #2372)", () => {
+  const brief = requirements(SUBAGENT_BRIEF_SPEC);
+  const briefFailure = (r: Requirement): string =>
+    sectionFailure(SUBAGENT_BRIEF_SPEC, r.kind, r.text);
+  const editBrief = (root: string, edit: (body: string) => string): void =>
+    editSectionBody(root, SUBAGENT_BRIEF_SPEC, edit);
+
+  test("the section holds every field and the key sentence", () => {
+    assert.deepEqual(checkSection(REPO, SUBAGENT_BRIEF_SPEC), []);
+  });
+
+  test("mutation: an emptied section is caught, and only its items are reported", () => {
+    // The anchor lines stay: the index links to orchestrator.md#subagent-brief, and the staffing
+    // anchors sit inside this section's body.
+    const failures = withMutation((root) =>
+      editBrief(root, (body) =>
+        body
+          .split("\n")
+          .filter((l) => ANCHOR_LINE.test(l))
+          .join("\n"),
+      ),
+    );
+    assert.deepEqual(failures, brief.map(briefFailure));
+  });
+
+  for (const r of brief) {
+    test(`mutation: dropping "${r.text}" alone is caught`, () => {
+      const failures = withMutation((root) =>
+        editBrief(root, (body) => dropItem(body, r.pattern, r.text)),
+      );
+      assert.deepEqual(failures, [briefFailure(r)]);
+    });
+  }
+
+  test("mutation: a field moved out of the section is caught", () => {
+    // The line survives in the file, after the section, so only a section-scoped match fails.
+    const label = "Goal:";
+    const failures = withMutation((root) => {
+      editBrief(root, (body) => dropItem(body, fieldPattern(label), label));
+      fs.appendFileSync(
+        path.join(root, ORCHESTRATOR_FILE),
+        `\n${label} moved out of the section\n`,
+      );
+    });
+    assert.deepEqual(failures, [sectionFailure(SUBAGENT_BRIEF_SPEC, "field", label)]);
   });
 });

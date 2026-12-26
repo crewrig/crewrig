@@ -11,7 +11,7 @@ CrewRig is a centralized configuration framework for Gemini CLI, Claude Code, Gi
 
 **Before any work begins**, the orchestrator SHALL run the complete session-start sweep defined in `artifacts/core/rules/60-memory.md` → *Memory Activation Protocol → Session Start*: all five steps, in order, with `wing="crewrig"` and `room="task-handoff"` in step 2. Skipping it is a process violation equivalent to missing a lifecycle stage, and a REVIEW pass that audits such a session SHALL emit a `class: tech` finding citing this section.
 
-**Subagents.** An agent briefed by another agent, a seated review pass included, skips the sweep and writes no handoff drawer or diary entry. It reports its outcome, and the orchestrator writes them once. This is not a violation and yields no finding. The brief of a non-seat subagent carries the `handoff_key` and the drawer id ([`orchestrator.md`](docs/agent-team-protocol/orchestrator.md)); the brief of a seated pass carries neither ([`docs/reviewer-seat.md`](docs/reviewer-seat.md)).
+**Subagents.** An agent briefed by another agent, a seated review pass included, skips the sweep and writes no handoff drawer or diary entry. It reports its outcome, and the orchestrator writes them once. This is not a violation and yields no finding. A non-seat subagent's brief carries the `handoff_key` and drawer id only if needed ([brief](docs/agent-team-protocol/orchestrator.md#subagent-brief)); a seated pass's carries neither ([`docs/reviewer-seat.md`](docs/reviewer-seat.md)).
 
 Before opening a new ticket worktree, also report the already-merged worktrees, without removing any ([`worktree-isolation.md`](docs/agent-team-protocol/worktree-isolation.md#session-boundary-worktree-hygiene)).
 

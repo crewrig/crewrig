@@ -5,7 +5,7 @@ status: approved
 complexity: standard
 interaction-mode: AUTO
 related-issue: 1731
-version: 2.0.0
+version: 2.1.0
 ---
 
 # Deduplicate and split the lifecycle docs
@@ -15,10 +15,10 @@ version: 2.0.0
 An agent that spawns or acts as one role loads the whole 56,003-byte
 `docs/agent-team-protocol.md` to find the few rules that bind that role, and
 several rules are stated two or three times across the lifecycle documents.
-After this spec, a spawn brief points an agent at the one short file that binds
-its role, the original document remains a small index through which every
-existing reference still resolves, each duplicated rule has exactly one
-canonical statement that the other places link to, and no rule has changed
+After this spec, each role's rules live in one short file, a spawn brief says
+what only its caller knows, the original document remains a small index through
+which every existing reference still resolves, each duplicated rule has exactly
+one canonical statement that the other places link to, and no rule has changed
 meaning or been lost. It is work package WP4c of the epic #1724 (sections 3, 4
 and 6).
 
@@ -42,12 +42,9 @@ pointer to the role-file location of the same text.
    requirement 4. The plan
    stage MAY refine the file boundaries; it SHALL NOT change requirements 2 to
    10.
-2. The index SHALL be at most 6,144 bytes and SHALL contain the introduction, a
-   table stating which role file a brief for each of `developer`, `tester`,
-   `architect`, `pr-logbook`, `pr-reviewer` and `security` cites
-   (and which anchor within it), and one stub for every heading (H2 and H3) of
-   the original file, carrying the original heading text unchanged and in the
-   original order.
+2. The index SHALL be at most 6,144 bytes and SHALL contain the introduction
+   and one stub for every heading (H2 and H3) of the original file, carrying the
+   original heading text unchanged and in the original order.
 3. Every pre-existing reference into `docs/agent-team-protocol.md` SHALL keep
    resolving after the change, both by heading name and by GitHub anchor. This
    covers the inbound links in `AGENTS.md`, `docs/reviewer-seat.md`,
@@ -109,11 +106,8 @@ pointer to the role-file location of the same text.
 9. Each of the duplications (a), (b) and (c) SHALL, after the change, have
    exactly one canonical statement; the logbook SHALL record a search (the
    command and its output) showing the remaining occurrences are pointers.
-10. The orchestrator's briefing rules in `orchestrator.md` SHALL state that a
-    spawn brief cites `docs/agent-team-protocol/<role-file>.md#<anchor>` for the
-    role it spawns and not the whole document. Inbound links in `docs/` and
-    `AGENTS.md` SHALL be re-pointed at the role files where that is a
-    one-line edit; the links that are not re-pointed keep working through the
+10. Inbound links in `docs/` and `AGENTS.md` SHALL be re-pointed at the role
+    files where that is a one-line edit; the links that are not re-pointed keep working through the
     index (requirement 3). The `AGENTS.md` change SHALL be limited to the
     *Agent Team Protocol* pointer lines and to the other links to the protocol,
     and `AGENTS.md` SHALL NOT grow in size nor have its threshold in
@@ -151,6 +145,13 @@ pointer to the role-file location of the same text.
     typecheck, the test suite and every `*-ci-wiring` test SHALL pass, none
     disabled or loosened, and the change SHALL NOT ship in the same pull request
     as any other work package of epic #1724.
+17. `orchestrator.md` SHALL state, for every CLI, what the brief of a non-seated
+    subagent contains: the goal and its reason, the context, the scope, the
+    criterion that says the work is done with the command that proves it, and
+    what to report, including what was not verified. The goal, the done
+    criterion and the report SHALL always be present. It SHALL say that a brief
+    leaves out what the subagent already has: its role, the method of its skill
+    and the shared conventions block.
 
 ## Scenarios
 
@@ -169,12 +170,13 @@ When the anchor-resolution test runs after the change
 Then the index lists *Rule 1* linking to `rule-1` in `team-communication.md`,
 and the anchor exists there.
 
-**Scenario:** A brief cites a role anchor
+**Scenario:** A brief says when the work is done
 
-Given the orchestrator spawns a `developer` for a ticket that edits `artifacts/`
+Given the orchestrator spawns a `developer` for a step of a plan
 When it writes the brief
-Then the brief cites an anchor in `worktree-isolation.md` and one in
-`built-components.md`, and not `docs/agent-team-protocol.md` as a whole.
+Then the brief states the goal and its reason, the result that ends the work
+with the command that proves it, and what to report, and it repeats neither the
+role of the agent nor the method of its skill.
 
 **Scenario:** Verbatim move loses nothing
 
