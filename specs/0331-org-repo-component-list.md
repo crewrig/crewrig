@@ -1,7 +1,7 @@
 ---
 id: "0331"
 slug: org-repo-component-list
-status: approved
+status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 2630
