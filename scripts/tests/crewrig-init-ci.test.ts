@@ -370,7 +370,8 @@ function githubDefects(text: string): string[] {
   if (steps.some((s) => s.if !== undefined || s["continue-on-error"] !== undefined))
     out.push("a step can be skipped or ignored");
   const runs = steps.flatMap((s) => (s.run === undefined ? [] : [s.run.trim()]));
-  if (JSON.stringify(runs) !== '["node crewrig build"]') out.push("run steps");
+  if (JSON.stringify(runs) !== '["node crewrig build","node crewrig author check"]')
+    out.push("run steps");
   const action = (name: string): GitHubStep[] =>
     steps.filter((s) => s.uses?.startsWith(`${name}@`) === true);
   if (action("actions/checkout")[0]?.with?.["persist-credentials"] !== false)
@@ -479,7 +480,8 @@ function gitlabDefects(text: string): string[] {
   if (!/^\s*image:\s*\S+\s+#\s*24\.\d+\.\d+/m.test(text)) out.push("image version comment");
   const script = job.script ?? [];
   const command = /^HOME="\$CI_PROJECT_DIR\/([\w.-]+)" node crewrig build$/.exec(script[0] ?? "");
-  if (script.length !== 1 || command === null) out.push("script");
+  const check = `HOME="$CI_PROJECT_DIR/${command?.[1]}" node crewrig author check`;
+  if (script.length !== 2 || command === null || script[1] !== check) out.push("script");
   if (JSON.stringify(job.cache?.paths) !== JSON.stringify([`${command?.[1]}/.crewrig/versions/`])) {
     out.push("cache paths");
   }
@@ -501,6 +503,9 @@ suite("R22: the GitHub pipeline", GITHUB, githubDefects, [
     replace("run: node crewrig build", "run: node crewrig build || true"),
     "run steps",
   ],
+  ["no author check", replace("run: node crewrig author check", "run: exit 0"), "run steps"],
+  ["an ignored check", replace("author check\n", "author check || true\n"), "run steps"],
+  ["a strict check", replace("author check\n", "author check --strict\n"), "run steps"],
 ]);
 
 suite("R22: the GitLab pipeline", GITLAB, gitlabDefects, [
@@ -524,6 +529,21 @@ suite("R22: the GitLab pipeline", GITLAB, gitlabDefects, [
     "a declared token",
     replace("workflow:", "variables:\n  API_TOKEN: x\n\nworkflow:"),
     "variables",
+  ],
+  [
+    "no author check",
+    replace('    - HOME="$CI_PROJECT_DIR/.crewrig-home" node crewrig author check\n', ""),
+    "script",
+  ],
+  ["an ignored check", replace("author check\n", "author check || true\n"), "script"],
+  ["a strict check", replace("author check\n", "author check --strict\n"), "script"],
+  [
+    "the check without the job's home",
+    replace(
+      'HOME="$CI_PROJECT_DIR/.crewrig-home" node crewrig author check',
+      "node crewrig author check",
+    ),
+    "script",
   ],
 ]);
 

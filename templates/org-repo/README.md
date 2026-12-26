@@ -208,8 +208,8 @@ Follow the steps below.
 1. Create a branch.
 2. Add the component under `artifacts/org/skills/<name>/` or
    `artifacts/org/agents/<name>/`.
-3. Run `node crewrig build` and fix what it reports. It names the file that fails. Look
-   at the result in `dist/`.
+3. Run `node crewrig build`, then `node crewrig author check`, and fix what they report.
+   They name the file that fails. Look at the result in `dist/`.
 4. Commit and push the branch.
 5. Open a pull request in this repository, as for any other change.
 
@@ -273,6 +273,15 @@ component fails validation, `build` exits with code 1, names the source file and
 the previous `dist/` as it was. When the organization has no component yet, it exits with
 code 0 and says so.
 
+`build` only warns about a component whose `name` it cannot read, for example because the
+front matter is not valid YAML, and leaves it out. Run `node crewrig author check` as well: it
+exits with code 1 for such a component. It also exits with code 1 for errors that `build`
+accepts, such as a description over 1024 characters, a `metadata.provenance.version` that is
+not `MAJOR.MINOR.PATCH` or a file larger than 1 MiB. Its quality findings on a skill are mostly
+warnings, except when the skill ships `evals/evals.json`: they are then errors, in your
+pipeline too. Neither command sees a folder that holds no `SKILL.md` or `AGENT.md` under that
+exact name.
+
 ### Optional overlays
 
 Beside `artifacts/org/`, the repository may hold these paths. Each one is optional:
@@ -311,6 +320,82 @@ Changing the pin is a reviewed edit of `crewrig.pin.json`, made in a pull reques
 The reviewer checks the digest against the release page again, then merges. Colleagues
 pick the new version up with `node crewrig update --cli <name>`. `update` never edits
 the pin.
+
+#### Let Renovate propose the new version
+
+[Renovate](https://docs.renovatebot.com/) can open that pull request for you, on GitHub and
+on GitLab (a merge request there). When a new stable CrewRig version is released, it changes
+`version` and `sha256` together and reads the digest that GitHub publishes for the asset.
+Dependabot is not covered: it reads fixed file formats, and this file is not one of them.
+
+1. Run Renovate on this repository. On GitHub, install the
+   [Renovate app](https://github.com/apps/renovate). On GitLab, follow
+   [its GitLab page](https://docs.renovatebot.com/modules/platform/gitlab/).
+2. Add this file as `renovate.json` at the root, after `node crewrig init`, which refuses a
+   directory that already holds it. If you have a Renovate configuration, merge
+   `customDatasources`, `customManagers` and `packageRules` into it. Put the rule for the pin
+   last in `packageRules`: Renovate applies the rules in order, so a later rule that enables
+   automatic merging would win over it.
+
+```json
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "customDatasources": {
+    "crewrig": {
+      "defaultRegistryUrlTemplate": "https://api.github.com/repos/crewrig/crewrig/releases?per_page=100",
+      "transformTemplates": [
+        "{\"releases\": [$[$contains(tag_name, /^crewrig-v/)].{\"version\": $substringAfter(tag_name, \"crewrig-v\"), \"digest\": $substringAfter(assets[$contains(name, /^crewrig-.*\\.tgz$/)].digest, \"sha256:\"), \"releaseTimestamp\": published_at, \"changelogUrl\": html_url}[digest]]}"
+      ]
+    }
+  },
+  "customManagers": [
+    {
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^crewrig\\.pin\\.json$/"
+      ],
+      "matchStrings": [
+        "\"version\":\\s*\"(?<currentValue>[^\"]+)\"[^}]*?\"sha256\":\\s*\"(?<currentDigest>[0-9a-f]{64})\""
+      ],
+      "depNameTemplate": "crewrig",
+      "datasourceTemplate": "custom.crewrig",
+      "versioningTemplate": "semver"
+    }
+  ],
+  "packageRules": [
+    {
+      "matchDatasources": [
+        "custom.crewrig"
+      ],
+      "automerge": false,
+      "prBodyNotes": [
+        "Before you merge, compare `version` and `sha256` with the digest of the archive on the [release page](https://github.com/crewrig/crewrig/releases)."
+      ]
+    }
+  ]
+}
+```
+
+Review its pull request as you review a change made by hand: compare `version` and `sha256`
+with the digest of the asset on the
+[release page](https://github.com/crewrig/crewrig/releases), then merge. Do not enable
+automatic merging for this file: that check is what protects you from a wrong digest.
+
+- **Order of the members.** Keep `version` before `sha256` in `crewrig.pin.json`, as the
+  template writes them. In the other order Renovate finds no pin and proposes nothing,
+  without an error.
+- **Limit.** GitHub lists the 100 most recent releases of the CrewRig repository, extensions
+  included. When the latest CrewRig version is older than those, Renovate proposes nothing,
+  without an error. Change the pin by hand then.
+- **No GitHub account needed.** GitHub answers 60 requests an hour from one address without a
+  token, and a run makes one. If your runners share an address that exceeds this, give
+  Renovate a github.com token with no permission, in `RENOVATE_GITHUB_COM_TOKEN`.
+- **Mirror.** Renovate reads the release list on api.github.com and leaves `base_url` as it is.
+  Copy the archive to your mirror before you merge: the launcher downloads it from there and
+  checks it against the same digest.
+- **No access to github.com.** Serve a copy of the release list, the answer of the address in
+  `defaultRegistryUrlTemplate`, from your mirror and put its address there. Refresh the copy
+  with each archive. Without a copy, change the pin by hand.
 
 ## Reference
 

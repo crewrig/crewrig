@@ -7,7 +7,7 @@
 // neither a regular file nor a directory (a pipe, a device, a socket), or a regular file with several names (a hard link),
 // each judged by lstat alone and never opened; (5) the destination exists, or a link is on its path; (6) a name collision,
 // by folded name (NFC and NFD, lower case), with the destination type directory and, for the pair a skill and a command
-// share (FORMAT.md, rule 6), with the other type in both tiers; (7) the five checks of R12 on that component, selected by
+// share (FORMAT.md, rule 6), with the other type in both tiers; (7) the six checks of R12 on that component, selected by
 // its type, its tier and its name, with an error among their findings. The mapping files and the compiled outputs of other
 // components are not its checks, so a promotion does not read them. After the rename, the destination is checked once more
 // (see `landedAt`). Exit 0 on a move or a dry run, 1 on a refusal or a failure, 2 on a usage error. The versions check of

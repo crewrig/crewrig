@@ -108,11 +108,26 @@ function unsafeName(name: string): boolean {
 }
 
 /**
- * The component's name, or `null` after the shell's warning when it has none. A name
- * is missing when it is absent, empty, `null`, or any other spelling of a YAML null
- * (`~`, `Null`, `NULL`): the shell skipped only the empty one and built `null` for the
- * rest (spec 0250 R33(f), which lists "absent or null"). A quoted `"~"` is a string
- * and a name; `false` is a name too, as it was.
+ * Whether `build` reads no name in a source, so that it skips the component: the name is
+ * absent, empty, `null`, or any other spelling of a YAML null (`~`, `Null`, `NULL`). A
+ * source whose front matter is absent, does not parse or reads as nothing has no name too.
+ * The shell skipped only the empty one and built `null` for the rest (spec 0250 R33(f),
+ * which lists "absent or null"). A quoted `"~"` is a string and a name; `false` is a name
+ * too, as it was.
+ *
+ * A pure reader: it prints nothing, throws nothing and does not judge the shape of a name,
+ * so `author check` can ask the same question as the build (spec 0320 R12 (f)).
+ */
+export function hasNoName(source: Pick<SourceDoc, "field" | "entries">): boolean {
+  const name = source.field(NAME.path);
+  const entry = source.entries([]).find((candidate) => candidate.key === NAME.path);
+  const writtenNull = entry !== undefined && entry.kind === "scalar" && entry.text === "";
+  return name === "" || name === "null" || writtenNull;
+}
+
+/**
+ * The component's name, or `null` after the shell's warning when it has none (see
+ * {@link hasNoName}).
  *
  * A name that would leave its output folder (a `..` segment) or act on a terminal or a CI
  * log (a control character) is refused before anything is written for the component
@@ -121,13 +136,11 @@ function unsafeName(name: string): boolean {
  * @throws BuildFailure (status 1) for such a name.
  */
 export function componentName(ctx: Pick<BaseCtx, "io">, source: SourceDoc): string | null {
-  const name = source.field(NAME.path);
-  const entry = source.entries([]).find((candidate) => candidate.key === NAME.path);
-  const writtenNull = entry !== undefined && entry.kind === "scalar" && entry.text === "";
-  if (name === "" || name === "null" || writtenNull) {
+  if (hasNoName(source)) {
     ctx.io.out(`Warning: ${escapeControl(source.file)} missing 'name' field, skipping`);
     return null;
   }
+  const name = source.field(NAME.path);
   if (unsafeName(name)) {
     throw new BuildFailure(
       `Error: ${escapeControl(source.file)}: the component name '${escapeControl(name)}' ` +

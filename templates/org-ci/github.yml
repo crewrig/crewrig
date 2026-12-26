@@ -32,3 +32,6 @@ jobs:
           key: crewrig-${{ runner.os }}-${{ hashFiles('crewrig.pin.json') }}
       - name: Build the components
         run: node crewrig build
+      # `build` skips a component whose `name` it cannot read, with a warning; this command refuses it.
+      - name: Check the components
+        run: node crewrig author check

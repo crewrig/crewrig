@@ -9,6 +9,7 @@
 // the run then fails naming it.
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { after, afterEach, before, describe, test } from "node:test";
@@ -17,10 +18,12 @@ import { modifiedFiles } from "../lib/crewrig-cli/author/versions.ts";
 import { stageJsYaml } from "../lib/framework-release/vendor.ts";
 import {
   REPO,
+  NODE_FLAGS,
   RAW_CONTROL,
   WINDOWS,
   canMkfifo,
   canSymlink,
+  childEnv,
   commitAll,
   commitWithRawName,
   digest,
@@ -275,6 +278,151 @@ describe("R12 (a): the description cap, in the sources and in the compiled outpu
   });
 });
 
+type BuildKind = "skill" | "agent" | "command";
+
+const sourceOf = (kind: BuildKind, name: string): string =>
+  kind === "command"
+    ? `artifacts/org/commands/${name}.md`
+    : `artifacts/org/${kind}s/${name}/${kind === "skill" ? "SKILL" : "AGENT"}.md`;
+
+/** A source in which `build` reads no `name`, one per way of not having one. */
+const NAMELESS: Readonly<Record<string, string>> = {
+  "unparsable-yaml": '---\nname: [unparsable\ndescription: "d"\n---\n\nBody.\n',
+  "unclosed-front-matter": '---\nname: unclosed\ndescription: "d"\n\n# Body\n\nDo: [the thing.\n',
+  "no-front-matter": "# Body\n\nDo the thing.\n",
+  "no-name": '---\ndescription: "d"\n---\n\nBody.\n',
+  "empty-name": '---\nname:\ndescription: "d"\n---\n\nBody.\n',
+  "tilde-name": '---\nname: ~\ndescription: "d"\n---\n\nBody.\n',
+};
+
+/** Sources with an odd `name`, or an unclosed front matter, from which `build` still reads a name. */
+const NAMED: Readonly<Record<string, string>> = {
+  "quoted-null": '---\nname: "Null"\ndescription: "d"\n---\n\nBody.\n',
+  "false-name": '---\nname: false\ndescription: "d"\n---\n\nBody.\n',
+  "unclosed-but-parsable": '---\nname: unclosed-but-parsable\ndescription: "d"\n',
+};
+
+/** The files a text report names in a `not-built` error, one entry per line, sorted. */
+const notBuilt = (out: Outcome): string[] =>
+  findingsOf(out, "not-built")
+    .map((line) => /^ERROR (\S+?)(?::\d+)? \[not-built\]/.exec(line)?.[1] ?? line)
+    .sort();
+
+describe("R12 (f): a component that build skips is a not-built error", () => {
+  for (const kind of ["skill", "agent", "command"] as const) {
+    test(`each ${kind} with no readable name gets one not-built error, and the code is 1 without --strict`, () => {
+      const sb = makeSandbox();
+      const files = Object.fromEntries(
+        Object.entries(NAMELESS).map(([name, text]) => [sourceOf(kind, name), text]),
+      );
+      const org = makeOrg(sb, files);
+
+      const run = check(sb, org);
+
+      assert.equal(run.code, 1, run.out);
+      assert.deepEqual(notBuilt(run), Object.keys(files).sort(), run.out);
+    });
+  }
+
+  test("the smallest skill of the template README is no not-built error, and the code is 0", () => {
+    const readme = fs.readFileSync(path.join(REPO, "templates", "org-repo", "README.md"), "utf8");
+    const block = /the smallest one that builds is:\s*```markdown\n([\s\S]*?)```/.exec(readme)?.[1];
+    assert.ok(block !== undefined, "the README prints the smallest front matter");
+    const text = block
+      .replace("<name>", "smallest")
+      .replace(/<one sentence[^>]*>/, "Does one thing. Use when a test needs it.");
+    const sb = makeSandbox();
+    const org = makeOrg(sb, { [sourceOf("skill", "smallest")]: `${text}\nDo the thing.\n` });
+
+    const run = check(sb, org);
+
+    assert.equal(run.code, 0, run.out);
+    assert.deepEqual(findingsOf(run, "not-built"), []);
+  });
+
+  test("not-built is reported for exactly the sources that `node crewrig build` skips", () => {
+    const sb = makeSandbox();
+    const files: Record<string, string> = {};
+    for (const kind of ["skill", "agent", "command"] as const) {
+      for (const [name, text] of Object.entries({ ...NAMELESS, ...NAMED })) {
+        files[sourceOf(kind, `${kind}-${name}`)] = text.replace(
+          /^name: (\[?un[\w-]+)$/m,
+          `$&-${kind}`,
+        );
+      }
+    }
+    // The preflight of `build` reads names its own way and refuses two sources that write the same one (`~`,
+    // `"Null"`, `false`), so each of those is written once.
+    for (const kind of ["skill", "agent"] as const)
+      delete files[sourceOf(kind, `${kind}-tilde-name`)];
+    for (const kind of ["agent", "command"] as const) {
+      delete files[sourceOf(kind, `${kind}-quoted-null`)];
+      delete files[sourceOf(kind, `${kind}-false-name`)];
+    }
+    const org = makeOrg(sb, files);
+
+    const build = spawnSync(
+      process.execPath,
+      [...NODE_FLAGS, path.join(REPO, "scripts", "crewrig-cli.ts"), "build", "--org-dir", org],
+      { cwd: org, env: childEnv(sb), encoding: "utf8", timeout: 120_000 },
+    );
+    const run = check(sb, org);
+
+    assert.equal(build.status, 0, `${build.stdout}${build.stderr}`);
+    const warnings = `${build.stdout}${build.stderr}`
+      .replaceAll("\\", "/")
+      .replace(/\/{2,}/g, "/")
+      .split("\n")
+      .filter((line) => line.includes("missing 'name' field, skipping"));
+    const skipped = Object.keys(files)
+      .filter((rel) => warnings.some((line) => line.includes(rel)))
+      .sort();
+    assert.ok(skipped.length > 0 && skipped.length < Object.keys(files).length, build.stdout);
+    assert.deepEqual(notBuilt(run), skipped, run.out);
+  });
+
+  test("--json with a skipped component: stdout is one JSON object that holds the finding", () => {
+    const sb = makeSandbox();
+    const rel = sourceOf("command", "nameless");
+    const org = makeOrg(sb, { [rel]: NAMELESS["no-name"] as string });
+
+    const run = check(sb, org, ["--json"]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.equal(lines(run.stdout).length, 1, run.stdout);
+    const report = JSON.parse(run.stdout) as {
+      ok: boolean;
+      findings: { rule: string; file: string; severity: string }[];
+    };
+    assert.equal(report.ok, false);
+    assert.deepEqual(
+      report.findings
+        .filter((finding) => finding.rule === "not-built")
+        .map((finding) => [finding.severity, finding.file]),
+      [["error", rel]],
+    );
+  });
+
+  test("an unsafe name, which build refuses, neither hides its own finding nor a neighbour's not-built", () => {
+    const sb = makeSandbox();
+    const unsafe = sourceOf("skill", "evil");
+    const neighbour = sourceOf("command", "nameless");
+    const org = makeOrg(sb, {
+      [unsafe]: skillText("../evil"),
+      [neighbour]: NAMELESS["no-name"] as string,
+    });
+
+    const run = check(sb, org);
+
+    assert.equal(run.code, 1, run.out);
+    assert.deepEqual(notBuilt(run), [neighbour], run.out);
+    assert.ok(
+      findingsOf(run, "name").some((line) => line.includes(unsafe)),
+      run.out,
+    );
+  });
+});
+
 describe("R12 (b): the quality lint of fork mode", () => {
   /** A skill whose description lacks the `Use when` clause: one rule, a warning or an error by protection. */
   const lacking = (name: string): Record<string, string> =>
@@ -306,6 +454,26 @@ describe("R12 (b): the quality lint of fork mode", () => {
     assert.match(
       run.stdout,
       /^ERROR artifacts\/org\/skills\/guarded\/SKILL\.md \[description-use-when\]/m,
+    );
+  });
+
+  test("a protected skill with no compatibility line fails without --strict; an unprotected one only warns", () => {
+    const sb = makeSandbox();
+    const bare = (name: string): string => skillText(name).replace(/^compatibility: .*\n/m, "");
+    const unprotected = makeOrg(sb, { "artifacts/org/skills/plain/SKILL.md": bare("plain") });
+    const guarded = makeOrg(sb, {
+      "artifacts/org/skills/guarded/SKILL.md": bare("guarded"),
+      "artifacts/org/skills/guarded/evals/evals.json": evalsText("guarded"),
+    });
+
+    const warned = check(sb, unprotected);
+    const failed = check(sb, guarded);
+
+    assert.equal(warned.code, 0, warned.out);
+    assert.equal(failed.code, 1, failed.out);
+    assert.match(
+      failed.stdout,
+      /^ERROR artifacts\/org\/skills\/guarded\/SKILL\.md \[compatibility\]/m,
     );
   });
 

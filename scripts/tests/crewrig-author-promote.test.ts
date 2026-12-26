@@ -1348,6 +1348,20 @@ describe("R15 (b): the checks of R12 run on the component, an error refuses, war
     assert.ok(!fs.existsSync(path.join(org, rootOf("community", "skill", "alpha"))));
   });
 
+  test("a component that build skips (no name): code 1, not-built printed, nothing moved", () => {
+    const sb = makeSandbox();
+    const org = makeOrg(sb, {
+      "artifacts/community/commands/alpha.md": commandText("alpha").replace("name: alpha\n", ""),
+    });
+    const before = treeSnapshot(org);
+
+    const run = promote(sb, org, ["command", "alpha"]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.match(run.stdout, /ERROR artifacts\/community\/commands\/alpha\.md \[not-built\]/);
+    assert.deepEqual(treeSnapshot(org), before);
+  });
+
   test("a version that is not a SemVer: code 1, nothing moved", () => {
     const sb = makeSandbox();
     const org = makeOrg(sb, {

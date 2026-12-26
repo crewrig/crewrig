@@ -306,11 +306,18 @@ describe("spec 0320 R20 the reference states what build does not require", () =>
     assert.match(rule(1), /skips with one warning and exit 0 a component with no `name`/);
     assert.match(rule(1), /does not read `type`/);
     assert.match(rule(1), /without refusing an absent or empty one/);
+    assert.match(
+      rule(1),
+      /For a skill, an agent or a command, it reports as an error a component that `build` skips because it reads no `name`/,
+    );
     assert.match(rule(2), /`build` does not read `type`/);
     assert.match(rule(2), /does not refuse a wrong `type`/);
     assert.match(rule(3), /`build` does not refuse an empty body/);
     assert.match(REFERENCE, /\| `type` \| string \| no \| `skill`, `command`, or `agent` \|/);
-    assert.match(REFERENCE, /\*\*What `build` enforces\.\*\*/);
+    const enforced = REFERENCE.split("\n").find((l) => l.startsWith("**What `build` enforces.**"));
+    assert.ok(enforced !== undefined, "the What `build` enforces paragraph");
+    const paragraph = REFERENCE.slice(REFERENCE.indexOf(enforced)).split("\n\n")[0] as string;
+    assert.match(paragraph.replaceAll("\n", " "), /a component that `build` skips included/);
   });
 });
 
