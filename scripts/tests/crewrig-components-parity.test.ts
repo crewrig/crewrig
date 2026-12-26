@@ -19,6 +19,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
 
+import { hookCommandLine } from "../lib/hook-command.ts";
 import { PROMPT_INVENTORY } from "../lib/setup/prompt-ids.ts";
 import { rowsOf, type Row } from "./lib/components-markdown.ts";
 import { runNode, trackRigs, trackServers } from "./lib/launcher-rig.ts";
@@ -222,6 +223,9 @@ const CONFIGURATION_DOCUMENTS =
 const NOT_COMPONENTS: readonly RegExp[] = [
   /^\.crewrig\/(versions|hooks|org-hooks|rule-digests|install-records?|state|usage)(\/|[-.])/,
   /^\.crewrig\/validation\.conf$/,
+  // Windows only: the runtime modules of the trust wrapper `~/.crewrig/tls-exec.ts`, which the MCP steps install
+  // (TRUST_WRAPPER_BUNDLE of scripts/lib/service/launcher/bundle.ts).
+  /^\.crewrig\/service-lib\/(launcher-child|tls-env|tls-env-quote)\.ts$/,
   // The team, expertise and level choices of the user (R2).
   /(^|\/)\.selected_(team|expertise|level)$/,
   /^\.crewrig\/[^/]+\.(json|ts|key|lock|env|sh)$/,
@@ -270,7 +274,8 @@ function strings(value: unknown, into: string[] = []): string[] {
 /** The hooks a command string runs: a CrewRig script by its name, an organization hook by the directory it is given. */
 function hooksOf(commandLine: string): string[] {
   if (commandLine.includes("org-hook-runner.cjs")) {
-    const dir = /org-hooks[\\/][^"]*[\\/]([\w-]+)"/.exec(commandLine)?.[1];
+    // The hook directory is quoted for a POSIX shell and PowerShell, bare for `cmd.exe` (Antigravity CLI on Windows).
+    const dir = /org-hooks[\\/](?:[^\\/"\s]+[\\/])*([\w-]+)(?=["\s]|$)/.exec(commandLine)?.[1];
     return [`hook:${dir ?? commandLine}`];
   }
   return [...commandLine.matchAll(/[\\/]([\w-]+)\.(?:ts|cjs|js|sh)\b/g)].map(
@@ -319,6 +324,41 @@ function observe(home: string): Set<string> {
   }
   return found;
 }
+
+// A guard of the observer itself, on every operating system: the Windows forms only reach the legs on a Windows runner.
+describe("the observer reads what setup writes on Windows", () => {
+  test("the trust wrapper's runtime copies, and each CLI's command form for a script and for an organization hook", () => {
+    const home = rigs.make().newDir("windows-home");
+    const put = (rel: string, text: string): void => {
+      fs.mkdirSync(path.dirname(path.join(home, rel)), { recursive: true });
+      fs.writeFileSync(path.join(home, rel), text);
+    };
+    const root = "C:\\Users\\runneradmin\\.crewrig";
+    const commands = CLI_NAMES.flatMap((cli) => {
+      const form = { cli, surface: "hooks", platform: "win32" } as const;
+      const script = hookCommandLine({
+        ...form,
+        scriptPath: `${root}\\versions\\1.0.0\\hooks\\usage-capture.ts`,
+        args: [cli],
+      });
+      const organization = hookCommandLine({
+        ...form,
+        scriptPath: `${root}\\versions\\1.0.0\\hooks\\org-hook-runner.cjs`,
+        args: [cli, "pre-tool", { path: `${root}\\org-hooks\\o-acme\\${cli}\\gate-${cli}` }],
+      });
+      assert.ok(script.ok && organization.ok, cli);
+      return [script.command, organization.command];
+    });
+    put(".claude/settings.json", JSON.stringify({ hooks: commands }));
+    for (const file of ["launcher-child.ts", "tls-env.ts", "tls-env-quote.ts"])
+      put(path.join(".crewrig", "service-lib", file), "");
+
+    assert.deepEqual(
+      sorted(observe(home)),
+      sorted(["hook:usage-capture", ...CLI_NAMES.map((cli) => `hook:gate-${cli}`)]),
+    );
+  });
+});
 
 // ----------------------------------------------------------------------------- what the file marks
 
