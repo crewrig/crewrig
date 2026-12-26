@@ -1382,6 +1382,10 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   by `scripts/tests/crewrig-setup-community.test.ts` (four CLIs, Linux and `windows-latest`) and
   `scripts/tests/setup-tier-authored.test.ts` (the routes pinned against the descriptors) and
   `scripts/tests/setup-tier-authored-security.test.ts` (the refusals).
+- **Component list (spec 0331):** `node crewrig components` and `init` list what `setup` places for each of the four
+  CLIs. The choice of skills, agents and authored entries is made by `scripts/lib/setup/tier-placements.ts`, which the
+  installers and `scripts/lib/crewrig-cli/components/` both call, so the list cannot diverge. Same command and same
+  output on all four CLIs; the list marks the entries that a CLI or an operating system does not receive.
 - **Claude Code:** ✅ `scripts/manage-claude-component.ts` — `claude-skills` → `~/.claude/skills`, basis
   `dist/{library,community,org}/.claude/skills`; `policies` → `~/.claude/rules`, basis
   `artifacts/{library,community,org}/policies`; `mcp-servers` → `~/.claude.json` via `claude mcp add`, basis
