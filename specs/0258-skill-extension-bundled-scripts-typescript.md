@@ -239,13 +239,20 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     variables, and in `--apply` mode SHALL pass its standard output to `apply.py`
     (with `--dedup` when requested) on standard input. `--from-stdin` SHALL write the
     payload to an owner-only temporary file that is removed on every exit path.
+    A palace that `curate.py` cannot read is a failure in every mode that reads it: when
+    the library answers a listing, or the read of a listed drawer, with an `error`,
+    `curate.py` SHALL print that error and exit 2, and SHALL NOT take the answer for an
+    empty one (deviation (w)). "No palace found" is such an error, on a new machine too: a
+    schedule installed there would file nothing and say nothing. A palace that opens and
+    holds no friction is a valid empty state (exit 0), and a drawer deleted between the
+    listing and its read is skipped.
     `--apply --preflight` SHALL check what the same `--apply` run needs and file, stamp
     and write nothing: the interpreter and the `mempalace` package (by the dry run that
     `--apply` starts with), then the CLI of each target's forge, present and, for `gh`
     and `glab`, logged in to the host of the target; with no cluster to file, at least one
     of `gh`, `glab` and `tea` that passes the same check. It SHALL exit 0 when a run can
     proceed, and otherwise with the exit code that `--apply` gives for the same cause (2 for
-    the interpreter or the package, 3 for a forge CLI), naming every cause it found.
+    the interpreter, the package or the palace, 3 for a forge CLI), naming every cause it found.
 
 14. **`setup-labels`.** `setup-labels.ts` SHALL keep the nine-label vocabulary
     (names, colours, descriptions), the `--dry-run` plan lines
@@ -267,20 +274,27 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     service layer (`scripts/lib/service/`; spec 0252), which has no other use for a
     calendar trigger, SHALL NOT hold a copy. The primitives that both need (the bounded
     spawn of a service manager and its executable lookup, the scrubbed child environment,
-    the XML escaping, quoting and encoding, the ownership of a Windows task) are repeated
-    in the skill, and a test SHALL run the two copies on the same inputs and fail when
-    they differ. A reinstall SHALL replace the job, so that a changed hour takes
+    the staged write of a definition, the paths of a plist, a unit and a task, the choice
+    of the backend, the XML escaping, quoting and encoding, the ownership of a Windows
+    task) are repeated in the skill, and a test SHALL run the two copies on the same
+    inputs and fail when they differ. A reinstall SHALL replace the job, so that a changed hour takes
     effect. The scheduled command SHALL carry an absolute interpreter path; on macOS and
     Linux the installer's `PATH` (the shell relied on `bash -lc` for a login `PATH`); one
-    `--set <NAME>=<value>` for each of `CREWRIG_GITLAB_HOSTS`, `MEMPALACE_PYTHON` and
-    `MEMPALACE_PALACE_PATH` that the installer's environment sets, any other name being
-    refused; and on Windows, whose scheduler keeps no output, `--log-file <path>`, to which
+    `--set <NAME>=<value>` for each variable of this closed list that the installer's
+    environment sets, any other name being refused: `CREWRIG_GITLAB_HOSTS`,
+    `MEMPALACE_PYTHON`, and those by which MemPalace chooses the palace,
+    `MEMPALACE_PALACE_PATH`, `MEMPALACE_PALACE`, `MEMPAL_PALACE_PATH`,
+    `MEMPALACE_CONFIG_DIR`, `MEMPALACE_BACKEND` and `XDG_CONFIG_HOME`; and on Windows, whose scheduler keeps no output, `--log-file <path>`, to which
     `--run` appends the output of the run. Before it registers or, with `--dry-run`, prints
     anything, the entry SHALL run the `--preflight` of requirement 13 with the environment
     of the scheduled run: the settings above and, on macOS and Linux, `PATH` and the
     variables that the session gives every job (no other variable of the installer's
     shell); on Windows the installer's environment without the variables whose name
-    suggests a secret. A failed preflight SHALL exit 1 and register nothing. Where
+    suggests a secret. The connection settings of a remote MemPalace backend
+    (`MEMPALACE_MILVUS_*`, `MEMPALACE_PGVECTOR_*`, `MEMPALACE_QDRANT_*`) can hold a
+    credential, so the entry SHALL NOT write one in a job: when the installer's
+    environment sets one it SHALL exit 1 naming the variable, never its value. A failed
+    preflight SHALL exit 1 and register nothing. Where
     the manager is unavailable (no user systemd session, no `schtasks`) the entry SHALL
     exit non-zero naming the missing capability and register nothing (parent
     requirement 20). It SHALL spawn no `crontab` and SHALL leave no
@@ -566,6 +580,9 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     - (v) The scheduled command is `schedule-curator.ts --run` with its `--set` and
       `--log-file` arguments; the shell scheduled `curate.sh` itself. A job that an earlier
       version registered keeps running `curate.ts` until it is installed again.
+    - (w) `curate` exits 2 when the library reports an error for the palace (requirement
+      13). The shell took that answer for an empty palace, printed that there was nothing
+      to file and exited 0.
 
 32. **Shims, deletion and callers.** A script with a Bash oracle or a CI or Taskfile
     caller that is not retargeted in the same pull request SHALL become a forwarding
