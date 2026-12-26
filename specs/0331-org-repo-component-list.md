@@ -25,18 +25,25 @@ behind the pinned version or the organization's own components.
    SHALL state that it is generated and name the command that refreshes it.
 2. **R2.** The file SHALL list every component that `setup`, run from the pinned
    version on that organization directory, can install for at least one of
-   Claude Code, Gemini CLI, GitHub Copilot CLI and Antigravity CLI: skills,
-   commands, agents, rules, system-context files, Claude Code profiles, hooks,
-   MCP servers, and every other component type the organization's own tiers
-   hold. It SHALL list no component that `setup` cannot install.
+   Claude Code, Gemini CLI, GitHub Copilot CLI and Antigravity CLI. A component
+   is a skill, a command, an agent, a rule, a system-context file, a Claude Code
+   profile, a hook, an MCP server (those of `mcp-servers.org.json` included), or
+   a policy or theme of the organization's own tiers. The team, expertise and
+   level choices and the configuration and context documents of the
+   organization or of the user (`ORGANIZATION.md`, `TOOLS.md`, `AGENTS.org.md`,
+   `SOUL.md`, `PROFILE.md`) are not components and SHALL NOT be listed. Apart
+   from the names of R7, the file SHALL list no component that `setup` cannot
+   install.
 3. **R3.** For each component the file SHALL give its name, its type, its
    version, its origin (CrewRig with the pinned version, or the organization,
    with its tier), its description, the CLIs that receive it, and whether it is
    installed by default. A component that declares no version or no description
    SHALL show an explicit empty marker.
-4. **R4.** "By default" SHALL mean installed when every `setup` question keeps
-   its default answer. Every other component SHALL be marked as installed on
-   request.
+4. **R4.** Each component SHALL be marked with one of three installation modes:
+   by default (installed when every `setup` question keeps its default answer,
+   whatever the machine already holds); conditional (installed without a
+   question only when the machine already holds something, which the file
+   names, as for the MemPalace MCP server); or on request (every other case).
 5. **R5.** When the CLIs receive the same component in different forms, or a CLI
    does not receive it, the file SHALL show the difference.
 6. **R6.** Each CrewRig component SHALL link to the source file that declares it,
@@ -60,24 +67,30 @@ behind the pinned version or the organization's own components.
 
 11. **R11.** A new launcher command, `node crewrig components`, SHALL write the
     file, creating or replacing it. It accepts `--org-dir <path>` at most once,
-    the working directory being the default. It SHALL write nothing else in the
-    organization directory and nothing under the CLI homes, and SHALL ask no
-    question.
-12. **R12.** The command SHALL exit with code 0 on success, including when the
-    file is already up to date. It SHALL exit with code 2 on a usage error. It
-    SHALL exit with code 1, name the offending file and leave any existing list
-    unchanged, when the organization directory cannot be listed completely: a
-    case that `build` and `setup` refuse, a component that cannot be read, or a
-    list file that cannot be written.
+    with the meaning of spec 0315 R2, and applies the organization directory
+    check of spec 0315 R4 first. It SHALL write nothing else in the organization
+    directory and nothing under the CLI homes, and SHALL ask no question. This
+    amends the closed command list of spec 0315 R1: the entry serves
+    `components`, and its message listing the commands names it.
+12. **R12.** The command SHALL end with exactly one of the codes 0, 1 and 2, and
+    never with a code from 10 to 14 (spec 0314 R10). It exits 0 on success,
+    including when the file is already up to date, 2 on a usage error, and 1 on
+    any other failure. When the organization directory cannot be listed
+    completely (a case that `build` and `setup` refuse, a component that cannot
+    be read) or the file cannot be written, it SHALL name the offending file and
+    leave any existing list unchanged.
 13. **R13.** A successful `init` SHALL create the file, identical to what
     `node crewrig components` writes in the same directory. This amends the
     closed list of spec 0314 R15.
 14. **R14.** `build`, `setup` and `update` SHALL NOT create or change the file.
-
 15. **R15.** `node crewrig author check`, run without a component name, SHALL
-    compare the file with what the command would write. A difference SHALL be an
+    compare an existing file with what the command would write, including when
+    the organization has no component of its own. A difference SHALL be an
     error, with or without `--strict`, whose message names
-    `node crewrig components`.
+    `node crewrig components`. When the list cannot be computed (R12), the error
+    SHALL name the offending file instead. This amends spec 0320 R11: an
+    organization with no component still says so, and exits 1 when this
+    comparison fails.
 16. **R16.** An absent file SHALL be reported as a notice that names the command,
     and SHALL NOT change the exit code, with or without `--strict`.
 17. **R17.** A file that differs only by its line endings SHALL count as up to
@@ -91,13 +104,19 @@ behind the pinned version or the organization's own components.
 20. **R20.** The command, its option, its exit codes, the file path and the check
     of R15 and R16 SHALL be added to the public surfaces of ADR-0022. The content
     and layout of the file are not part of the surface.
-21. **R21.** The organization template README and the adopter manual SHALL
+21. **R21.** The organization manual, `templates/org-repo/README.md`, SHALL
     explain the file, how to refresh it after a change of pin or of an
     organization component, and how to do so on an automated pin-update pull
-    request such as the Renovate one.
-22. **R22.** An automated test SHALL fail when the listed components and the
-    components that `setup` installs from the release archive differ, for each of
-    the four CLIs, both with default answers and with every component requested.
+    request such as the Renovate one. The next steps that `author promote`
+    prints (spec 0320 R15) and the authoring steps of the `org-authoring` skill
+    SHALL include that refresh.
+22. **R22.** An automated test SHALL compare, for each of the four CLIs, what
+    `setup` installs from the release archive and from a test organization
+    directory with the entries the file marks for that CLI: a run with default
+    answers against the entries installed by default, to which the conditional
+    ones are added when the machine meets their condition, and a run requesting
+    everything against all of them. It SHALL fail on any difference. The names
+    of R7 are not entries of this comparison.
 
 ## Scenarios
 
@@ -141,9 +160,12 @@ behind the pinned version or the organization's own components.
 
 - Copying the shipped components into the organization repository, including a
   read-only copy for auditing.
+- Team, expertise and level choices, and the configuration and context
+  documents named in R2.
 - Components installed by the `extension` command rather than by `setup`.
 - Settings, permission entries, shell or environment edits that `setup` writes,
-  and third-party software that it offers to install.
+  other than the MCP servers it registers, and third-party software that it
+  offers to install.
 - Refreshing the file automatically from `build`, `setup` or `update`, or
   rewriting an existing pipeline file.
 - Browsing sources on a mirror or a private forge.
