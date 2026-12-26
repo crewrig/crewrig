@@ -36,8 +36,8 @@ behind the pinned version or the organization's own components.
    install.
 3. **R3.** For each component the file SHALL give its name, its type, its
    version, its origin (CrewRig with the pinned version, or the organization,
-   with its tier), its description, the CLIs that receive it, and whether it is
-   installed by default. A component that declares no version or no description
+   with its tier when it has one), its description, the CLIs that receive it, and
+   its installation mode (R4). A component that declares no version or no description
    SHALL show an explicit empty marker.
 4. **R4.** Each component SHALL be marked with one of three installation modes:
    by default (installed when every `setup` question keeps its default answer,
@@ -108,10 +108,12 @@ behind the pinned version or the organization's own components.
     explain the file, how to refresh it after a change of pin or of an
     organization component, and how to do so on an automated pin-update pull
     request such as the Renovate one. The next steps that `author promote`
-    prints (spec 0320 R15) and the authoring steps of the `org-authoring` skill
-    SHALL include that refresh.
-22. **R22.** An automated test SHALL compare, for each of the four CLIs, what
-    `setup` installs from the release archive and from a test organization
+    prints and the authoring steps of the `org-authoring` skill SHALL include
+    that refresh. This amends spec 0320 R15. The implementation pull request
+    SHALL record every amendment this spec declares in the amended spec itself,
+    in place.
+22. **R22.** An automated test SHALL compare, for each of the four CLIs, the components
+    (R2) that `setup` installs from the release archive and from a test organization
     directory with the entries the file marks for that CLI: a run with default
     answers against the entries installed by default, to which the conditional
     ones are added when the machine meets their condition, and a run requesting
