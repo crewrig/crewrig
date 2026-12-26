@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 2101
-version: 1.4.0
+version: 1.5.0
 ---
 
 # Organization template, launcher contract, pin file and `crewrig init` scaffold (WP3 of epic 1822)
