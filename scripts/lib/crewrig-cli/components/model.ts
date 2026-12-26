@@ -146,8 +146,9 @@ function declaredOf(file: string, yaml: YamlText): Declared {
   const front = frontmatterOfText(text);
   if (front !== "") {
     const doc = yaml.parse(front);
-    const version = yaml.plain(doc, ["metadata", "provenance", "version"]);
-    const description = yaml.plain(doc, "description");
+    // `alt`, not `plain`: an absent key reads as empty there, and as the text `null` with `plain` (R3).
+    const version = yaml.alt(doc, ["metadata", "provenance", "version"]);
+    const description = yaml.alt(doc, "description");
     return {
       version: version === "" ? undefined : version,
       description: description === "" ? undefined : description,

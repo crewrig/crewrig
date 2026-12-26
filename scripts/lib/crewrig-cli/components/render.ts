@@ -41,7 +41,8 @@ const TYPE_WORDS: Readonly<Record<string, string>> = {
 
 /** The text of one field, folded to one line and escaped for Markdown (R9). */
 function text(value: string): string {
-  const folded = escapeBidi(escapeControl(value)).replace(/\s+/g, " ").trim();
+  // Fold before escaping: `escapeControl` would turn a line break into a visible `\x0a`.
+  const folded = escapeBidi(escapeControl(value.replace(/\s+/g, " ").trim()));
   return folded.replace(/[!-/:-@[-`{-~]/g, (ch) => `\\${ch}`);
 }
 
