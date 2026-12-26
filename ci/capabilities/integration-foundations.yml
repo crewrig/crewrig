@@ -89,7 +89,7 @@ capabilities:
       # Spec 0258 R15, R28, R34 (ticket #1337): the calendar-trigger renderers and backends of the curator skill, the
       # harness-curator differential (shell leg retired with the `.sh` shims, spec 0258 R32) and its callers guard. The
       # `paths:` above (issue #2475) hold the schedule modules, the curator skill and the files the callers guard reads.
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/service-schedule-launchd-systemd.test.ts scripts/tests/service-schedule-names.test.ts scripts/tests/service-schedule-render.test.ts scripts/tests/service-schedule-schtasks.test.ts scripts/tests/harness-curator-differential.test.ts scripts/tests/harness-curator-callers.test.ts scripts/tests/harness-curator-schedule-installed.test.ts scripts/tests/harness-curator-schedule-conformance.test.ts
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/service-schedule-launchd-systemd.test.ts scripts/tests/service-schedule-names.test.ts scripts/tests/service-schedule-render.test.ts scripts/tests/service-schedule-schtasks.test.ts scripts/tests/harness-curator-differential.test.ts scripts/tests/harness-curator-callers.test.ts scripts/tests/harness-curator-schedule-installed.test.ts scripts/tests/harness-curator-schedule-conformance.test.ts scripts/tests/harness-curator-palace-errors.test.ts
       # Spec 0252 PR C (issue #1330): the ChromaDB trio, black-box through the TypeScript entries, and the open-file floor
       # (needs python3; the Windows-capable parts also run in `windows-chroma-trio`).
       - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test scripts/tests/chroma-lifecycle.test.ts scripts/tests/chroma-launch.test.ts scripts/tests/chroma-launch-env.test.ts

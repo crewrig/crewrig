@@ -142,9 +142,9 @@ a user's machine, never in CI, because the MemPalace state is local. Run the sam
 filing a `severity: high` friction.
 
 **Prerequisites**, checked in the environment the job will have before anything is registered (exit `1` names what
-is missing; `node scripts/curate.ts --apply --preflight` runs the same check alone): a Python that
-imports `mempalace`, a palace it can open, and the forge CLI of each target, logged in with its own
-`auth login`. A login that lives only in a token variable does not reach a scheduled job.
+is missing): a Python that imports `mempalace`, a palace it can open, and the forge CLI of each target, logged in
+with its own `auth login`. `node scripts/curate.ts --apply --preflight` makes the same checks alone, but in your
+shell, so a token variable that the job will not have still counts there. A login that lives only in a token variable does not reach a scheduled job.
 
 **What the job carries:** `PATH`, `CREWRIG_GITLAB_HOSTS` and the settings by which MemPalace picks its Python and
 its palace. Install again after changing one. The connection settings of a remote MemPalace backend
@@ -154,8 +154,9 @@ refuses to write them.
 **What the job names:** this skill directory, by the path you started it with, and the current Node.js
 interpreter. An update of the skill in place keeps it valid. Install again after removing that Node.js version.
 There is one job per machine: with the skill in several CLIs, it names the copy that installed it last, and
-installing from another copy replaces it. If that copy is removed, each run fails, files nothing and leaves the
-error in the log that the installer printed; `--uninstall` from any other copy removes the job.
+installing from another copy replaces it. If that copy is removed, each run fails and files nothing: the error is in
+the log that the installer printed, or, on Windows, only in the last result of the Task Scheduler entry.
+`--uninstall` from any other copy removes the job.
 
 With no copy of the skill left, remove the job by hand:
 

@@ -1,14 +1,18 @@
 // harness-curator-palace-errors.test.ts — a palace that cannot be read is a failure, never an empty one, and
 // `--apply --preflight` checks a run without filing anything (spec 0258 requirement 13, deviations (u) and (w);
 // spec 0323 R11 (c) and (d)). The installed copy of the built skill runs against a stand-in `mempalace` package and
-// stand-in forge CLIs (lib/harness-curator-installed.ts). POSIX only.
+// stand-in forge CLIs (lib/harness-curator-installed.ts). With no cluster to file, each host is asked by name, so
+// a self-managed GitLab login is enough for the preflight and for the installer (PR #2628, finding i1-F3).
+// POSIX only.
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { after, beforeEach, describe, test } from "node:test";
+import { after, afterEach, beforeEach, describe, test } from "node:test";
 
-import { AUTH_SECRET, friction, makeSandbox, type Run } from "./lib/harness-curator-installed.ts";
+import { scheduling } from "./lib/harness-curator-definitions.ts";
+import { AUTH_SECRET, friction, makeSandbox } from "./lib/harness-curator-installed.ts";
+import type { Run, Sandbox } from "./lib/harness-curator-installed.ts";
 
 const skip = process.platform === "win32" ? "POSIX only: sh stand-ins on PATH" : undefined;
 const box = skip === undefined ? makeSandbox() : undefined;
@@ -17,6 +21,13 @@ after(() => box?.cleanup());
 
 const curate = (args: readonly string[], env: Record<string, string> = {}): Run =>
   box!.run([path.join(skill!, "scripts", "curate.ts"), ...args], { env: box!.env(env) });
+
+const SELF_MANAGED = "git.acme.test";
+// gitlab.com is never logged in here; the self-managed login is known by one source only.
+const SOURCES = [
+  ["CREWRIG_GITLAB_HOSTS", { CREWRIG_GITLAB_HOSTS: SELF_MANAGED }, undefined],
+  ["`glab config get host`", {}, SELF_MANAGED],
+] as const;
 
 const NOTHING_TO_FILE = /no issues to open|nothing to file|No clusters above threshold/i;
 const APPLY_MODES = [["--apply"], ["--apply", "--preflight"]] as const;
@@ -198,11 +209,74 @@ describe("--apply --preflight", { skip }, () => {
     assert.ok(!out.all.includes(AUTH_SECRET));
   });
 
+  for (const [source, env, configHost] of SOURCES) {
+    test(`no cluster, gitlab.com logged out, a self-managed host from ${source}: exit 0`, () => {
+      box!.palace({ drawers: [] });
+      box!.forge("glab", [SELF_MANAGED], configHost);
+
+      const out = curate(PREFLIGHT, env);
+
+      assert.equal(out.status, 0, out.all);
+      assert.ok(!out.all.includes(AUTH_SECRET), "no output of `auth status`");
+    });
+  }
+
+  test("no cluster and no host logged in, no gh, no tea: exit 3 after asking hosts by name", () => {
+    box!.palace({ drawers: [] });
+    box!.forge("glab", false, "git2.acme.test");
+
+    const out = curate(PREFLIGHT, { CREWRIG_GITLAB_HOSTS: SELF_MANAGED });
+
+    assert.equal(out.status, 3, out.all);
+    const asked = box!.forgeCalls().filter((c) => c.argv[0] === "auth");
+    assert.deepEqual(
+      asked.map((c) => c.argv.slice(0, 3).join(" ")),
+      asked.map(() => "auth status --hostname"),
+    );
+    assert.deepEqual(
+      new Set(asked.map((c) => c.argv[3])),
+      new Set(["gitlab.com", SELF_MANAGED, "git2.acme.test"]),
+    );
+    assert.ok(!out.all.includes(AUTH_SECRET), "no output of `auth status`");
+  });
+
   test("--preflight without --apply is a usage error: exit 1, nothing read", () => {
     const out = curate(["--preflight"]);
 
     assert.equal(out.status, 1, out.all);
     assert.match(out.stderr, /--preflight is valid only with --apply/);
     assert.deepEqual(box!.palaceCalls(), []);
+  });
+});
+
+describe("the installer with no cluster to file", { skip }, () => {
+  let own: Sandbox;
+  beforeEach(() => {
+    own = makeSandbox();
+  });
+  afterEach(() => own.cleanup());
+
+  const install = (env: Record<string, string>): Run =>
+    scheduling(own).schedule("linux", own.install(), ["--frequency", "weekly", "--hour", "9"], env);
+
+  for (const [source, env, configHost] of SOURCES) {
+    test(`a self-managed login known from ${source} registers the job`, () => {
+      own.forge("glab", [SELF_MANAGED], configHost);
+
+      const out = install(env);
+
+      assert.equal(out.status, 0, out.all);
+      assert.equal(scheduling(own).registrations().length, 1);
+      assert.ok(!out.all.includes(AUTH_SECRET), "no output of `auth status`");
+    });
+  }
+
+  test("no host logged in, no gh, no tea: exit 1, nothing registered", () => {
+    own.forge("glab", false, SELF_MANAGED);
+
+    const out = install({});
+
+    scheduling(own).assertRefused(out);
+    assert.ok(!out.all.includes(AUTH_SECRET), "no output of `auth status`");
   });
 });

@@ -250,7 +250,9 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     and write nothing: the interpreter and the `mempalace` package (by the dry run that
     `--apply` starts with), then the CLI of each target's forge, present and, for `gh`
     and `glab`, logged in to the host of the target; with no cluster to file, at least one
-    of `gh`, `glab` and `tea` that passes the same check. It SHALL exit 0 when a run can
+    of `gh`, `glab` and `tea` that passes the same check, each host asked by its name so that
+    a login missing on another instance does not count: `github.com` for `gh`, and for `glab`
+    `gitlab.com`, its configured default host or a host of `CREWRIG_GITLAB_HOSTS`. It SHALL exit 0 when a run can
     proceed, and otherwise with the exit code that `--apply` gives for the same cause (2 for
     the interpreter, the package or the palace, 3 for a forge CLI), naming every cause it found.
 

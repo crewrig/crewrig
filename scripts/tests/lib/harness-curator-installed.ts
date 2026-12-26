@@ -128,17 +128,21 @@ def tool_update_drawer(drawer_id, content):
     return {"success": True}
 `;
 
-// `auth status` succeeds when the stand-in holds a stored login, or (as the real CLIs do) a token variable.
+// `auth status`: stored hosts (all, none, a list) or a token variable; bare, as glab, any failing instance fails.
 const FORGE_JS = `const fs = require("fs"), path = require("path");
 const [cli, ...argv] = process.argv.slice(2);
 const here = __dirname;
 fs.appendFileSync(path.join(here, "forge.jsonl"), JSON.stringify({ cli, argv, cwd: process.cwd() }) + "\\n");
-const stored = JSON.parse(fs.readFileSync(path.join(here, "login-" + cli + ".json"), "utf8"));
+const { hosts, configHost } = JSON.parse(fs.readFileSync(path.join(here, "login-" + cli + ".json"), "utf8"));
+const dflt = cli === "gh" ? "github.com" : "gitlab.com";
+if (argv.join(" ") === "config get host") process.stdout.write((configHost || dflt) + "\\n");
 if (argv[0] === "auth") {
   process.stdout.write("Token: ${AUTH_SECRET}\\n");
   process.stderr.write("Token: ${AUTH_SECRET}\\n");
   const token = cli === "gh" ? process.env.GH_TOKEN : process.env.GITLAB_TOKEN;
-  process.exit(stored === true || token ? 0 : 1);
+  const at = argv.indexOf("--hostname");
+  const asked = at > 0 ? [argv[at + 1]] : [dflt, configHost || dflt, ...[].concat(hosts)];
+  process.exit(token || hosts === true || asked.every((h) => [].concat(hosts).includes(h)) ? 0 : 1);
 }
 if (argv[1] === "list") process.stdout.write("[]\\n");
 if (argv[1] === "create") process.stdout.write("https://example.invalid/-/issues/1\\n");
@@ -189,8 +193,8 @@ export interface Sandbox {
   readonly bare: string;
   palace(palace: Palace): void;
   palaceCalls(): PalaceCall[];
-  /** Install the stand-in of `cli`, logged in (`true`) or not. */
-  forge(cli: "gh" | "glab", loggedIn?: boolean): void;
+  /** Install the stand-in of `cli`, logged in to every host, none or those listed; `configHost` is its `host` key. */
+  forge(cli: "gh" | "glab", hosts?: boolean | readonly string[], configHost?: string): void;
   forgeCalls(): ForgeCall[];
   created(): ForgeCall[];
   serviceCalls(): string[];
@@ -253,8 +257,8 @@ export function makeSandbox(): Sandbox {
     bare,
     palace,
     palaceCalls: () => jsonl<PalaceCall>(path.join(pkg, "calls.jsonl")),
-    forge(cli, loggedIn = true) {
-      fs.writeFileSync(at(`login-${cli}.json`), JSON.stringify(loggedIn));
+    forge(cli, hosts = true, configHost) {
+      fs.writeFileSync(at(`login-${cli}.json`), JSON.stringify({ hosts, configHost }));
       script(path.join(bin, cli), `exec '${process.execPath}' '${at("forge.cjs")}' ${cli} "$@"`);
     },
     forgeCalls,

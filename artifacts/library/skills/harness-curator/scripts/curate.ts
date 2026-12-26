@@ -462,16 +462,40 @@ void (async () => {
       return "tea";
     };
     if (preflight) {
-      // Logged in: gh and glab, to the host of the target; tea is checked for presence only. The
-      // status text of those CLIs is read and never printed.
+      // Logged in: gh and glab, each to a named host (the host of the target, or a probe of the no-target
+      // branch below); tea is checked for presence only. A login check always names its host, since
+      // `glab auth status` without one fails when any configured instance does. The status text of those
+      // CLIs is read and never printed.
       const loggedIn = async (cli: string, file: string, host: string): Promise<boolean> => {
         if (cli === "tea") return true;
-        const args = ["auth", "status", ...(host === "" ? [] : ["--hostname", host])];
         try {
-          return (await run(file, args, "quiet", process.env)).status === 0;
+          return (
+            (await run(file, ["auth", "status", "--hostname", host], "quiet", process.env))
+              .status === 0
+          );
         } catch {
           return false;
         }
+      };
+      /**
+       * The plain host names that a glab login check asks for, in order: gitlab.com, the CREWRIG_GITLAB_HOSTS hosts,
+       * then glab's default host from `glab config get host` (a failure or an empty answer adds nothing). The GitHub
+       * hosts are never GitLab hosts.
+       */
+      const glabHosts = async (file: string): Promise<string[]> => {
+        const defaultHost = await run(file, ["config", "get", "host"], "quiet", process.env).then(
+          (r) => (r.status === 0 ? r.out.trim().toLowerCase() : ""),
+          () => "",
+        );
+        const listed = [
+          "gitlab.com",
+          ...(process.env.CREWRIG_GITLAB_HOSTS ?? "").split(",").map((h) => h.trim().toLowerCase()),
+          defaultHost,
+        ];
+        const plainHost = /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/;
+        return [...new Set(listed)].filter(
+          (h) => plainHost.test(h) && h !== "github.com" && h !== "www.github.com",
+        );
       };
       const problems: string[] = [];
       const seen = new Set<string>();
@@ -492,11 +516,20 @@ void (async () => {
         }
       }
       if (targets.length === 0) {
+        // No cluster to file: one CLI that passes, tried in the order gh, glab, tea, stopping at the first success.
         let usable = false;
-        for (const cli of ["gh", "glab", "tea"]) {
-          const file = which(cli);
-          if (file !== undefined && (await loggedIn(cli, file, ""))) usable = true;
+        const ghFile = which("gh");
+        if (ghFile !== undefined) usable = await loggedIn("gh", ghFile, "github.com");
+        const glabFile = which("glab");
+        if (!usable && glabFile !== undefined) {
+          for (const host of await glabHosts(glabFile)) {
+            if (await loggedIn("glab", glabFile, host)) {
+              usable = true;
+              break;
+            }
+          }
         }
+        if (!usable && which("tea") !== undefined) usable = true;
         if (!usable)
           problems.push(
             "Error: --apply with no cluster to file requires one of the 'gh', 'glab' or 'tea' CLI, installed and authenticated.",
