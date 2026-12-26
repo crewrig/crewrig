@@ -5,7 +5,7 @@ status: implemented
 complexity: small
 interaction-mode: AUTO
 related-issue: 671
-version: 1.3.2
+version: 1.4.0
 ---
 
 # Forge-agnostic curator apply step
@@ -40,7 +40,9 @@ project's multi-forge policy already allows.
    `owner/repo` for `gh`, a reference `glab` resolves (covering self-hosted
    hosts and subgroups) for GitLab, `owner/repo` for `tea` — after first
    stripping any `/blob/…` or `/tree/…` file-URL suffix (the existing issue
-   #63 defensive normalization).
+   #63 defensive normalization) and, for a target that selects `glab`, everything
+   from the first `/-/`, the separator that GitLab puts between a project and
+   its pages, so that a file URL of a project in a subgroup leaves its whole path.
 4. The `harness-feedback` label name SHALL be identical on every forge; the
    apply step MUST NOT vary the label name by forge (a single
    forge-independent wire label, per spec 0103 R3).
