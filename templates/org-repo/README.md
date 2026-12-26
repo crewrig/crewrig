@@ -335,8 +335,11 @@ node ~/.claude/skills/harness-curator/scripts/setup-labels.ts --repo <address> -
 node ~/.claude/skills/harness-curator/scripts/setup-labels.ts --repo <address>
 ```
 
-`<address>` is `<owner>/<repo>` on github.com and the full `https` address on GitLab. The
-other AI CLIs hold the skill in `~/.gemini/skills/` (Gemini CLI), `~/.copilot/skills/`
+`<address>` is `<owner>/<repo>` on github.com and the full `https` address on GitLab. If
+`init` needed `CREWRIG_GITLAB_HOSTS` for your host, set it for these commands too: without it
+the script calls `gh`, and `--dry-run` does not show the difference.
+
+The other AI CLIs hold the skill in `~/.gemini/skills/` (Gemini CLI), `~/.copilot/skills/`
 (Copilot CLI) or `~/.gemini/config/skills/` (Antigravity CLI). You can run the command again without harm.
 On another forge, such as Gitea, create by hand the nine labels that `--dry-run` lists.
 
