@@ -4,6 +4,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { writeFrameworkArchive } from "./archive.ts";
+import { writeComponentIndex } from "./component-index.ts";
 import { parseFlags, required, UsageError } from "./cli.ts";
 import type { Io } from "./cli.ts";
 import { EXTENSIONS_DIR, stageExtensions } from "./extensions.ts";
@@ -51,6 +52,8 @@ export async function main(
     stageJsYaml(root);
     // The extension trees of `core` and `library`, bundled at release (spec 0321 R8, R12): staged before the manifest too.
     const bundles = await stageExtensions(root, path.join(root, EXTENSIONS_DIR));
+    // The component index of this release (spec 0331 R6, R7): written before the manifest is resolved, which lists it.
+    await writeComponentIndex(root, parsed.version);
     // Resolve first: nothing is written when an entry is absent.
     const files = resolveManifest(root, parseManifestEntries(fs.readFileSync(manifest, "utf8")));
     // The self-contained check (spec 0318 R5, spec 0310 R20) runs before any output is written. It takes the
