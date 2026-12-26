@@ -119,6 +119,29 @@ function isOverwriteValue(value: string): boolean {
   );
 }
 
+/** The result of parsing the arguments of `components`: the organization directory, or the refusal. */
+export type ComponentsArguments =
+  | { readonly ok: true; readonly orgDir: string | undefined }
+  | { readonly ok: false; readonly message: string };
+
+/** Parse the arguments after `components`: `--org-dir <path>`, at most once (spec 0331 R11). */
+export function parseComponentsArguments(argv: readonly string[]): ComponentsArguments {
+  const refuseComponents = (reason: string): ComponentsArguments => ({
+    ok: false,
+    message: `crewrig components: ${reason} Usage: node crewrig components [--org-dir <path>]`,
+  });
+  let orgDir: string | undefined;
+  for (let index = 0; index < argv.length; index += 1) {
+    if (argv[index] !== "--org-dir") return refuseComponents("unknown option or argument.");
+    const value = valueAfter(argv, index);
+    if (value === undefined) return refuseComponents("--org-dir needs a directory.");
+    if (orgDir !== undefined) return refuseComponents("--org-dir is given twice.");
+    orgDir = value;
+    index += 1;
+  }
+  return { ok: true, orgDir };
+}
+
 /** Parse the arguments after `catalog`: the subcommand first, then the options (spec 0315 R49). */
 export function parseCatalogArguments(argv: readonly string[]): CatalogArguments {
   const [subcommand, ...rest] = argv;
