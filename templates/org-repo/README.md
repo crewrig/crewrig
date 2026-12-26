@@ -227,11 +227,13 @@ else uses it.
 
 1. Run `node crewrig init` at the root of the repository. `init` takes the repository
    that receives feedback on your organization's components from the `origin` remote,
-   when it is an `https://<host>/<owner>/<repo>` URL (or `git@github.com:<owner>/<repo>`)
-   and not the CrewRig upstream repository. Otherwise, pass it:
+   when it is one of the [accepted addresses](#repository-addresses-that-init-accepts) and
+   not the CrewRig upstream repository. Otherwise, pass it:
    `node crewrig init --feedback-repo <url>`, for example
-   `https://github.com/acme/crewrig-config`. The value must be a repository URL
-   `https://<host>/<owner>/<repo>`.
+   `https://github.com/acme/crewrig-config`. It also writes a
+   [CI pipeline](#the-ci-pipeline) for GitHub or GitLab, and says which file it wrote.
+   If it wrote none and you want one, copy the file as that section says: `init` runs
+   once.
 2. Replace the placeholders in this file and delete the note at its top.
 3. Edit `config/ORGANIZATION.md`, `config/TOOLS.md` and the files under `config/teams/`.
    They describe the organization and are installed on every colleague's machine by
@@ -242,12 +244,15 @@ else uses it.
    `dist/` to `.gitignore`, creating the file if needed. Without those lines, `setup`
    prints a warning that names the missing ones.
 5. Review what `init` and `build` created, then commit it.
+6. If you will collect feedback with the skill `harness-curator`, create its nine labels in
+   the repository that receives the feedback: see
+   [Create the feedback labels](#create-the-feedback-labels).
 
-`init` creates `config/`, `artifacts/org/skills/`, `artifacts/org/agents/` and
-`crewrig.config.toml`. It refuses, with exit code 1 and nothing written, when
-`crewrig.config.toml` already exists or when the directory holds a file or directory the
-template does not provide. Without `--feedback-repo` and without a usable
-`origin`, it exits with code 2 and writes nothing.
+`init` creates `config/`, `artifacts/org/skills/`, `artifacts/org/agents/`,
+`artifacts/community/hooks/`, `crewrig.config.toml` and at most one pipeline file. It
+refuses, with exit code 1 and nothing written, when `crewrig.config.toml` already exists
+or when the directory holds a file or directory the template does not provide. Without
+`--feedback-repo` and without a usable `origin`, it exits with code 2 and writes nothing.
 
 The directories `artifacts/community/hooks/` and `artifacts/org/hooks/` hold the hooks of
 your organization, one directory for each hook. A hook is a small script that runs in every
@@ -260,6 +265,104 @@ and `setup` stop with exit code 1, except one whose name starts with a dot. `aut
 
 A hook runs with the colleague's own privileges, and nothing in the framework checks what it
 does: review every change to these directories as you review code that you run yourself.
+
+#### Repository addresses that init accepts
+
+| Host | Address |
+| --- | --- |
+| Any | `https://<host>/<owner>/<repo>` |
+| github.com | also `git@github.com:<owner>/<repo>`, as `origin` only |
+| GitLab | also `git@<host>:<owner>/<repo>`, as `origin` only, and a project in a subgroup in both forms, such as `https://gitlab.com/acme/platform/crewrig-config` |
+
+A GitLab host is `gitlab.com`, a host whose name starts with `gitlab.`, or a host that you
+list in the environment variable `CREWRIG_GITLAB_HOSTS`, separated by commas. `github.com` is
+never one, even when you list it. A path with a segment `-`, such as `/-/issues`, is a page of
+a project and is refused. An `ssh://` origin selects the pipeline, but `init` does not take the
+feedback repository from it: pass `--feedback-repo`.
+
+```sh
+CREWRIG_GITLAB_HOSTS=git.acme.example node crewrig init
+```
+
+`init` writes the `https` form in `crewrig.config.toml`, as `feedback_repo`. The skills that
+file feedback read the same variable: set it on every machine that runs them, otherwise they
+take the host for a Gitea forge.
+
+#### The CI pipeline
+
+`init` looks at the host of `origin`, even when you give `--feedback-repo`:
+
+| Host of `origin` | File |
+| --- | --- |
+| github.com | `.github/workflows/crewrig.yml` |
+| a GitLab host, as defined above | `.gitlab-ci.yml` |
+| any other, or no `origin` | none |
+
+`--ci github`, `--ci gitlab` or `--ci none` decides instead. Use it for a self-managed forge
+with another name.
+
+The pipeline runs `node crewrig build`, then `node crewrig author check`, on each pull
+request or merge request and on each push to the default branch, and fails when one of
+them fails. It needs no secret. It downloads the pinned CrewRig version, from `base_url`
+when the pin has one, and keeps it in the CI cache; the runner needs access to that
+address, and on GitLab to the image `node`. One check does not run there: that a component
+you changed also has a new `metadata.provenance.version`. Run it on your machine, against
+the branch you will merge into: `node crewrig author check --base origin/main`.
+
+On GitHub, a push starts the pipeline on `main` and `master` only. If your default branch has
+another name, change the list `branches` in the file.
+
+The file is yours from then on. No CrewRig command changes, compares or removes it, and a new
+pin does not update it. To add the pipeline to a repository that `init` created without one,
+or to take a later version of it, copy the file of your pinned version, 1.1.0 or later:
+
+```sh
+# GitHub
+curl -fsSL --create-dirs -o .github/workflows/crewrig.yml https://raw.githubusercontent.com/crewrig/crewrig/crewrig-v<version>/templates/org-ci/github.yml
+# GitLab
+curl -fsSL -o .gitlab-ci.yml https://raw.githubusercontent.com/crewrig/crewrig/crewrig-v<version>/templates/org-ci/gitlab-ci.yml
+```
+
+#### Create the feedback labels
+
+The skill `harness-curator`, which `setup` installs, opens issues in your feedback
+repository with nine labels. Create them once, from a machine where `setup` has run and where
+the CLI of your forge, `gh` or `glab`, is logged in with the right to manage labels.
+`--dry-run` prints them and changes nothing. With Claude Code:
+
+```sh
+node ~/.claude/skills/harness-curator/scripts/setup-labels.ts --repo <address> --dry-run
+node ~/.claude/skills/harness-curator/scripts/setup-labels.ts --repo <address>
+```
+
+`<address>` is `<owner>/<repo>` on github.com and the full `https` address on GitLab. For
+a GitLab host other than `gitlab.com` or `gitlab.*`, set `CREWRIG_GITLAB_HOSTS` for these
+commands, even if `init` worked without it: otherwise the script calls `gh`, and `--dry-run`
+does not show the difference.
+
+The other AI CLIs hold the skill in `~/.gemini/skills/` (Gemini CLI), `~/.copilot/skills/`
+(Copilot CLI) or `~/.gemini/config/skills/` (Antigravity CLI). You can run the command again without harm.
+On another forge, such as Gitea, create by hand the nine labels that `--dry-run` lists.
+
+#### Schedule the feedback run
+
+`harness-curator` can also run every week on one person's machine, never in CI, because it
+reads the friction reports in that machine's shared memory. That machine needs MemPalace
+with a palace it can open, and the forge CLI of each target logged in with its own `auth
+login`: a login held only by a token variable does not reach the job. The first command
+checks these prerequisites and shows what it would install, the second checks them and
+installs the job, and the last one removes it. The job keeps the value that
+`CREWRIG_GITLAB_HOSTS` has at the time: install it again after a change.
+
+These checks cover the targets of the reports pending at that moment. When none is pending, one
+working forge CLI is enough, whichever forge it serves: check yourself that the CLI of your
+feedback repository is logged in.
+
+```sh
+node ~/.claude/skills/harness-curator/scripts/schedule-curator.ts --frequency weekly --hour 9 --dry-run
+node ~/.claude/skills/harness-curator/scripts/schedule-curator.ts --frequency weekly --hour 9
+node ~/.claude/skills/harness-curator/scripts/schedule-curator.ts --uninstall
+```
 
 ### Add skills and agents
 
@@ -409,7 +512,7 @@ that reads this directory; any other command exits with code 2, except the famil
 
 | Command | Options |
 | --- | --- |
-| `init` | `--feedback-repo <url>` |
+| `init` | `--feedback-repo <url>`, `--ci <github\|gitlab\|none>` |
 | `build` | `--org-dir <path>` |
 | `setup` | `--cli <claude\|gemini\|copilot\|antigravity>` (required), `--org-dir <path>`, `--answer <id>=<value>` (repeatable) |
 | `update` | the same as `setup` |

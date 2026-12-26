@@ -82,6 +82,12 @@ there, and `setup` installs them for each colleague who accepts them. `init` rea
 feedback repository from the `origin` remote; if it cannot, pass
 `--feedback-repo https://<host>/<owner>/<repo>`.
 
+`init` also writes a CI pipeline that checks your components on each change:
+`.github/workflows/crewrig.yml` when `origin` is on github.com, `.gitlab-ci.yml` when it is on
+GitLab. `init` runs once, so for a forge that it does not recognise by its host name, choose
+now with `--ci github`, `--ci gitlab` or `--ci none`.
+[The manual](templates/org-repo/README.md#the-ci-pipeline) says what the pipeline runs.
+
 Then describe your organization in `config/ORGANIZATION.md`,
 `config/TOOLS.md` and `config/teams/`, and replace the placeholders in the
 downloaded `README.md`: it is the manual your colleagues will read. Finally,
