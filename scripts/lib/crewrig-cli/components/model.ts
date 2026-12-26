@@ -209,6 +209,9 @@ interface OrgSource {
   readonly type: "skill" | "agent" | "command";
 }
 
+/** The key of an organization component: its tier, its kind and its name, since a skill and an agent may share a name (i1-F3). */
+const orgKey = (tier: string, type: string, name: string): string => `${tier}\0${type}\0${name}`;
+
 function organizationSources(orgDir: string, yaml: unknown): Map<string, OrgSource> {
   const found = new Map<string, OrgSource>();
   for (const tier of ORGANIZATION_TIERS)
@@ -217,7 +220,7 @@ function organizationSources(orgDir: string, yaml: unknown): Map<string, OrgSour
         c.kind === "agent" ? "agent" : c.source.includes("/commands/") ? "command" : "skill";
       const declaring =
         type === "command" ? c.source : `${c.source}/${type === "agent" ? "AGENT.md" : "SKILL.md"}`;
-      const key = `${tier}\0${c.name}`;
+      const key = orgKey(tier, type, c.name);
       if (!found.has(key)) found.set(key, { tier, source: declaring, type });
     }
   return found;
@@ -305,7 +308,7 @@ function addCompiled(
   const sourceFor = (name: string, type: "skill" | "command" | "agent"): string => {
     if (orgSources === undefined)
       return sourceOf(input.index, name, type === "agent" ? ["agent"] : ["skill", "command"]);
-    const found = orgSources.get(`${tier}\0${name}`);
+    const found = orgSources.get(orgKey(tier, type, name));
     if (found === undefined) throw new Error(`the ${tier} tier compiled '${name}' from no source`);
     return found.source;
   };
@@ -315,8 +318,8 @@ function addCompiled(
     const staging = stagingFor(cli);
     const skillsDir = path.join(staging, "skills");
     for (const name of compiledSkills(skillsDir, cli)) {
-      const orgType = orgSources?.get(`${tier}\0${name}`)?.type;
-      const type = orgType === "command" ? "command" : "skill";
+      // A compiled skill directory is a command when the tier declares a command of that name, else a skill.
+      const type = orgSources?.has(orgKey(tier, "command", name)) ? "command" : "skill";
       const declaring = path.join(skillsDir, name, "SKILL.md");
       rows.add(
         `${type === "command" ? "commands" : "skills"}\0${tier}\0${name}`,
@@ -612,8 +615,8 @@ function addDistribution(input: ModelInput, rows: Rows, yaml: YamlText): void {
     for (const target of distributionTargets(cli, input.versionRoot, home)) {
       const isFile = target.kind === "file";
       const name = bareName(path.posix.basename(target.src.replaceAll("\\", "/")));
-      const shipped = path.join(input.versionRoot, target.src);
-      const declaredFile = isFile ? shipped : path.join(shipped, "SKILL.md");
+      // distributionTargets has joined `src` to the version root already: it is read as it is (i1-F2).
+      const declaredFile = isFile ? target.src : path.join(target.src, "SKILL.md");
       const destRel = path.relative(home, target.dest).replaceAll("\\", "/");
       const entry = indexEntry(input.index, name, ["skill", "command"]);
       const section: Section = entry.type === "command" ? "commands" : "skills";

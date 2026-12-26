@@ -713,3 +713,53 @@ describe("R10: the golden file of a fixed fixture, the same on every operating s
     assert.equal(text, fs.readFileSync(GOLDEN, "utf8"));
   });
 });
+
+describe("R3: the init-* rows carry the version and the description of their shipped source", () => {
+  // A regenerated golden file must not hide a distribution row that loses its version or its description (i1-F2).
+  test("the fixture's four rows show the version and the description its SKILL.md files declare", async () => {
+    const rows = rowsOf(await renderFixture(rigs.make()));
+    for (const name of ["init-team", "init-expertise", "init-soul", "init-personal-profile"]) {
+      const found = rows.filter((r) => r.name === name);
+      assert.equal(found.length, 1, `one row named ${name}`);
+      assert.equal(found[0]?.version, "2.0.0", name);
+      assert.equal(found[0]?.description, "Sets something up.", name);
+    }
+  });
+
+  test("each row of the version root shows the version its SKILL.md declares, from the version root `init` ran from", async () => {
+    const org = organization();
+
+    const run = await crewrig(org, ["components"]);
+
+    assert.equal(run.code, 0, run.out);
+    const rows = rowsOf(listOf(org.dir));
+    for (const name of ["init-team", "init-expertise", "init-soul", "init-personal-profile"]) {
+      const found = rows.filter((r) => r.name === name);
+      assert.equal(found.length, 1, `one row named ${name}`);
+      assert.equal(found[0]?.version, declaredVersion(`.claude/skills/${name}/SKILL.md`), name);
+    }
+  });
+});
+
+describe("R6: an organization component links to its own source file", () => {
+  // A skill and an agent of one name are a normal layout (pr-reviewer is one in CrewRig): each row links to its own file (i1-F3).
+  test("a skill and an agent that share a name each link to their own file", async () => {
+    const org = organization({
+      "artifacts/org/skills/acme-reviewer/SKILL.md": SKILL_MD("acme-reviewer"),
+      "artifacts/org/agents/acme-reviewer/AGENT.md": AGENT_MD("acme-reviewer"),
+    });
+
+    const run = await crewrig(org, ["components"]);
+
+    assert.equal(run.code, 0, run.out);
+    const rows = rowsOf(listOf(org.dir));
+    assert.equal(
+      row(rows, "Skills", "acme-reviewer").link,
+      "artifacts/org/skills/acme-reviewer/SKILL.md",
+    );
+    assert.equal(
+      row(rows, "Agents", "acme-reviewer").link,
+      "artifacts/org/agents/acme-reviewer/AGENT.md",
+    );
+  });
+});
