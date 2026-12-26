@@ -288,8 +288,9 @@ passes the repository's type-check, Oxlint and Oxfmt steps unchanged.
     path among them being made absolute first, because the job starts in another
     directory; and on Windows, whose scheduler keeps no output, `--log-file <path>`, to which
     `--run` appends the output of the run. Before it registers or, with `--dry-run`, prints
-    anything, the entry SHALL run the `--preflight` of requirement 13 with the environment
-    of the scheduled run: the settings above and, on macOS and Linux, `PATH` and the
+    anything, the entry SHALL run the `--preflight` of requirement 13 from the working
+    directory of the scheduled run, the user's home, to which `--run` moves whatever the
+    scheduler gave it, and with the environment of that run: the settings above and, on macOS and Linux, `PATH` and the
     variables that the session gives every job (no other variable of the installer's
     shell); on Windows the installer's environment without the variables whose name
     suggests a secret. The connection settings of a remote MemPalace backend
