@@ -244,6 +244,10 @@ Report: what to return, including what was not verified
   that every compiled agent carries: the subagent already has them.
 - Describe the expected result. Give steps only when their order matters, and
   give the reason for a constraint that is not obvious.
+- A brief that targets a worktree, or whose task runs, writes or changes test or
+  harness code, SHALL also embed the verbatim instructions that
+  [*Worktree Isolation*](worktree-isolation.md#worktree-isolation) prescribes
+  for it: cwd verification, per-command cwd anchoring, host safety.
 - The single-source, handoff, verified-claim and user-intent rules above still
   apply. A seated pass takes a references-only brief instead
   ([`docs/reviewer-seat.md`](../reviewer-seat.md)).

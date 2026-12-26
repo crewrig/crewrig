@@ -11,8 +11,8 @@
 //     stub reaches a heading, an explicit anchor, a rule entry or a bold lead-in;
 //   - staffing rule: each key sentence of the `## Staffing rule` section of orchestrator.md
 //     occurs inside that section, whatever the line wrapping (#2559);
-//   - subagent brief: the five fields and the always-present sentence of the `## Subagent
-//     brief` section occur inside that section (spec 0274 R17, #2372).
+//   - subagent brief: the five fields and the three key sentences of the `## Subagent brief`
+//     section occur inside that section (spec 0274 R17, #2372).
 
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -621,11 +621,17 @@ const STAFFING_SPEC: SectionSpec = {
   fields: [],
 };
 
-// Spec 0274 R17 (#2372): the brief names five fields, and Goal, Done when and Report always stay.
+// Spec 0274 R17 (#2372): the brief names five fields and says that Goal, Done when and Report always
+// stay. The two bullets after that sentence are guarded word for word: the brief leaves out what the
+// subagent already has, and it embeds the worktree instructions (#2626).
 const SUBAGENT_BRIEF_SPEC: SectionSpec = {
   file: ORCHESTRATOR_FILE,
   heading: "## Subagent brief",
-  sentences: ["`Goal`, `Done when` and `Report` SHALL always be present."],
+  sentences: [
+    "`Goal`, `Done when` and `Report` SHALL always be present.",
+    "Leave out the agent's role, the method of its skill and the conventions block that every compiled agent carries: the subagent already has them.",
+    "A brief that targets a worktree, or whose task runs, writes or changes test or harness code, SHALL also embed the verbatim instructions that [*Worktree Isolation*](worktree-isolation.md#worktree-isolation) prescribes for it: cwd verification, per-command cwd anchoring, host safety.",
+  ],
   fields: ["Goal:", "Context:", "Scope:", "Done when:", "Report:"],
 };
 
@@ -934,14 +940,16 @@ describe("Staffing rule key sentences (#2559)", () => {
   });
 });
 
-describe("Subagent brief fields (spec 0274 R17, #2372)", () => {
+describe("Subagent brief fields and sentences (spec 0274 R17, #2372)", () => {
   const brief = requirements(SUBAGENT_BRIEF_SPEC);
   const briefFailure = (r: Requirement): string =>
     sectionFailure(SUBAGENT_BRIEF_SPEC, r.kind, r.text);
   const editBrief = (root: string, edit: (body: string) => string): void =>
     editSectionBody(root, SUBAGENT_BRIEF_SPEC, edit);
+  // A long sentence is named by its first characters, so the test list stays readable.
+  const shown = (text: string): string => (text.length > 60 ? `${text.slice(0, 57)}...` : text);
 
-  test("the section holds every field and the key sentence", () => {
+  test("the section holds every field and every key sentence", () => {
     assert.deepEqual(checkSection(REPO, SUBAGENT_BRIEF_SPEC), []);
   });
 
@@ -960,7 +968,7 @@ describe("Subagent brief fields (spec 0274 R17, #2372)", () => {
   });
 
   for (const r of brief) {
-    test(`mutation: dropping "${r.text}" alone is caught`, () => {
+    test(`mutation: dropping "${shown(r.text)}" alone is caught`, () => {
       const failures = withMutation((root) =>
         editBrief(root, (body) => dropItem(body, r.pattern, r.text)),
       );
