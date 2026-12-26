@@ -2360,7 +2360,10 @@ describe("R2, R12 (c): names are read alike by every git call, odd paths are ski
       assert.equal(run.code, 1, run.out);
       const report = JSON.parse(run.stdout) as Report;
       assert.equal(report.ok, false);
-      assert.deepEqual(report.data.notices, [UNDER_COMPONENT]);
+      assert.deepEqual(report.data.notices, [
+        UNDER_COMPONENT,
+        "author check: CREWRIG-COMPONENTS.md is absent; node crewrig components writes it.",
+      ]);
       assert.deepEqual(
         report.findings.map((finding) => finding.rule),
         ["versions-skipped"],

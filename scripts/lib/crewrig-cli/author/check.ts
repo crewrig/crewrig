@@ -11,6 +11,7 @@
 // string that comes from outside is escaped when it is printed (output.ts).
 // `checkComponents` runs the checks on an explicit list of components; `author promote` runs them on its one component
 // through the same function (spec 0320 R15 (b)), so the two commands print the same findings in the same format.
+// In the run without names, the list file CREWRIG-COMPONENTS.md is checked too (spec 0331 R13): see check-list.ts.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -24,6 +25,7 @@ import { ORGANIZATION_TIERS } from "../../setup/org-roots.ts";
 import { loadVendoredYaml } from "../compile.ts";
 import { checkOrgDir } from "../org-dir.ts";
 import { parseCheckArguments, type CheckArguments } from "./check-args.ts";
+import { listFile } from "./check-list.ts";
 import { componentFindings, listComponents, MAX_COMPONENTS, type Component } from "./components.ts";
 import { outputFindings, type OutputScope } from "./dist.ts";
 import { frontFindings, notBuiltFindings, provenanceVersion } from "./metadata.ts";
@@ -242,10 +244,12 @@ async function check(
     },
     { strict: args.strict, base: args.base },
   );
+  // The list file is read only in the run without names: a named run and `author promote` leave it alone (R13).
+  const list = named ? undefined : await listFile(request.versionRoot, orgDir);
   return printReport(request.io, args.json, args.strict, {
-    findings: [...listing.findings, ...report.findings],
+    findings: [...listing.findings, ...report.findings, ...(list?.findings ?? [])],
     components: report.components,
-    notices: [...notices, ...report.notices],
+    notices: [...notices, ...report.notices, ...(list?.notices ?? [])],
     base: report.base,
   });
 }
