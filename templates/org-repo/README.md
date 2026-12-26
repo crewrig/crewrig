@@ -275,7 +275,9 @@ code 0 and says so.
 
 `build` only warns about a component whose `name` it cannot read, for example because the
 front matter is not valid YAML, and leaves it out. Run `node crewrig author check` as well: it
-exits with code 1 for such a component. Its other quality findings on a skill are mostly
+exits with code 1 for such a component. It also exits with code 1 for errors that `build`
+accepts, such as a description over 1024 characters, a `metadata.provenance.version` that is
+not `MAJOR.MINOR.PATCH` or a file larger than 1 MiB. Its quality findings on a skill are mostly
 warnings, except when the skill ships `evals/evals.json`: they are then errors, in your
 pipeline too. Neither command sees a folder that holds no `SKILL.md` or `AGENT.md` under that
 exact name.
@@ -331,7 +333,9 @@ Dependabot is not covered: it reads fixed file formats, and this file is not one
    [its GitLab page](https://docs.renovatebot.com/modules/platform/gitlab/).
 2. Add this file as `renovate.json` at the root, after `node crewrig init`, which refuses a
    directory that already holds it. If you have a Renovate configuration, merge
-   `customDatasources`, `customManagers` and `packageRules` into it.
+   `customDatasources`, `customManagers` and `packageRules` into it. Put the rule for the pin
+   last in `packageRules`: Renovate applies the rules in order, so a later rule that enables
+   automatic merging would win over it.
 
 ```json
 {
