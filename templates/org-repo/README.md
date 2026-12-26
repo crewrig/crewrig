@@ -335,9 +335,10 @@ node ~/.claude/skills/harness-curator/scripts/setup-labels.ts --repo <address> -
 node ~/.claude/skills/harness-curator/scripts/setup-labels.ts --repo <address>
 ```
 
-`<address>` is `<owner>/<repo>` on github.com and the full `https` address on GitLab. If
-`init` needed `CREWRIG_GITLAB_HOSTS` for your host, set it for these commands too: without it
-the script calls `gh`, and `--dry-run` does not show the difference.
+`<address>` is `<owner>/<repo>` on github.com and the full `https` address on GitLab. For
+a GitLab host other than `gitlab.com` or `gitlab.*`, set `CREWRIG_GITLAB_HOSTS` for these
+commands, even if `init` worked without it: otherwise the script calls `gh`, and `--dry-run`
+does not show the difference.
 
 The other AI CLIs hold the skill in `~/.gemini/skills/` (Gemini CLI), `~/.copilot/skills/`
 (Copilot CLI) or `~/.gemini/config/skills/` (Antigravity CLI). You can run the command again without harm.
@@ -352,6 +353,10 @@ login`: a login held only by a token variable does not reach the job. The first 
 checks these prerequisites and shows what it would install, the second checks them and
 installs the job, and the last one removes it. The job keeps the value that
 `CREWRIG_GITLAB_HOSTS` has at the time: install it again after a change.
+
+These checks cover the targets of the reports pending at that moment. When none is pending, one
+working forge CLI is enough, whichever forge it serves: check yourself that the CLI of your
+feedback repository is logged in.
 
 ```sh
 node ~/.claude/skills/harness-curator/scripts/schedule-curator.ts --frequency weekly --hour 9 --dry-run
