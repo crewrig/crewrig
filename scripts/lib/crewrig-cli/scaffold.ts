@@ -38,6 +38,8 @@ export interface InitRequest {
   ci: Forge | undefined;
   /** The raw output of the `origin` remote, read at most once and only when a value is missing. */
   origin: () => Promise<string | undefined>;
+  /** The GitLab hosts that CREWRIG_GITLAB_HOSTS lists, parsed once by the entry (spec 0314 R14, R21). */
+  gitlabHosts: ReadonlySet<string>;
 }
 
 type Step =
@@ -198,14 +200,15 @@ export async function runInit(request: InitRequest): Promise<number> {
     );
     return 1;
   }
-  const feedback = request.feedbackRepo ?? feedbackRepository(await request.origin());
+  const feedback =
+    request.feedbackRepo ?? feedbackRepository(await request.origin(), request.gitlabHosts);
   if (feedback === undefined) {
     console.error(
       "crewrig init: no feedback repository. Pass --feedback-repo <url>, the repository that receives feedback on your organization's components; nothing was written.",
     );
     return 2;
   }
-  const forge = request.ci ?? detectForge(await request.origin());
+  const forge = request.ci ?? detectForge(await request.origin(), request.gitlabHosts);
   const pipeline = forge === "none" ? undefined : PIPELINES[forge];
   let steps: Step[];
   try {
@@ -217,7 +220,7 @@ export async function runInit(request: InitRequest): Promise<number> {
     );
     return 1;
   }
-  const code = write(request.cwd, steps, renderConfig(feedback));
+  const code = write(request.cwd, steps, renderConfig(feedback, request.gitlabHosts));
   if (code === 0) console.log(pipelineNote(pipeline, request.ci === undefined));
   return code;
 }

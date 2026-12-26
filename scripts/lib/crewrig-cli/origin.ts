@@ -8,7 +8,8 @@ import { execFile } from "node:child_process";
 import { isGitlabHost } from "./forge.ts";
 import { designatesCanonical, isRepositoryUrl, normalizeRepo } from "./plain-url.ts";
 
-const SCP_REMOTE = /^git@([^/:@]+):([^/]+)\/([^/]+)$/;
+/** `git@<host>:<path>`, the scp-style form of a remote; its path is checked as a repository URL once converted. */
+const SCP_REMOTE = /^git@([^/:@]+):(.+)$/;
 
 function remoteOutput(cwd: string): Promise<string | undefined> {
   return new Promise((resolve) => {
@@ -43,18 +44,22 @@ export function originReader(cwd: string): () => Promise<string | undefined> {
 
 /**
  * The feedback repository designated by the raw output of the `origin` remote, or undefined when it is absent
- * (spec 0314 R14). An scp-style `git@github.com:<owner>/<repo>` or `git@<GitLab host>:<owner>/<repo>` is converted.
+ * (spec 0314 R14). An scp-style `git@github.com:<owner>/<repo>` or `git@<GitLab host>:<path>` is converted, every
+ * segment of a GitLab path kept; the converted value must then be a repository URL.
  */
-export function feedbackRepository(output: string | undefined): string | undefined {
+export function feedbackRepository(
+  output: string | undefined,
+  gitlabHosts: ReadonlySet<string>,
+): string | undefined {
   if (output === undefined) return undefined;
   const normalised = normalizeRepo(withoutLineEnd(output));
   const scp = SCP_REMOTE.exec(normalised);
   let candidate = normalised;
   if (scp !== null) {
     const host = scp[1] ?? "";
-    if (host !== "github.com" && !isGitlabHost(host)) return undefined;
-    candidate = `https://${host.toLowerCase()}/${scp[2] ?? ""}/${scp[3] ?? ""}`;
+    if (host !== "github.com" && !isGitlabHost(host, gitlabHosts)) return undefined;
+    candidate = `https://${host.toLowerCase()}/${scp[2] ?? ""}`;
   }
-  if (!isRepositoryUrl(candidate) || designatesCanonical(candidate)) return undefined;
+  if (!isRepositoryUrl(candidate, gitlabHosts) || designatesCanonical(candidate)) return undefined;
   return candidate;
 }

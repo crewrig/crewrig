@@ -3,8 +3,8 @@
 
 import { CANONICAL_REPO, isRepositoryUrl } from "./plain-url.ts";
 
-export function renderConfig(feedbackRepo: string): string {
-  if (!isRepositoryUrl(feedbackRepo)) {
+export function renderConfig(feedbackRepo: string, gitlabHosts: ReadonlySet<string>): string {
+  if (!isRepositoryUrl(feedbackRepo, gitlabHosts)) {
     throw new Error("feedback_repo must be a repository URL");
   }
   return [

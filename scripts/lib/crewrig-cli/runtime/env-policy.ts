@@ -1,7 +1,7 @@
 // env-policy.ts — the environment that the commands and the families keep (spec 0319 R6). Pure functions, called by env.ts
 // before any module loads, so no child process inherits a stripped variable. The classes are defined here, once: those
-// of spec 0315 R12, which every command other than a family strips (env.ts), and which a family strips except
-// the names of its own list.
+// of spec 0315 R12, which every command other than a family strips (env.ts) except the names that keepsForCommand
+// keeps, and which a family strips except the names of its own list.
 
 import type { FamilyName } from "./families.ts";
 
@@ -72,6 +72,18 @@ export const TLS_COMMANDS: ReadonlySet<string> = new Set(["setup", "update"]);
  */
 export function keepsForTls(command: string | undefined, name: string): boolean {
   return command !== undefined && TLS_COMMANDS.has(command) && name === TLS_CA_VARIABLE;
+}
+
+/** The variable that lists the GitLab hosts of `init`, its forge detection (spec 0314 R21); no other command reads it. */
+export const GITLAB_HOSTS_VARIABLE = "CREWRIG_GITLAB_HOSTS";
+
+/**
+ * Whether `command` keeps `name` from the classes: `setup` and `update` keep CREWRIG_TLS_CA, and `init` keeps
+ * CREWRIG_GITLAB_HOSTS. Only these exact names, for these commands; `init` is not one of the three commands of spec 0315 R12.
+ */
+export function keepsForCommand(command: string | undefined, name: string): boolean {
+  if (command === "init" && name === GITLAB_HOSTS_VARIABLE) return true;
+  return keepsForTls(command, name);
 }
 
 /** The one CREWRIG_* variable of spec 0315 R12 that only the launcher reads; it is outside the classes. */

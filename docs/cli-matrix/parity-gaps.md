@@ -521,10 +521,11 @@ candidate follow-up issue. **Do not fix them in this ticket.**
   marketplace install is ticket #2379 (it also affects fork mode).
 - [GAP] GitLab `feedback_repo` in an organization repository (row `feedback-gitlab` of `docs/distribution-parity-matrix.md`;
   spec 0323 R7, R10) — the friction route and its labels hold on GitLab, tested against a stand-in `glab` and run once on
-  a self-managed GitLab 19.6 (2026-12-23, #2155); gitlab.com itself was not exercised. What does not hold: a project in a GitLab subgroup (`https://<host>/<group>/<subgroup>/<repo>`) is refused by `init` and by
-  `setup-labels.ts`, tracked by #2580, permitted path: a feedback project whose path has two segments; a GitLab host that is
-  neither `gitlab.com` nor `gitlab.*` is not recognised by `init`, permitted path: `--feedback-repo` and `--ci gitlab`, with
-  the host in `CREWRIG_GITLAB_HOSTS` for the curator; a GitLab URL with a port other than 443 is accepted by `init` and
+  a self-managed GitLab 19.6 (2026-12-23, #2155); gitlab.com itself was not exercised. A project in a GitLab subgroup
+  (`https://<host>/<group>/<subgroup>/<repo>`) is accepted since #2580; labels and issues on a live subgroup stay untested: the
+  tests use a stand-in `glab`, and the path encoding was checked read-only on a public nested project of gitlab.com
+  (2026-12-26, glab 1.141.0). A GitLab host that is neither `gitlab.com` nor `gitlab.*` needs its name in
+  `CREWRIG_GITLAB_HOSTS`, for `init` and for the curator. What does not hold: a GitLab URL with a port other than 443 is accepted by `init` and
   refused by `setup-labels.ts`, because `glab api --hostname` takes no port, permitted path: create the nine labels by hand.
 - [GAP] CI pipeline of an organization repository on Gitea or Forgejo (row `ci-scaffold` of
   `docs/distribution-parity-matrix.md`; spec 0314 R21) — `node crewrig init` ships a GitHub Actions and a GitLab CI pipeline

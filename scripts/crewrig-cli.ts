@@ -7,7 +7,7 @@
 // family (spec 0320 R1, 0315 R55) runs its four subcommands here, each module parsing its own arguments.
 //
 // The first import strips the CrewRig environment that the commands must not read (spec 0315 R12): it runs before
-// any other module of this file is evaluated.
+// any other module of this file is evaluated. `init` keeps CREWRIG_GITLAB_HOSTS, which it parses once below (spec 0314 R21).
 
 import path from "node:path";
 import "./lib/crewrig-cli/env.ts";
@@ -19,6 +19,7 @@ import {
 import { parseInitArguments } from "./lib/crewrig-cli/args.ts";
 import { commandCode, runEntry } from "./lib/crewrig-cli/exit.ts";
 import { checkOrgDir } from "./lib/crewrig-cli/org-dir.ts";
+import { parseGitlabHosts } from "./lib/crewrig-cli/forge.ts";
 import { originReader } from "./lib/crewrig-cli/origin.ts";
 import { runInit } from "./lib/crewrig-cli/scaffold.ts";
 import { familyNamed } from "./lib/crewrig-cli/runtime/families.ts";
@@ -155,7 +156,8 @@ async function dispatch(argv: readonly string[]): Promise<number> {
     console.error(`crewrig: unknown command ${JSON.stringify(command)} (commands: ${COMMANDS})`);
     return 2;
   }
-  const parsed = parseInitArguments(rest);
+  const gitlabHosts = parseGitlabHosts(process.env.CREWRIG_GITLAB_HOSTS);
+  const parsed = parseInitArguments(rest, gitlabHosts);
   if (!parsed.ok) {
     console.error(parsed.message);
     return 2;
@@ -167,6 +169,7 @@ async function dispatch(argv: readonly string[]): Promise<number> {
     feedbackRepo: parsed.feedbackRepo,
     ci: parsed.ci,
     origin: originReader(cwd),
+    gitlabHosts,
   });
 }
 

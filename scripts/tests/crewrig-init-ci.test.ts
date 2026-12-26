@@ -232,13 +232,60 @@ describe("R21: detection from the origin, with an explicit --feedback-repo", () 
     });
   }
 
-  test("a subgroup origin with no --feedback-repo is refused for the feedback repository: code 2", async () => {
+  test("a subgroup origin with no --feedback-repo gives the feedback repository and the GitLab pipeline", async () => {
     const { dir, run } = await init("git@gitlab.com:acme/team/cfg.git", []);
 
-    assert.equal(run.code, 2, run.out);
-    assert.match(run.out, /--feedback-repo/);
-    assert.ok(!fs.existsSync(path.join(dir, ".gitlab-ci.yml")));
+    assert.equal(run.code, 0, run.out);
+    assertScaffold(dir, "https://gitlab.com/acme/team/cfg", { pipeline: "gitlab" });
   });
+
+  const origin = "https://code.acme.example/acme/team/cfg";
+  const listed: Array<[string, string, string[], Pipeline, string | undefined]> = [
+    [
+      "a listed host gives the GitLab pipeline",
+      origin,
+      [],
+      "gitlab",
+      "x.example, Code.ACME.example",
+    ],
+    [
+      "--ci github wins over a listed host",
+      origin,
+      ["--ci", "github"],
+      "github",
+      "code.acme.example",
+    ],
+    ["--ci none wins over a listed host", origin, ["--ci", "none"], "none", "code.acme.example"],
+    [
+      "github.com in CREWRIG_GITLAB_HOSTS still gives GitHub",
+      "https://github.com/acme/cfg",
+      [],
+      "github",
+      "github.com",
+    ],
+    [
+      "www.github.com in CREWRIG_GITLAB_HOSTS still gives GitHub",
+      "https://www.github.com/acme/cfg",
+      [],
+      "github",
+      "www.github.com",
+    ],
+    ["without the variable the same host gives none", origin, [], "none", undefined],
+  ];
+  for (const [name, url, args, pipeline, hosts] of listed) {
+    test(name, async () => {
+      const rig = rigs.make();
+      const dir = templateOnlyDir(rig);
+      withOrigin(rig, dir, url);
+
+      const run = await runInit(rig, dir, [...EXPLICIT, ...args], {
+        env: { CREWRIG_GITLAB_HOSTS: hosts },
+      });
+
+      assert.equal(run.code, 0, run.out);
+      assertScaffold(dir, FEEDBACK, { pipeline });
+    });
+  }
 });
 
 describe("R14 and R21: the origin is read once at most", { skip: RECORDER_SKIP }, () => {

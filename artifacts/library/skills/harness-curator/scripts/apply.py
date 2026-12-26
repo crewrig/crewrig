@@ -40,7 +40,7 @@ def _detect_forge(url: str) -> str:
     # prepend `//` for a bare `host/owner/repo` so the host parses reliably.
     parsed = urlsplit(url.strip() if "://" in url else "//" + url.strip())
     host = (parsed.hostname or "").lower()
-    if host == "github.com":
+    if host in ("github.com", "www.github.com"):
         return "github"
     if host == "gitlab.com" or host.startswith("gitlab."):
         return "gitlab"
@@ -83,15 +83,26 @@ def _repo_ref(forge: str, cleaned: str) -> str:
     - github: strip the `https://github.com/` prefix to the bare
       `owner/repo` slug — kept VERBATIM so the `gh` argv stays byte-for-byte
       identical to the original single-forge behavior (spec R7);
-    - gitlab: the full cleaned URL — `glab -R` accepts a full URL, covering
-      self-hosted hosts and nested subgroups;
-    - gitea: the last two path segments (`owner/repo`).
+    - gitlab: the cleaned URL cut before the first `/-/`, the separator that
+      GitLab puts between a project and its pages, or before a final `/-`
+      (spec 0105 R3); `glab -R` takes that full URL, which covers self-hosted
+      hosts and nested subgroups;
+    - gitea: the last two path segments (`owner/repo`); a path of more than
+      two segments warns on stderr, since the host is not a GitLab host.
     """
     if forge == "github":
         return cleaned.replace("https://github.com/", "")
     if forge == "gitlab":
-        return cleaned
+        return re.split(r"/-(?:/|$)", cleaned, maxsplit=1)[0]
     # gitea: owner/repo from the final two non-empty path segments.
+    parsed = urlsplit(cleaned if "://" in cleaned else "//" + cleaned)
+    if len([p for p in parsed.path.split("/") if p]) > 2:
+        print(
+            f"  warn: target_repo on host '{parsed.hostname or ''}' has more than "
+            "two path segments; cut to its last two. If that host is a GitLab "
+            "host, list it in CREWRIG_GITLAB_HOSTS.",
+            file=sys.stderr,
+        )
     parts = [p for p in cleaned.split("/") if p]
     return "/".join(parts[-2:])
 

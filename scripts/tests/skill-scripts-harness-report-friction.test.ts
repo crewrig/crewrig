@@ -184,6 +184,13 @@ describe("friction forge", () => {
     assert.equal(argv[argv.indexOf("--repo") + 1], "https://gitlab.com/acme/platform/agent-config");
     assert.ok(argv.includes("--description") && !argv.includes("--body"));
   });
+  test("a project in a subgroup on a listed host is targeted with its whole path", () => {
+    const repo = "https://code.acme.io/acme/platform/agent-config";
+    const e = envelope(forge(repo, [], { CREWRIG_GITLAB_HOSTS: "code.acme.io" }));
+    assert.equal(e.data?.["forge"], "glab");
+    const argv = e.data?.["argv"] as string[];
+    assert.equal(argv[argv.indexOf("--repo") + 1], repo);
+  });
   test("another host selects tea with owner/repo and the plural --labels", () => {
     const e = envelope(forge("https://git.acme.internal/platform/agent-config"));
     assert.equal(e.data?.["forge"], "tea");

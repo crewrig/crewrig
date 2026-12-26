@@ -147,7 +147,10 @@ export function assertScaffold(
   assert.match(feedbackComment, /feedback/i);
   assert.equal(config.canonical, CANONICAL_REPO, "the build's reader finds canonical_repo");
   assert.equal(config.feedback, feedbackRepo, "the build's reader finds feedback_repo");
-  validateCanonicalRepo({ placeholders: [], canonicalRepo: config.feedback });
+  // Two segments are a shape the build's checker knows; a GitLab subgroup is deeper and unchecked (spec 0314 R16).
+  if (new URL(config.feedback).pathname.split("/").length === 3) {
+    validateCanonicalRepo({ placeholders: [], canonicalRepo: config.feedback });
+  }
 }
 
 /** A directory holding only what the template provides, with a pin that no run of init reads. */

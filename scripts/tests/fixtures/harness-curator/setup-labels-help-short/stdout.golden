@@ -16,8 +16,9 @@
 #                        current working directory's git remote.
 #   --repo https://<host>/<owner>/<repo>
 #                        Target project on GitLab, through `glab`: gitlab.com, a host
-#                        named gitlab.*, or a host listed in CREWRIG_GITLAB_HOSTS.
-#                        A deeper path (a subgroup) is refused.
+#                        named gitlab.*, or a host listed in CREWRIG_GITLAB_HOSTS. A
+#                        project in a subgroup takes a deeper path, with no empty segment
+#                        and no `-`; a path of fewer than two segments is refused.
 #   --dry-run            Print the plan (one line per label) without
 #                        contacting the forge. Exit 0 unless the args are
 #                        malformed.
