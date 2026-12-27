@@ -156,6 +156,55 @@ function awaitRelease(root: string): void {
   }
 }
 
+/** What a probe test file records: the run id of its test run and the pid of its own process. */
+interface Probe {
+  runId: number;
+  pid: number;
+}
+
+/** The source of a test file that writes its run id and its own pid to `out`, in its own process. */
+function probeSource(rigUrl: string, out: string): string {
+  return [
+    `import fs from "node:fs";`,
+    `import { testRunId } from ${JSON.stringify(rigUrl)};`,
+    `fs.writeFileSync(${JSON.stringify(out)}, JSON.stringify({ runId: testRunId(), pid: process.pid }));`,
+    "",
+  ].join("\n");
+}
+
+/**
+ * Runs `node --test` over `files` in `cwd`, so each file is a child of this runner. Resolves with the runner's pid, its exit
+ * code and its output. NODE_TEST_CONTEXT is removed: when it is set, the runner acts as a child of an outer runner and runs
+ * no file.
+ */
+function runNodeTest(
+  cwd: string,
+  files: readonly string[],
+): Promise<{ pid: number | undefined; code: number | null; output: string }> {
+  const env = { ...process.env };
+  delete env.NODE_TEST_CONTEXT;
+  return new Promise((resolve, reject) => {
+    const child = spawn(process.execPath, [NO_TYPELESS_WARNING, "--test", ...files], {
+      cwd,
+      env,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let output = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
+      output += chunk;
+    });
+    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
+      output += chunk;
+    });
+    child.on("error", reject);
+    child.on("close", (code) => resolve({ pid: child.pid, code, output }));
+  });
+}
+
+function readProbe(root: string, file: string): Probe {
+  return JSON.parse(fs.readFileSync(path.join(root, file), "utf8")) as Probe;
+}
+
 if (process.argv[2] === CHILD) {
   runTierChild(JSON.parse(process.argv[3] ?? "null") as ChildSpec);
 } else {
@@ -245,6 +294,21 @@ if (process.argv[2] === CHILD) {
         true,
         "a failed wait leaves the peer's lock alone",
       );
+    });
+
+    test("the files of one node --test run record one run id, the runner's pid, and not their own pid", async (t) => {
+      const root = tempRoot(t);
+      const rig = new URL("./lib/launcher-rig.ts", import.meta.url).href;
+      fs.writeFileSync(path.join(root, "first.test.ts"), probeSource(rig, "first.json"));
+      fs.writeFileSync(path.join(root, "second.test.ts"), probeSource(rig, "second.json"));
+      const run = await runNodeTest(root, ["first.test.ts", "second.test.ts"]);
+      assert.equal(run.code, 0, run.output);
+      const first = readProbe(root, "first.json");
+      const second = readProbe(root, "second.json");
+      assert.equal(first.runId, second.runId);
+      assert.equal(first.runId, run.pid);
+      assert.notEqual(first.runId, first.pid);
+      assert.notEqual(second.runId, second.pid);
     });
   });
 }

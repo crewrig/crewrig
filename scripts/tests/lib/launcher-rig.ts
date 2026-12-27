@@ -132,7 +132,11 @@ export function ensureBuiltTier(): void {
 /** The marker of the library tier: the id of the test run whose build produced it. Git-ignored, outside `dist/library`. */
 export const TIER_MARKER = "dist/library-tier.run";
 
-/** The id of the test run of this process: the runner's pid for a file that `node --test` runs, else the process's own pid. */
+/**
+ * The id of the test run of this process: the runner's pid for a file that `node --test` runs, else the process's own pid.
+ * A later run whose runner gets the same pid would accept the tier of the earlier run (local checkouts only: a CI job starts
+ * without a dist/).
+ */
 export function testRunId(): number {
   return process.env.NODE_TEST_CONTEXT !== undefined ? process.ppid : process.pid;
 }
