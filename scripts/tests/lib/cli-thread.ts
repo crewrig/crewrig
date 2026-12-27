@@ -10,7 +10,12 @@
 // call hung and kills the test process with SIGKILL: a worker blocked in a child process cannot be ended from here.
 
 import fs from "node:fs";
-import { MessageChannel, type MessagePort, receiveMessageOnPort, Worker } from "node:worker_threads";
+import {
+  MessageChannel,
+  type MessagePort,
+  receiveMessageOnPort,
+  Worker,
+} from "node:worker_threads";
 
 /**
  * What a call runs: an author module (`check`, `evals`, `promote`), `init`, or a family (`argv` is the whole command line).
@@ -98,5 +103,10 @@ export function inThread(call: ThreadCall): ThreadOutcome {
     | { code: number; stdout: string; stderr: string }
     | undefined;
   if (reply === undefined) throw new Error(`crewrig thread: no answer to the ${call.kind} call`);
-  return { code: reply.code, stdout: reply.stdout, stderr: reply.stderr, out: `${reply.stdout}${reply.stderr}` };
+  return {
+    code: reply.code,
+    stdout: reply.stdout,
+    stderr: reply.stderr,
+    out: `${reply.stdout}${reply.stderr}`,
+  };
 }

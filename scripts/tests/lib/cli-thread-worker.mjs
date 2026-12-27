@@ -40,8 +40,10 @@ process.stderr.write = (text) => {
   stderr += text;
   return true;
 };
-for (const name of ["log", "info", "debug"]) console[name] = (...args) => void (stdout += `${format(...args)}\n`);
-for (const name of ["error", "warn"]) console[name] = (...args) => void (stderr += `${format(...args)}\n`);
+for (const name of ["log", "info", "debug"])
+  console[name] = (...args) => void (stdout += `${format(...args)}\n`);
+for (const name of ["error", "warn"])
+  console[name] = (...args) => void (stderr += `${format(...args)}\n`);
 
 // The io of an author module, as the runner of author-rig.ts writes it: one line, then a newline, on the stream of the line.
 const io = {
@@ -53,10 +55,12 @@ const io = {
 /** The environment of the call, exactly: every variable of the worker goes, then the call's own are set. */
 function replaceEnvironment(env) {
   for (const name of Object.keys(process.env)) delete process.env[name];
-  for (const [name, value] of Object.entries(env)) if (value !== undefined) process.env[name] = value;
+  for (const [name, value] of Object.entries(env))
+    if (value !== undefined) process.env[name] = value;
 }
 
 async function run({ kind, versionRoot, cwd, argv, env }) {
+  // test-select: loads scripts/lib/crewrig-cli/author/check.ts, scripts/lib/crewrig-cli/author/evals.ts, scripts/lib/crewrig-cli/author/promote.ts, scripts/lib/crewrig-cli/env-strip.ts, scripts/lib/crewrig-cli/entry-commands.ts
   const load = (rel) => import(pathToFileURL(path.join(versionRoot, ...rel.split("/"))).href);
   if (kind === "probe") {
     stdout = JSON.stringify(Object.keys(process.env).sort());
@@ -74,7 +78,9 @@ async function run({ kind, versionRoot, cwd, argv, env }) {
     return module[entry]({ argv, cwd, versionRoot, io });
   }
   const { stripForCommandLine } = await load("scripts/lib/crewrig-cli/env-strip.ts");
-  const { runFamilyCommand, runInitCommand } = await load("scripts/lib/crewrig-cli/entry-commands.ts");
+  const { runFamilyCommand, runInitCommand } = await load(
+    "scripts/lib/crewrig-cli/entry-commands.ts",
+  );
   if (kind === "init") {
     stripForCommandLine(["init", ...argv], process.env);
     return runInitCommand(argv, {
