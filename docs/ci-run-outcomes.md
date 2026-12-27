@@ -48,9 +48,9 @@ The rules apply in this order; the first one that matches decides the class.
 | --- | --- | --- |
 | 1 | `pending` | The run status is not `completed`. Counted apart, in no rate. |
 | 2 | `unknown` | The job listing of the run could not be read (a gap). Counted apart, in no rate. |
-| 3 | `failed` | A job or a step has conclusion `failure` or `timed_out`, or the run itself concluded `failure`, `timed_out` or `startup_failure`. Whatever the run conclusion. |
+| 3 | `failed` | A job or a step has conclusion `failure` or `timed_out`, or the run itself concluded `failure`, `timed_out` or `startup_failure`. Whatever the run conclusion, except a replaced run whose only failing job is `ci-result` (class `superseded`). |
 | 4 | `passed` | The run concluded `success`. |
-| 5 | `superseded` | The run concluded `cancelled`, and a newer run of the same workflow on the same head branch and head repository started after this run started and before this run's `updated_at`. |
+| 5 | `superseded` | The run concluded `cancelled`, a newer run of the same workflow on the same head branch and head repository started after this run started and before this run's `updated_at`, and no job other than `ci-result` is failing. `ci-result` fails on the cancelled jobs it needs, so its failure alone says nothing about a replaced run. |
 | 6 | `cancelled-other` | Any other `cancelled` run, such as a manual cancellation. |
 | 7 | `unknown` | Any other conclusion, such as `skipped` or `action_required`. Counted apart, in no rate. |
 

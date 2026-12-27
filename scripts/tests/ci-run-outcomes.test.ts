@@ -124,6 +124,48 @@ describe("classifyRun", () => {
     });
   });
 
+  describe("replaced by a newer run, with ci-result failing (issue #2642)", () => {
+    const replaced = run(1, { conclusion: "cancelled", run_started_at: at(0), updated_at: at(10) });
+    const newer = run(2, { run_started_at: at(5) });
+    const window = [replaced, newer];
+    const named = (
+      id: number,
+      name: string,
+      conclusion: string | null,
+      steps: { name: string; conclusion: string | null }[] = [],
+    ): JobRecord => ({ ...job(id, conclusion, steps), name });
+    const aggregate = named(9, "ci-result", "failure");
+
+    it("is superseded when ci-result is its only failing job", () => {
+      const jobs = [named(1, "gate / a", "cancelled"), aggregate];
+      assert.equal(classifyRun(replaced, jobs, window), "superseded");
+    });
+
+    it("is superseded when a step of ci-result is the only failing unit", () => {
+      const failingStep = { name: "Check the needs", conclusion: "failure" };
+      const jobs = [
+        named(1, "gate / a", "cancelled"),
+        named(9, "ci-result", "success", [failingStep]),
+      ];
+      assert.equal(classifyRun(replaced, jobs, window), "superseded");
+    });
+
+    it("stays failed when another job also fails", () => {
+      const jobs = [named(1, "gate / a", "failure"), aggregate];
+      assert.equal(classifyRun(replaced, jobs, window), "failed");
+    });
+
+    it("stays failed when a composite step of another job fails (cancel-on-failure)", () => {
+      const jobs = [cancelledWithFailingStep(1), aggregate];
+      assert.equal(classifyRun(replaced, jobs, window), "failed");
+    });
+
+    it("stays failed when no newer run replaced it", () => {
+      const jobs = [named(1, "gate / a", "cancelled"), aggregate];
+      assert.equal(classifyRun(replaced, jobs, [replaced]), "failed");
+    });
+  });
+
   it("classifies an in-progress run as pending whatever its jobs say", () => {
     const r = run(1, { status: "in_progress", conclusion: null });
     assert.equal(classifyRun(r, [job(1, "failure")], [r]), "pending");

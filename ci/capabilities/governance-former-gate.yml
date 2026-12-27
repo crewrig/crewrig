@@ -129,8 +129,10 @@ capabilities:
       - "scripts/lib/ci-budget/**"
       - "scripts/tests/ci-budget-check.test.ts"
       - "scripts/tests/ci-durations-refresh.test.ts"
+      - "scripts/tests/ci-slo-report.test.ts"
       - "scripts/tests/fixtures/ci-budget/**"
       - ".github/workflows/ci-durations-refresh.yml"
+      - ".github/workflows/build.yml"
       - "scripts/lib/ts-scope.ts"
       - "scripts/lib/release-pr.ts"
       - "scripts/lib/ci-push/gha-if.ts"
@@ -141,6 +143,7 @@ capabilities:
       - "scripts/lib/ci-cache-guard/**" # gap
       - "package-lock.json" # gap
       - "scripts/ci-cache-guard.ts" # gap
+      - "scripts/ci-draft-reuse.ts" # gap
       - "scripts/lib/glob-engine.ts" # gap
       - "scripts/lib/yaml-text.ts" # gap
       - "scripts/lib/ci-parity/reference-read.ts" # gap
@@ -154,6 +157,7 @@ capabilities:
       - "scripts/lib/yq-accessors/index.ts" # gap
       - "scripts/lib/yq-accessors/load.ts" # gap
       - "scripts/lib/yq-accessors/render.ts" # gap
+      - "scripts/tests/lib/fast-clock.ts" # gap
       - "scripts/tests/lib/yaml-lib.ts" # gap
       - "scripts/tests/ci-budget-waivers.test.ts" # gap
     portability: portable
