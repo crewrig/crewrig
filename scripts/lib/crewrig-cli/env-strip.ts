@@ -1,5 +1,5 @@
 // env-strip.ts — the strip of the environment of a command line (spec 0315 R12, spec 0319 R6). It has no side effect, so the
-// test thread can run the same strip in a worker (scripts/tests/lib/cli-thread-worker.mjs); env.ts runs it for the process.
+// test thread can run the same strip in a worker (scripts/tests/lib/cli-thread-worker.ts); env.ts runs it for the process.
 //
 // Classes stripped (a name is compared in upper case, as Windows does):
 //   (a) every CREWRIG_* except CREWRIG_RELEASE_BASE_URL, which only the launcher reads;

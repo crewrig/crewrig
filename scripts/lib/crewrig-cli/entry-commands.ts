@@ -1,5 +1,5 @@
 // entry-commands.ts — the `init` command and the families, as the framework entry point runs them (spec 0314 R21, spec 0319,
-// spec 0321). scripts/crewrig-cli.ts calls these functions, and so does the test thread (scripts/tests/lib/cli-thread-worker.mjs),
+// spec 0321). scripts/crewrig-cli.ts calls these functions, and so does the test thread (scripts/tests/lib/cli-thread-worker.ts),
 // so a fault in the argument parsing or in the wiring turns the same test red in both. The scaffold and the family runner load
 // their own modules when their command runs, so a command that does not use them does not pay for them.
 

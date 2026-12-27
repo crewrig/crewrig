@@ -1,4 +1,4 @@
-// cli-thread-worker.mjs — the worker of cli-thread.ts (#2641). One worker per test file runs the commands of a version root and
+// cli-thread-worker.ts — the worker of cli-thread.ts (#2641). One worker per test file runs the commands of a version root and
 // answers each call with the exit code and the bytes that the same call writes as a child process.
 //
 // A call gets what its child gets: the environment (replaced by each call, so no variable survives from an earlier call), the
@@ -18,50 +18,115 @@ import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { format } from "node:util";
-import { workerData } from "node:worker_threads";
+import { type MessagePort, workerData } from "node:worker_threads";
+import type { ThreadCall, ThreadKind } from "./cli-thread.ts";
 
-const AUTHOR = {
+/** The author modules a call can run, with the file of each and the entry that takes the request. */
+type AuthorKind = "check" | "evals" | "promote";
+
+const AUTHOR: Record<AuthorKind, readonly [file: string, entry: string]> = {
   check: ["check.ts", "runAuthorCheck"],
   evals: ["evals.ts", "runAuthorEvals"],
   promote: ["promote.ts", "runAuthorPromote"],
 };
 
-const { port, flag: shared } = workerData;
+/** The io of an author module, as the runner of author-rig.ts gives it. */
+interface Io {
+  readonly out: (line: string) => void;
+  readonly err: (line: string) => void;
+  readonly errRaw: (text: string) => void;
+}
+
+interface AuthorRequest {
+  readonly argv: readonly string[];
+  readonly cwd: string;
+  readonly versionRoot: string;
+  readonly io: Io;
+}
+
+type AuthorEntry = (request: AuthorRequest) => number | Promise<number>;
+
+/** The part of env-strip.ts that the worker calls. */
+interface StripModule {
+  stripForCommandLine(argv: readonly string[], env: NodeJS.ProcessEnv): void;
+}
+
+/** The part of entry-commands.ts that the worker calls. */
+interface EntryModule {
+  runFamilyCommand(
+    command: string,
+    rest: readonly string[],
+    deps: {
+      readonly env: NodeJS.ProcessEnv;
+      readonly out: (text: string) => void;
+      readonly err: (text: string) => void;
+    },
+  ): Promise<number | undefined>;
+  runInitCommand(
+    rest: readonly string[],
+    request: {
+      readonly cwd: string;
+      readonly templateRoot: string;
+      readonly env: NodeJS.ProcessEnv;
+      readonly platform: NodeJS.Platform;
+      readonly err: (message: string) => void;
+    },
+  ): Promise<number>;
+}
+
+const { port, flag: shared } = workerData as { port: MessagePort; flag: SharedArrayBuffer };
 const flag = new Int32Array(shared);
 let stdout = "";
 let stderr = "";
 
 // Everything the modules write is captured into the answer: a console line or a standard stream line never reaches the test.
-process.stdout.write = (text) => {
+process.stdout.write = (text: string | Uint8Array): boolean => {
   stdout += text;
   return true;
 };
-process.stderr.write = (text) => {
+process.stderr.write = (text: string | Uint8Array): boolean => {
   stderr += text;
   return true;
 };
-for (const name of ["log", "info", "debug"])
-  console[name] = (...args) => void (stdout += `${format(...args)}\n`);
-for (const name of ["error", "warn"])
-  console[name] = (...args) => void (stderr += `${format(...args)}\n`);
+const captureOut = (...args: Parameters<typeof format>): void => {
+  stdout += `${format(...args)}\n`;
+};
+const captureErr = (...args: Parameters<typeof format>): void => {
+  stderr += `${format(...args)}\n`;
+};
+console.log = captureOut;
+console.info = captureOut;
+console.debug = captureOut;
+console.error = captureErr;
+console.warn = captureErr;
 
 // The io of an author module, as the runner of author-rig.ts writes it: one line, then a newline, on the stream of the line.
-const io = {
+const io: Io = {
   out: (line) => void (stdout += `${line}\n`),
   err: (line) => void (stderr += `${line}\n`),
   errRaw: (text) => void (stderr += text),
 };
 
 /** The environment of the call, exactly: every variable of the worker goes, then the call's own are set. */
-function replaceEnvironment(env) {
+function replaceEnvironment(env: Readonly<Record<string, string | undefined>>): void {
   for (const name of Object.keys(process.env)) delete process.env[name];
   for (const [name, value] of Object.entries(env))
     if (value !== undefined) process.env[name] = value;
 }
 
-async function run({ kind, versionRoot, cwd, argv, env }) {
+function isAuthor(kind: ThreadKind): kind is AuthorKind {
+  return Object.hasOwn(AUTHOR, kind);
+}
+
+/** The URL of a module of a version root: `rel` is a path below the root, with slashes. */
+function moduleHref(versionRoot: string, rel: string): string {
+  return pathToFileURL(path.join(versionRoot, ...rel.split("/"))).href;
+}
+
+async function run(call: ThreadCall): Promise<number> {
   // test-select: loads scripts/lib/crewrig-cli/author/check.ts, scripts/lib/crewrig-cli/author/evals.ts, scripts/lib/crewrig-cli/author/promote.ts, scripts/lib/crewrig-cli/env-strip.ts, scripts/lib/crewrig-cli/entry-commands.ts
-  const load = (rel) => import(pathToFileURL(path.join(versionRoot, ...rel.split("/"))).href);
+  const load = <T>(rel: string) => import(moduleHref(call.versionRoot, rel)) as Promise<T>;
+  const { kind, versionRoot, cwd, argv } = call;
   if (kind === "probe") {
     stdout = JSON.stringify(Object.keys(process.env).sort());
     return 0;
@@ -71,14 +136,16 @@ async function run({ kind, versionRoot, cwd, argv, env }) {
     spawnSync(process.execPath, ["-e", "setTimeout(() => {}, 3000)"], { stdio: "ignore" });
     return 0;
   }
-  if (kind === "hang-thread") return new Promise(() => {});
-  if (Object.hasOwn(AUTHOR, kind)) {
+  if (kind === "hang-thread") return new Promise<number>(() => {});
+  if (isAuthor(kind)) {
     const [file, entry] = AUTHOR[kind];
-    const module = await load(`scripts/lib/crewrig-cli/author/${file}`);
+    const module = await load<Record<string, AuthorEntry>>(
+      `scripts/lib/crewrig-cli/author/${file}`,
+    );
     return module[entry]({ argv, cwd, versionRoot, io });
   }
-  const { stripForCommandLine } = await load("scripts/lib/crewrig-cli/env-strip.ts");
-  const { runFamilyCommand, runInitCommand } = await load(
+  const { stripForCommandLine } = await load<StripModule>("scripts/lib/crewrig-cli/env-strip.ts");
+  const { runFamilyCommand, runInitCommand } = await load<EntryModule>(
     "scripts/lib/crewrig-cli/entry-commands.ts",
   );
   if (kind === "init") {
@@ -102,17 +169,18 @@ async function run({ kind, versionRoot, cwd, argv, env }) {
   return code;
 }
 
-port.on("message", async (call) => {
+port.on("message", async (call: ThreadCall) => {
   stdout = "";
   stderr = "";
   replaceEnvironment(call.env);
   process.cwd = () => call.cwd;
-  let code;
+  let code: number;
   try {
     code = await run(call);
   } catch (error) {
     // An uncaught error ends a child with 1 and its stack on the standard error, so the answer does the same.
-    stderr += `${error?.stack ?? error}\n`;
+    const stack = (error as { stack?: unknown } | null | undefined)?.stack;
+    stderr += `${String(stack ?? error)}\n`;
     code = 1;
   }
   port.postMessage({ code, stdout, stderr });

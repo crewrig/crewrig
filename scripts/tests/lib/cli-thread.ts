@@ -1,6 +1,6 @@
 // cli-thread.ts — a command of a version root run in a warm worker thread, for the tests (#2641). One worker serves every call
 // of a test file: the modules load once, and a call still returns its answer before the test goes on, so no assertion moves.
-// The worker (cli-thread-worker.mjs) gives each call the environment, the working directory, the arguments and the glue of
+// The worker (cli-thread-worker.ts) gives each call the environment, the working directory, the arguments and the glue of
 // the child the call replaces, and captures what the child would write.
 //
 // The cases that stay in a child process are chosen by their caller, and the reasons are the limits of a worker: os.homedir()
@@ -66,7 +66,7 @@ let warm: Thread | undefined;
 function start(): Thread {
   const shared = new SharedArrayBuffer(4);
   const { port1, port2 } = new MessageChannel();
-  const worker = new Worker(new URL("./cli-thread-worker.mjs", import.meta.url), {
+  const worker = new Worker(new URL("./cli-thread-worker.ts", import.meta.url), {
     workerData: { flag: shared, port: port2 },
     transferList: [port2],
     execArgv: ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"],
