@@ -126,7 +126,9 @@ describe("a release of hello-world keeps the build proofs green (spec 0254 R22, 
   let root = "";
   before(() => {
     // Set before the copy, so `after` removes the sandbox even when the copy fails.
-    root = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "extension-release-bump-")));
+    root = fs.realpathSync.native(
+      fs.mkdtempSync(path.join(os.tmpdir(), "extension-release-bump-")),
+    );
     buildSandbox(root);
     release(root);
   });
