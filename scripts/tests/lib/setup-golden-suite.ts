@@ -3,17 +3,23 @@
 // compared there), needs a real `jq`. The real home is fingerprinted once and re-checked after
 // EVERY case. Both legs run the TypeScript entry (`shell` through the forwarding shim, `ts`
 // directly) and are compared against the same fixtures, recorded from the original shell.
+// Each CLI's cases are in two halves, one per test file (setup-golden-<cli>.test.ts and
+// setup-golden-<cli>-b.test.ts), so the two files take about the same time.
 
+import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
 
 import { realHomeGuard } from "./real-home-guard.ts";
 import { casesFor } from "./setup-golden-all.ts";
 import { checkGolden } from "./setup-golden-regen.ts";
 import { runSetupCase } from "./setup-golden-run.ts";
-import type { Cli } from "./setup-golden-types.ts";
+import type { GoldenCase, Cli } from "./setup-golden-types.ts";
 import { IMPL } from "./setup-sandbox.ts";
 import type { Leg } from "./setup-sandbox.ts";
 import { hasJq } from "./setup-stubs.ts";
+
+/** The two halves of a CLI's cases: `a` takes every other case, `b` the rest. */
+export type GoldenHalf = "a" | "b";
 
 function skipReason(): string | undefined {
   if (process.platform !== "linux")
@@ -22,14 +28,29 @@ function skipReason(): string | undefined {
   return undefined;
 }
 
-export function defineGoldenSuite(cli: Cli): void {
+/** The cases of one half of a CLI, in the order of `casesFor`. */
+export function halfOf(cli: Cli, half: GoldenHalf): readonly GoldenCase[] {
+  return casesFor(cli).filter((_, index) => (index % 2 === 0) === (half === "a"));
+}
+
+export function defineGoldenSuite(cli: Cli, half: GoldenHalf): void {
   const skip = skipReason();
   describe(`setup golden: ${cli}`, skip === undefined ? {} : { skip }, () => {
     let guard: ReturnType<typeof realHomeGuard> | undefined;
     before(() => {
       guard = realHomeGuard();
     });
-    for (const c of skip === undefined ? casesFor(cli) : []) {
+    // The guard: the two halves add up to every case of the CLI, each once.
+    test("the two halves add up to every case of the CLI", () => {
+      const ids = (h: GoldenHalf): string[] => halfOf(cli, h).map((c) => c.id);
+      assert.deepEqual(
+        [...ids("a"), ...ids("b")].sort(),
+        casesFor(cli)
+          .map((c) => c.id)
+          .sort(),
+      );
+    });
+    for (const c of skip === undefined ? halfOf(cli, half) : []) {
       const legs = IMPL.filter((leg: Leg) => (c.legs ?? IMPL).includes(leg));
       for (const leg of legs) {
         test(`${c.id} [${leg}]`, async () => {

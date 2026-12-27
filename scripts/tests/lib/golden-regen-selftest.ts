@@ -25,9 +25,10 @@ import { fileURLToPath } from "node:url";
 
 const ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
 const NODE = ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"];
-const SETUP_SUITES = ["claude", "gemini", "copilot", "antigravity"].map(
-  (cli) => `scripts/tests/setup-golden-${cli}.test.ts`,
-);
+const SETUP_SUITES = ["claude", "gemini", "copilot", "antigravity"].flatMap((cli) => [
+  `scripts/tests/setup-golden-${cli}.test.ts`,
+  `scripts/tests/setup-golden-${cli}-b.test.ts`,
+]);
 const MAX_BUFFER = 64 * 1024 * 1024;
 const FAMILY_TIMEOUT_MS = 15 * 60 * 1000;
 const GIT_IDENTITY = [
