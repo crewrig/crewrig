@@ -17,7 +17,7 @@
 // A family is enrolled when its regeneration runs to an empty diff on the tree on Linux. EXCLUDED
 // lists the others with the reason; each one gets an issue, never a silent skip.
 
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -203,28 +203,131 @@ function restore(dir: string): void {
   git(dir, ["clean", "-fdq"]);
 }
 
-/** Runs one family's regeneration in `dir`; returns the failure ("dead (exit N)" or "would change ...") or undefined. */
-function runFamily(family: Family, dir: string): string | undefined {
-  const result = spawnSync(process.execPath, [...family.args], {
-    cwd: dir,
-    env: childEnv(family.env),
-    encoding: "utf8",
-    maxBuffer: MAX_BUFFER,
-    timeout: FAMILY_TIMEOUT_MS,
-  });
-  if (result.error !== undefined || result.status !== 0) {
-    const output = `${result.stdout}${result.stderr}`.trimEnd().split("\n").slice(-15);
-    process.stderr.write(`${output.join("\n")}\n`);
-    const why = result.error !== undefined ? result.error.message : `exit ${String(result.status)}`;
-    return `dead (${why})`;
-  }
-  const changed = changedFiles(dir);
+/** The failure of a regeneration that did not exit 0, did not start or ran past its limit. */
+export function deadVerdict(why: string): string {
+  return `dead (${why})`;
+}
+
+/** The failure of a regeneration that changed files of its copy (the first ten named), or undefined when none changed. */
+export function changedVerdict(changed: readonly string[]): string | undefined {
   if (changed.length === 0) return undefined;
   const shown = changed.slice(0, 10).join(", ");
   return `would change ${shown}${changed.length > 10 ? ` and ${changed.length - 10} more` : ""}`;
 }
 
-function main(argv: readonly string[]): number {
+/** What one family's run produced: its failure, when it has one, and the last lines of its output. */
+export interface FamilyOutcome {
+  readonly failure: string | undefined;
+  readonly tail: string;
+}
+
+/** Runs one family's regeneration in `dir`, as a child process of its own: resolves to its outcome, never rejects. */
+function runFamily(family: Family, dir: string): Promise<FamilyOutcome> {
+  return new Promise((resolve) => {
+    execFile(
+      process.execPath,
+      [...family.args],
+      {
+        cwd: dir,
+        env: childEnv(family.env),
+        encoding: "utf8",
+        maxBuffer: MAX_BUFFER,
+        timeout: FAMILY_TIMEOUT_MS,
+      },
+      (error, stdout, stderr) => {
+        if (error !== null) {
+          const tail = `${stdout}${stderr}`.trimEnd().split("\n").slice(-15).join("\n");
+          const why = typeof error.code === "number" ? `exit ${error.code}` : error.message;
+          resolve({ failure: deadVerdict(why), tail });
+          return;
+        }
+        resolve({ failure: changedVerdict(changedFiles(dir)), tail: "" });
+      },
+    );
+  });
+}
+
+/** The copies a run uses at once: the families of a shard run one family at a time on each copy. */
+export const COPIES = 2;
+
+/** What the scheduler needs of the copies: how one is made, how a family runs in it, how it is restored and removed. */
+export interface CopyOps {
+  readonly make: () => string;
+  readonly run: (family: Family, dir: string) => Promise<FamilyOutcome>;
+  readonly restore: (dir: string) => void;
+  readonly remove: (dir: string) => void;
+}
+
+/** The report of one family: its failure (undefined when it passed), its run time in seconds and the tail of its output. */
+export interface FamilyReport {
+  readonly family: Family;
+  readonly failure: string | undefined;
+  readonly seconds: number;
+  readonly tail: string;
+}
+
+/**
+ * Runs `families` on `copies` copies at once. Each copy takes the next family of the table when it is free, runs it and is
+ * restored to its baseline, so a copy runs one family at a time. A family that fails (or throws) does not stop the others.
+ * The reports come back in the order of the table. A copy that cannot be made or restored is an error of the run: the
+ * families are still run on the other copies, then the error is thrown. Every copy is removed once all of them are done.
+ */
+export async function runFamiliesInCopies(
+  families: readonly Family[],
+  copies: number,
+  ops: CopyOps,
+): Promise<FamilyReport[]> {
+  const reports = new Array<FamilyReport>(families.length);
+  const dirs: string[] = [];
+  const problems: unknown[] = [];
+  let next = 0;
+  const lane = async (): Promise<void> => {
+    let dir: string;
+    try {
+      dir = ops.make();
+    } catch (error) {
+      problems.push(error);
+      return;
+    }
+    dirs.push(dir);
+    while (next < families.length) {
+      const index = next;
+      next += 1;
+      const family = families[index] as Family;
+      const started = Date.now();
+      let outcome: FamilyOutcome;
+      try {
+        outcome = await ops.run(family, dir);
+      } catch (error) {
+        outcome = {
+          failure: deadVerdict(error instanceof Error ? error.message : String(error)),
+          tail: "",
+        };
+      }
+      try {
+        ops.restore(dir);
+      } catch (error) {
+        problems.push(error);
+        return;
+      }
+      reports[index] = {
+        family,
+        failure: outcome.failure,
+        seconds: (Date.now() - started) / 1000,
+        tail: outcome.tail,
+      };
+    }
+  };
+  try {
+    await Promise.all(Array.from({ length: Math.min(copies, families.length) }, lane));
+  } finally {
+    for (const dir of dirs) ops.remove(dir);
+  }
+  if (problems.length > 0) throw problems[0];
+  return reports;
+}
+
+async function main(argv: readonly string[]): Promise<number> {
   const known = FAMILIES.map((family) => family.id);
   const table = shardProblems(known, SHARDS);
   if (table.length > 0) {
@@ -262,24 +365,31 @@ function main(argv: readonly string[]): number {
   if (shard !== undefined) say(`shard ${shard}: ${selected.map((family) => family.id).join(", ")}`);
   for (const excluded of EXCLUDED) say(`excluded ${excluded.id}: ${excluded.reason}`);
 
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "golden-regen-selftest-"));
-  let failed = 0;
-  try {
-    makeCopy(dir);
-    for (const family of selected) {
-      const started = Date.now();
-      const failure = runFamily(family, dir);
-      restore(dir);
-      const seconds = ((Date.now() - started) / 1000).toFixed(1);
-      if (failure === undefined) {
-        say(`${family.id} ok (${seconds}s)`);
-      } else {
-        failed += 1;
-        complain(`FAIL ${family.id}: ${failure} (${seconds}s)`);
+  const reports = await runFamiliesInCopies(selected, COPIES, {
+    make: () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "golden-regen-selftest-"));
+      try {
+        makeCopy(dir);
+      } catch (error) {
+        fs.rmSync(dir, { recursive: true, force: true });
+        throw error;
       }
+      return dir;
+    },
+    run: runFamily,
+    restore,
+    remove: (dir) => fs.rmSync(dir, { recursive: true, force: true }),
+  });
+  let failed = 0;
+  for (const report of reports) {
+    const seconds = report.seconds.toFixed(1);
+    if (report.failure === undefined) {
+      say(`${report.family.id} ok (${seconds}s)`);
+      continue;
     }
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    failed += 1;
+    if (report.tail !== "") process.stderr.write(`${report.tail}\n`);
+    complain(`FAIL ${report.family.id}: ${report.failure} (${seconds}s)`);
   }
   say(
     failed === 0
@@ -292,4 +402,14 @@ function main(argv: readonly string[]): number {
 // Guarded, so that a test can import SHARDS and shardProblems without running the selftest.
 const invokedDirectly =
   process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (invokedDirectly) process.exitCode = main(process.argv.slice(2));
+if (invokedDirectly) {
+  main(process.argv.slice(2)).then(
+    (code) => {
+      process.exitCode = code;
+    },
+    (error: unknown) => {
+      complain(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
+    },
+  );
+}
