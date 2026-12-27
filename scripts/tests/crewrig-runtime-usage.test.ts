@@ -37,6 +37,7 @@ import {
   tokenFileOf,
   usageEnvironment,
 } from "./lib/runtime-rig.ts";
+import { refusalAnswer } from "./lib/family-thread.ts";
 import { DEFAULT_RECORDS, RAW, TASK_FORM, lines, usageWorld } from "./lib/usage-family-rig.ts";
 import { makeRecord } from "./lib/usage-storage-rig.ts";
 
@@ -49,12 +50,19 @@ before(() => requireIsolation(rigs));
 const SUBCOMMANDS = USAGE_SUBCOMMANDS.map((sub) => sub.name);
 
 describe("R2: the usage family refuses what its table does not hold, with exit 2, the accepted list and no write", () => {
-  /** Run a refusal and check what R2 and R4 say of every one: exit 2, the accepted list, nothing written, no program started. */
-  async function refused(args: readonly string[], accepted: RegExp): Promise<string> {
+  /**
+   * Run a refusal and check what R2 and R4 say of every one: exit 2, the accepted list, nothing written, no program started.
+   * The refusal runs in the warm thread unless `spawned` (one case of the table keeps its launcher process).
+   */
+  async function refused(
+    args: readonly string[],
+    accepted: RegExp,
+    spawned = false,
+  ): Promise<string> {
     const { world } = await shared();
     const before = digestsOf(world);
 
-    const run = await world.run(["usage", ...args]);
+    const run = await refusalAnswer(world, ["usage", ...args], { spawned });
 
     assert.equal(run.code, 2, `${args.join(" ")}: ${run.out}`);
     assert.equal(run.stdout, "", `${args.join(" ")}: standard output`);
@@ -68,7 +76,11 @@ describe("R2: the usage family refuses what its table does not hold, with exit 2
   const shared = (): ReturnType<typeof usageWorld> => (cached ??= usageWorld(rigs, servers));
 
   test("no subcommand, an unknown one and --org-dir name the accepted subcommands", async () => {
-    const message = await refused([], /a subcommand is required\. Accepted: query, price, task/);
+    const message = await refused(
+      [],
+      /a subcommand is required\. Accepted: query, price, task/,
+      true,
+    );
     for (const name of SUBCOMMANDS) assert.ok(message.includes(name), name);
     await refused(["nope"], /unknown subcommand\. Accepted: query/);
     await refused(["task:set"], /unknown subcommand/);

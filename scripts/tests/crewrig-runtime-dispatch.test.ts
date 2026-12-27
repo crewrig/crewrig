@@ -11,6 +11,7 @@ import path from "node:path";
 import { before, describe, test } from "node:test";
 import { FAMILIES } from "../lib/crewrig-cli/runtime/families.ts";
 import { parseFamilyArguments } from "../lib/crewrig-cli/runtime/args.ts";
+import { refusalAnswer } from "./lib/family-thread.ts";
 import { trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import {
   LAUNCHER_READ_ONLY_ALLOWLIST,
@@ -66,11 +67,18 @@ before(async () => {
   await world.cache();
 });
 
-/** Run a refusal and check what R2 and R4 say of every one: exit 2, the accepted list, no output, nothing written. */
-async function refused(args: readonly string[], accepted: RegExp): Promise<string> {
+/**
+ * Run a refusal and check what R2 and R4 say of every one: exit 2, the accepted list, no output, nothing written. A family's
+ * refusal runs in the warm thread unless `spawned` (one case of each table keeps its launcher process).
+ */
+async function refused(
+  args: readonly string[],
+  accepted: RegExp,
+  spawned = false,
+): Promise<string> {
   const before = digestsOf(world);
 
-  const run = await world.run(args);
+  const run = await refusalAnswer(world, args, { spawned });
 
   assert.equal(run.code, 2, `${args.join(" ")}: ${run.out}`);
   assert.equal(run.stdout, "", `${args.join(" ")}: standard output`);
@@ -82,7 +90,7 @@ async function refused(args: readonly string[], accepted: RegExp): Promise<strin
 
 describe("R1, R2: the family refuses what its table does not hold, and writes nothing", () => {
   test("no subcommand: exit 2, every served subcommand listed", async () => {
-    const message = await refused(["mempalace"], /subcommand is required/);
+    const message = await refused(["mempalace"], /subcommand is required/, true);
 
     for (const name of SUBCOMMANDS)
       assert.ok(message.includes(name), `${name} missing from: ${message}`);
@@ -509,7 +517,7 @@ describe("R1, R2: the history and machine families refuse what their tables do n
       ["history"],
       /crewrig history: a subcommand is required\. Accepted: import, prune\./,
     );
-    await refused(["history", "nope"], /unknown subcommand\. Accepted: import, prune\./);
+    await refused(["history", "nope"], /unknown subcommand\. Accepted: import, prune\./, true);
     await refused(["history", "prune", "--org-dir", "."], /--org-dir is not accepted/);
     await refused(
       ["machine"],
@@ -519,7 +527,7 @@ describe("R1, R2: the history and machine families refuse what their tables do n
       ["machine", "nope"],
       /unknown subcommand\. Accepted: playwright-mcp, doctor-shell\./,
     );
-    await refused(["machine", "doctor-shell", "--org-dir=."], /--org-dir is not accepted/);
+    await refused(["machine", "doctor-shell", "--org-dir=."], /--org-dir is not accepted/, true);
   });
 
   test("history import: a missing, an unknown and a differently spelt <cli> are refused with the four accepted", async () => {
@@ -742,7 +750,8 @@ describe("R1, R2, R9: the extension family (internal) refuses what its table doe
   ];
 
   test("each refusal of the table exits 2 with its message, prints nothing on standard output and writes nothing", async () => {
-    for (const [args, message] of REFUSED) await refused(args, message);
+    for (const [index, [args, message]] of REFUSED.entries())
+      await refused(args, message, index === 0);
   });
 
   test("the accepted forms parse: one or more names or all, then distinct --cli values, and list alone", () => {

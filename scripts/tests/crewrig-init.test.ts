@@ -43,17 +43,20 @@ function echoes(out: string, value: string): boolean {
   return out.replace(/https:\/\/<host>\S*/g, "").includes(value);
 }
 
-/** A refused run writes, changes and deletes nothing in the directory, nor under the home. */
+/**
+ * A refused run writes, changes and deletes nothing in the directory, nor under the home. A refusal runs in the warm thread
+ * unless it has an environment of its own or is `spawned`, which keeps the real process (one per exit code, see below).
+ */
 async function assertRefusal(
   rig: Rig,
   dir: string,
   args: readonly string[],
   expected: number,
-  options: { env?: Record<string, string | undefined> } = {},
+  options: { env?: Record<string, string | undefined>; spawned?: boolean } = {},
 ): Promise<RunResult> {
   const before = snapshot(rig.root);
 
-  const run = await runInit(rig, dir, args, options);
+  const run = await runInit(rig, dir, args, { ...options, thread: true });
 
   assert.equal(run.code, expected, run.out);
   assert.deepEqual(snapshot(rig.root), before, "nothing is written, changed or deleted");
@@ -133,7 +136,7 @@ describe("R14: the two refusals exit 1 and write nothing", () => {
     const dir = templateOnlyDir(rig);
     fs.writeFileSync(path.join(dir, "crewrig.config.toml"), "# mine\n");
 
-    const run = await assertRefusal(rig, dir, ["--feedback-repo", FEEDBACK], 1);
+    const run = await assertRefusal(rig, dir, ["--feedback-repo", FEEDBACK], 1, { spawned: true });
 
     assert.match(run.out, /crewrig\.config\.toml/);
     assert.match(run.out, /runs once/);
@@ -210,7 +213,7 @@ describe("R14: the two refusals exit 1 and write nothing", () => {
     const dir = templateOnlyDir(rig);
     fs.writeFileSync(path.join(dir, "crewrig.config.toml"), "# mine\n");
 
-    await assertRefusal(rig, dir, ["--bogus"], 2);
+    await assertRefusal(rig, dir, ["--bogus"], 2, { spawned: true });
   });
 });
 
