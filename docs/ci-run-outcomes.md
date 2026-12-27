@@ -54,9 +54,12 @@ The rules apply in this order; the first one that matches decides the class.
 | 6 | `cancelled-other` | Any other `cancelled` run, such as a manual cancellation. |
 | 7 | `unknown` | Any other conclusion, such as `skipped` or `action_required`. Counted apart, in no rate. |
 
-A failing step of a `continue-on-error` job still makes a run `failed`. A
-`superseded` run is recognised only from runs inside the read window: a newer
-run created after `--until` is not read, so the run stays `cancelled-other`.
+A failing step of a `continue-on-error` job still makes a run `failed`. On
+`build.yml`, `ci-result` fails on the cancelled jobs it needs, so a cancelled run
+that reads as not replaced is `failed` when `ci-result` ran, a manual
+cancellation included. A `superseded` run is recognised only from runs inside the
+read window: a newer run created after `--until` is not read, so the run is not
+`superseded`, and reads `failed` or `cancelled-other` by the rules above.
 
 **Runner-minutes** of a run are the sum, over its jobs that have both a start
 and an end, of the job duration in minutes, two decimals. A job with a start

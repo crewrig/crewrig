@@ -653,6 +653,26 @@ if (endpoint.startsWith("search/issues?")) {
     assert.match(res.summary, /^\| queue \| 3 \| 0 \| 20m00 \| 20m00 \| 13m00 \| yes \|$/m);
   });
 
+  it("reads the 7 days up to now when no window is given", () => {
+    const nowBefore = Date.now();
+    const res = cli({ runs: [], jobs: {} }, ["--slo-report"]);
+    const nowAfter = Date.now();
+    assert.equal(res.status, 0, res.stderr);
+    const listing = res.calls.find((c) => c.includes("/actions/workflows/build.yml/runs?"));
+    assert.ok(listing, "the run listing of build.yml was not requested");
+    const created = new URL(`https://x/${listing}`).searchParams.get("created") ?? "";
+    const [since, until, extra] = created.split("..");
+    assert.ok(
+      since !== undefined && until !== undefined && extra === undefined,
+      `created=${created}`,
+    );
+    assert.ok(
+      Date.parse(until) >= nowBefore - 1000 && Date.parse(until) <= nowAfter,
+      `the span ends at ${until}, not at now`,
+    );
+    assert.equal(Date.parse(until) - Date.parse(since), 7 * 86_400_000, `created=${created}`);
+  });
+
   it("exits 1 with the output marked incomplete when the run listing stays failing", () => {
     const res = cli({ runs: [], jobs: {}, listingStatus: 502 }, ["--slo-report", ...window]);
     assert.equal(res.status, 1);

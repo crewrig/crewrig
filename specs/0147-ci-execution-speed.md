@@ -576,8 +576,8 @@ Alternatives considered:
   projection of the committed graph, so a pull request that adds a job would not
   move it before the next weekly refresh; it carries slot contention; and the
   draft and ready worst-case sets are never observed on a real run. Not adopted
-  as the budget model; the weekly measurement that would have run it was decided
-  against by the owner on 2026-12-21, so it is not planned.
+  as the budget model. Requirement 48 reports the measured p90 per tier each
+  week (owner decision of 2026-12-27), and no budget check reads it.
 - **Monte Carlo or bootstrap.** Best calibrated (a mean gap of 2.5 % to the
   replay p90, against 4.0 % for the old model and 4.9 % for the chosen one), but
   the file holds p50, p90, `n` and run ids, not samples, so it needs a schema

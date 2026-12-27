@@ -162,3 +162,4 @@ Issue #2466, [spec 0147](../../specs/0147-ci-execution-speed.md) 4.1.0 (R47). De
 Issue #2642, [spec 0147](../../specs/0147-ci-execution-speed.md) 4.2.0 (R1, R48). Decisions 1 to 12 keep their text; where they differ, this amendment is the current reading.
 
 - **Decision 9, measurement.** The weekly durations job reports the p50 and p90 of each tier and the runner-minutes per merged pull request. A breach prints a warning and fails nothing. The alert of #2425 stays not planned.
+- **Decision 11, weekly job.** The weekly job computes the measured p90 per tier over 7 days again. A breached SLO or per-merged-PR budget opens and updates no issue.
