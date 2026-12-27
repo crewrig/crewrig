@@ -313,6 +313,7 @@ capabilities:
       - "scripts/lib/worktree-claim/launch-windows.ts" # gap
       - "scripts/lib/worktree-claim/types.ts" # gap
       - "scripts/tests/lib/production-ports.ts" # gap
+      - "scripts/tests/lib/session-check-hooks-kit.ts" # gap
     portability: portable
     requires:
       runtime: node@24

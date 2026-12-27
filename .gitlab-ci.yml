@@ -443,6 +443,8 @@ extension-render:
         - "scripts/lib/yq-accessors/load.ts"
         - "scripts/lib/yq-accessors/render.ts"
         - "scripts/tests/lib/build-fixture-tree.ts"
+        - "scripts/tests/lib/create-extension-combinations-suite.ts"
+        - "scripts/tests/lib/create-extension-mask-halves.ts"
         - "scripts/tests/lib/create-extension-sandbox.ts"
         - "scripts/tests/lib/golden-normalize.ts"
         - "scripts/tests/lib/tar-reader.ts"
@@ -1027,9 +1029,6 @@ ci-push-unfiltered:
         - "scripts/tests/crewrig-author-dispatch.test.ts"
         - "scripts/tests/crewrig-usage-price-org.test.ts"
         - "package-lock.json"
-        - "scripts/tests/crewrig-author-check.test.ts"
-        - "scripts/tests/crewrig-author-evals.test.ts"
-        - "scripts/tests/crewrig-author-promote.test.ts"
         - "scripts/tests/crewrig-author-skill.test.ts"
         - "scripts/tests/crewrig-feedback-routing.test.ts"
         - "scripts/tests/crewrig-launcher-floor.test.ts"
@@ -1872,6 +1871,7 @@ mempalace-session-check:
         - "scripts/lib/worktree-claim/launch-windows.ts"
         - "scripts/lib/worktree-claim/types.ts"
         - "scripts/tests/lib/production-ports.ts"
+        - "scripts/tests/lib/session-check-hooks-kit.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 derive-spec-status:

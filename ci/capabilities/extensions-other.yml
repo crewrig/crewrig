@@ -119,6 +119,8 @@ capabilities:
       - "scripts/lib/yq-accessors/load.ts" # gap
       - "scripts/lib/yq-accessors/render.ts" # gap
       - "scripts/tests/lib/build-fixture-tree.ts" # gap
+      - "scripts/tests/lib/create-extension-combinations-suite.ts" # gap
+      - "scripts/tests/lib/create-extension-mask-halves.ts" # gap
       - "scripts/tests/lib/create-extension-sandbox.ts" # gap
       - "scripts/tests/lib/golden-normalize.ts" # gap
       - "scripts/tests/lib/tar-reader.ts" # gap
