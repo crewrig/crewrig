@@ -84,6 +84,9 @@ capabilities:
       - "scripts/build-components.ts" # gap
       - "scripts/ci-cache-guard.ts" # gap
       - "scripts/create-extension.ts" # gap
+      - "scripts/package-extension.ts" # gap
+      - "scripts/package-extensions.ts" # gap
+      - "scripts/worktree-claim.ts" # gap
       - "scripts/lib/component-resolve.ts" # gap
       - "scripts/lib/escape-control.ts" # gap
       - "scripts/lib/git-env.ts" # gap
@@ -115,6 +118,9 @@ capabilities:
       - "scripts/lib/yq-accessors/render.ts" # gap
       - "scripts/tests/lib/build-fixture-tree.ts" # gap
       - "scripts/tests/lib/create-extension-sandbox.ts" # gap
+      - "scripts/tests/lib/golden-normalize.ts" # gap
+      - "scripts/tests/lib/tar-reader.ts" # gap
+      - "scripts/tests/lib/worktree-fixtures.ts" # gap
       - "scripts/tests/lib/yaml-lib.ts" # gap
       - "hooks/*.ts" # gap
     portability: portable
