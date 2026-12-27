@@ -162,7 +162,14 @@ runs:
           exit 1
         fi
         work="$(mktemp -d)"
-        curl --fail --silent --show-error --location --retry 3 -o "${work}/yq" "https://github.com/mikefarah/yq/releases/download/v${YQ_VERSION}/yq_linux_amd64"
+        # A plain --retry ignores a 403, and GitHub refuses a download now and then: retry on every error.
+        # At most 6 attempts of 45 s each, no retry decided after 90 s: the step ends within about 140 s.
+        if ! curl --fail --silent --show-error --location --max-time 45 \
+          --retry 5 --retry-delay 5 --retry-all-errors --retry-max-time 90 \
+          -o "${work}/yq" "https://github.com/mikefarah/yq/releases/download/v${YQ_VERSION}/yq_linux_amd64"; then
+          echo "::error title=ci-job-yq::download of yq ${YQ_VERSION} failed after its retries" >&2
+          exit 1
+        fi
         actual="$(sha256sum "${work}/yq" | cut -d' ' -f1)"
         if [ "${actual}" != "${sum}" ]; then
           echo "::error title=ci-job-yq::checksum mismatch for yq ${YQ_VERSION}: expected ${sum}, got ${actual}" >&2

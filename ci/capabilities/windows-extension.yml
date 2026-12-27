@@ -4,9 +4,9 @@ capabilities:
   # Spec 0321 (ticket #2156), steps 9 and 11: the extension family suites on Windows, one after another: the four flow suites
   # (trees, install, list and end to end, the last through the launcher) and the staging and bundle suite. The flow suites
   # build their rig with crewrig-extension-rig.ts, whose stubs are one Node.js recorder behind a `.cmd` launcher on Windows,
-  # so they run here as on Linux; hermetic-env.ts stays POSIX only and no flow suite uses it. The launcher world of the
-  # end-to-end suite stages into the checkout's dist/vendor, which is why the task runs `--test-concurrency=1`
-  # (taskfiles/ci/windows.yml). Windows exercises the `.cmd` launch of the installers (allowSpaces, spec 0321 R11) and of the
+  # so they run here as on Linux; hermetic-env.ts stays POSIX only and no flow suite uses it. The task runs
+  # `--test-concurrency=1` because the default concurrency measured no faster for these short suites (#2641,
+  # taskfiles/ci/windows.yml). Windows exercises the `.cmd` launch of the installers (allowSpaces, spec 0321 R11) and of the
   # listing (list.ts) on the stubs of this job; the real assistants and their shims stay unproven (spec 0321 Risks). The suite
   # install-plugin-windows-space.test.ts (bug #2380) runs here too: it starts `.cmd` shims for the fork-mode Copilot CLI and
   # Antigravity CLI installers with a render path holding a space, and is skipped off Windows. A lane successor of

@@ -38,7 +38,7 @@ import {
   type ManifestEntry,
   type ShippedFile,
 } from "../../lib/framework-release/manifest.ts";
-import { stageJsYaml } from "../../lib/framework-release/vendor.ts";
+import { isTransientReplaceError, stageJsYaml } from "../../lib/framework-release/vendor.ts";
 import { REMOVE_OPTIONS } from "./build-fixture-tree.ts";
 import { buildTar, file, writeTgz } from "./hostile-tar.ts";
 import { DEFAULT_DAEMON_PORTS, drawPortOutside, PORT_DRAWS } from "./production-ports.ts";
@@ -117,20 +117,89 @@ export function writeVersionRoot(root: string, version: string): void {
   }
 }
 
-/**
- * `setup` refuses a version root without its built library tier (`dist/library`), the git-ignored output of
- * `node scripts/build-components.ts`, and `testManifestRecords` leaves an unbuilt `dist/` entry out of an archive
- * without a word. A fresh checkout (the CI jobs run none of the build) has none, so every archive builder whose
- * archive may run `setup` runs the build once first, which takes under a second.
- */
+/** The built library tier of this checkout (git-ignored `dist/library`), which every archive builder needs first. */
 export function ensureBuiltTier(): void {
-  if (fs.existsSync(path.join(REPO, "dist", "library", ".claude"))) return;
-  const run = spawnSync(
-    process.execPath,
-    [NO_TYPELESS_WARNING, path.join(REPO, "scripts", "build-components.ts")],
-    { cwd: REPO, encoding: "utf8" },
-  );
-  if (run.status !== 0) throw new Error(`build-components.ts failed: ${run.stdout}${run.stderr}`);
+  ensureTierAt(REPO, () => {
+    const run = spawnSync(
+      process.execPath,
+      [NO_TYPELESS_WARNING, path.join(REPO, "scripts", "build-components.ts"), "--tier", "library"],
+      { cwd: REPO, encoding: "utf8" },
+    );
+    if (run.status !== 0) throw new Error(`build-components.ts failed: ${run.stdout}${run.stderr}`);
+  });
+}
+
+/** The marker of the library tier: the id of the test run whose build produced it. Git-ignored, outside `dist/library`. */
+export const TIER_MARKER = "dist/library-tier.run";
+
+/**
+ * The id of the test run of this process: the runner's pid for a file that `node --test` runs, else the process's own pid.
+ * A later run whose runner gets the same pid would accept the tier of the earlier run (local checkouts only: a CI job starts
+ * without a dist/).
+ */
+export function testRunId(): number {
+  return process.env.NODE_TEST_CONTEXT !== undefined ? process.ppid : process.pid;
+}
+
+/**
+ * Makes `root` hold the library tier that `build` builds for the run `runId` (default: testRunId()): complete when the marker
+ * names `runId` and `dist/library/.claude` exists. An incomplete tier is built under the run's lock, created exclusively. A
+ * process that finds the lock held polls until the tier is complete or the lock is free, and fails past `waitMs`.
+ */
+export function ensureTierAt(
+  root: string,
+  build: () => void,
+  runId = testRunId(),
+  waitMs = 60_000,
+): void {
+  const marker = path.join(root, TIER_MARKER);
+  // Named after the run: a lock that a killed run left behind never blocks a later run.
+  const lock = path.join(root, "dist", `library-tier.${runId}.lock`);
+  const complete = (): boolean => {
+    try {
+      return (
+        fs.readFileSync(marker, "utf8") === String(runId) &&
+        fs.existsSync(path.join(root, "dist", "library", ".claude"))
+      );
+    } catch {
+      return false; // no marker, or one that Windows refuses to read while a peer replaces it
+    }
+  };
+  const deadline = Date.now() + waitMs;
+  fs.mkdirSync(path.dirname(lock), { recursive: true });
+  while (!complete()) {
+    if (createExclusive(lock)) {
+      try {
+        if (!complete()) {
+          fs.rmSync(marker, { force: true });
+          build();
+          fs.writeFileSync(marker, String(runId));
+        }
+      } finally {
+        fs.rmSync(lock, { force: true });
+      }
+      return;
+    }
+    if (Date.now() >= deadline) {
+      throw new Error(
+        `the library tier was not built within ${waitMs} ms while ${lock} was held; ` +
+          "if no build is running, delete that file and run the suite again",
+      );
+    }
+    Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 20);
+  }
+}
+
+/** Creates `file` exclusively: false when it exists, or while Windows refuses the name for a pending deletion. */
+function createExclusive(file: string): boolean {
+  try {
+    fs.closeSync(fs.openSync(file, "wx"));
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST" || isTransientReplaceError(error))
+      return false;
+    throw error;
+  }
 }
 
 // ---------------------------------------------------------------- temporary roots and environment
@@ -467,6 +536,7 @@ let cachedArchive: Archive | undefined;
  */
 export function manifestArchive(version = "1.0.0-test.1"): Archive {
   if (cachedArchive !== undefined && cachedArchive.version === version) return cachedArchive;
+  ensureBuiltTier();
   const dir = fs.realpathSync(
     fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-archive-")),
   );
