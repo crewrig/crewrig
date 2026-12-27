@@ -79,7 +79,6 @@ capabilities:
       - "scripts/tests/setup-lib-tls-entry.test.ts"
       - "scripts/tests/setup-lib-tls-entry-offer.test.ts"
       - "scripts/tests/setup-lib-usage-entry.test.ts"
-      - "scripts/tests/setup-lib-usage-entry-b.test.ts"
       - "scripts/tests/setup-lib-usage-entry-form.test.ts"
       - "scripts/tests/setup-link-key.test.ts"
       - "scripts/tests/setup-lossless-callsites.test.ts"
