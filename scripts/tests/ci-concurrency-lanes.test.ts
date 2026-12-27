@@ -614,6 +614,33 @@ const lanesText = Object.entries(real.lanes)
   .join(", ");
 
 /**
+ * The durations file of a mutant copy, with figures of its own: every job of the two lane callees at 1 s, then the p90s that
+ * the test names. The four mutation tests of the bounds below carry their own figures, so they do not read ci/ci-durations.json
+ * (the refresh of #2642 moves that file, and the tests stay the same).
+ */
+function ownDurations(
+  p90s: Readonly<Record<string, number>>,
+): [file: string, from: RegExp, to: string] {
+  const lanes: Record<string, string[][]> = {
+    modules: [...MODULES_CHAINS, ...MODULES_OLD_CHAINS],
+    governance: [...GOVERNANCE_CHAINS, ...GOVERNANCE_OLD_CHAINS],
+  };
+  const jobs: Record<string, { p50_s: number; p90_s: number }> = {};
+  for (const [callee, chains] of Object.entries(lanes))
+    for (const job of chains.flat()) {
+      const key = `${callee} / ${job}`;
+      jobs[key] = { p50_s: 1, p90_s: p90s[key] ?? 1 };
+    }
+  for (const key of Object.keys(p90s))
+    if (!(key in jobs)) throw new Error(`${key} is not a job of a lane`);
+  return [
+    "ci/ci-durations.json",
+    /^[\s\S]*$/,
+    `${JSON.stringify({ method: "own figures of the lane tests (#2641)", jobs }, null, 2)}\n`,
+  ];
+}
+
+/**
  * Analyse a copy of the tree in which each `from` anchor is replaced by its `to` text. A name starting with `ci/` is a path
  * from the tree root (the durations file); any other name is a workflow file.
  */
@@ -1078,11 +1105,20 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
   });
 
   it("the lanes of modules before issue #2510 are reported as deviating from R42 (and nothing else)", () => {
-    const m = analyseMutant(rewireLanes("_ci-modules.yml", MODULES_OLD_CHAINS));
+    const m = analyseMutant([
+      ...rewireLanes("_ci-modules.yml", MODULES_OLD_CHAINS),
+      ownDurations({
+        "modules / skill-scripts-ts": 75,
+        "modules / crewrig-launcher-ts": 420,
+        "modules / modules-units-a": 30,
+        "modules / node-24-0-floor": 30,
+        "modules / crewrig-launcher-ts-b": 487,
+      }),
+    ]);
     assert.deepEqual(m.defects, [], "the old layout is valid under R29");
     assert.deepEqual(m.modulesChains, formatChains(MODULES_OLD_CHAINS));
     assert.notDeepEqual(m.modulesChains, formatChains(MODULES_CHAINS), m.modulesChains.join("; "));
-    // The former M1 and M2 lanes sum to 495 s and 547 s of p90, both over the bound of R42.
+    // The two lanes of the fixture sum to 495 s and 547 s of p90, both over the bound of R42.
     for (const lane of [
       "skill-scripts-ts > crewrig-launcher-ts sums to 495 s",
       "modules-units-a > node-24-0-floor > crewrig-launcher-ts-b sums to 547 s",
@@ -1095,11 +1131,7 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
 
   it("a modules lane whose p90 sum exceeds 400 s fails R42, and the message names the lane, its sum and the remedies", () => {
     const m = analyseMutant([
-      [
-        "ci/ci-durations.json",
-        '"modules / model-ci-tooling-ts": {\n      "p50_s": 74,\n      "p90_s": 85,',
-        '"modules / model-ci-tooling-ts": {\n      "p50_s": 74,\n      "p90_s": 110,',
-      ],
+      ownDurations({ "modules / crewrig-launcher-ts": 297, "modules / model-ci-tooling-ts": 110 }),
     ]);
     assert.deepEqual(m.modulesChains, formatChains(MODULES_CHAINS), "the chains are unchanged");
     assert.ok(
@@ -1115,7 +1147,16 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
   });
 
   it("the lanes of governance before issue #2517 are reported as deviating from R43 (and nothing else)", () => {
-    const m = analyseMutant(rewireLanes("_ci-governance.yml", GOVERNANCE_OLD_CHAINS));
+    const m = analyseMutant([
+      ...rewireLanes("_ci-governance.yml", GOVERNANCE_OLD_CHAINS),
+      ownDurations({
+        "governance / governance-installs": 60,
+        "governance / ci-parity": 60,
+        "governance / taskfile-tree": 60,
+        "governance / taskfile-commands": 80,
+        "governance / check-skill-versions": 79,
+      }),
+    ]);
     assert.deepEqual(m.defects, [], "the old layout is valid under R29");
     assert.deepEqual(m.governanceChains, formatChains(GOVERNANCE_OLD_CHAINS));
     assert.notDeepEqual(
@@ -1123,7 +1164,7 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
       formatChains(GOVERNANCE_CHAINS),
       m.governanceChains.join("; "),
     );
-    // The former G1 lane sums to 339 s of p90, over the bound of R43; the other three were at most 255 s.
+    // The five jobs of the old G1 lane sum to 339 s of p90 in the fixture, over the bound of R43; the other lanes are at most 5 s.
     const lane =
       "governance-installs > ci-parity > taskfile-tree > taskfile-commands > check-skill-versions sums to 339 s";
     assert.ok(
@@ -1134,11 +1175,13 @@ describe("the rules fail a mutated copy of the tree (mkdtemp fixtures, spec 0287
 
   it("a governance lane whose p90 sum exceeds 300 s fails R43, and the message names the lane, its sum and the remedies", () => {
     const m = analyseMutant([
-      [
-        "ci/ci-durations.json",
-        '"governance / ci-parity": {\n      "p50_s": 81,\n      "p90_s": 97,',
-        '"governance / ci-parity": {\n      "p50_s": 81,\n      "p90_s": 126,',
-      ],
+      ownDurations({
+        "governance / ci-parity": 126,
+        "governance / usage-checks": 50,
+        "governance / host-safety": 60,
+        "governance / changeset-coverage-test": 50,
+        "governance / grep-anti-patterns": 18,
+      }),
     ]);
     assert.deepEqual(
       m.governanceChains,
