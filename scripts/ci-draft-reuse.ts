@@ -8,8 +8,9 @@
 // refused (the step is continue-on-error: the draft run stays green and only a later reuse is forgone).
 // The lookup reads TIER, HEAD_SHA, SELECTED, PR_NUMBER, BASE_REF, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_TOKEN,
 // GITHUB_API_URL, GITHUB_OUTPUT and GITHUB_STEP_SUMMARY. It refuses before any request when its tier is not ready, when
-// `selected` is empty, `all` or names skill-evals-attestation, when a changed file is under specs/ or the changed files
-// cannot be read, and when PR_NUMBER or BASE_REF is malformed (R40 items 12, 13, 18 and 19). Otherwise it lists the
+// `selected` is empty or `all`, when the changed files cannot be read, and when PR_NUMBER or BASE_REF is malformed (R40
+// items 12, 13 and 18). The changed files and the selection do not decide: a reused ready run runs the delta of spec
+// 0329 R39 (lint-specs, check-spec-id-reserved, skill-evals-attestation) whatever they are. Otherwise it lists the
 // newest runs of build.yml for this head SHA (one page), and keeps the runs of this repository, this workflow file, this
 // head and this pull request: GitHub lists the run in pull_requests[] with this number and this base. For at most
 // EXAMINED of them, in listing order, it binds the run to its tree through what GitHub wrote, not through the run's own
@@ -57,7 +58,6 @@ const WORKFLOW_FILE = "build.yml";
 const WORKFLOW_PATH = `.github/workflows/${WORKFLOW_FILE}`;
 const ANCHOR_JOB = "pr-scope";
 const EVIDENCE_STEP = "ci-draft-evidence";
-const DRAFT_RELAXED_ID = "skill-evals-attestation";
 const REPO_GRAMMAR = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 const PR_NUMBER_GRAMMAR = /^[1-9][0-9]*$/;
 const BASE_REF_GRAMMAR = /^[A-Za-z0-9._/-]+$/;
@@ -167,18 +167,14 @@ function idOf(v: unknown): number | undefined {
   return typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : undefined;
 }
 
-/** The refusals decided before any request (R40 items 12, 13, 18, 19, and an unusable input). Undefined: none. */
+/** The refusals decided before any request (R40 items 12, 13 and 18, and an unusable input). Undefined: none. */
 function refusal(input: DecideInput): string | undefined {
   const { self, changed } = input;
   if (self.tier !== "ready") return `this run is tier '${self.tier}', not ready (R40 item 12)`;
   if (self.selected === "" || self.selected === "all")
     return `selected is '${self.selected}' (R40 item 13)`;
   if (!SELECTED_GRAMMAR.test(self.selected)) return "selected is not the selection grammar of R28";
-  if (self.selected.includes(`,${DRAFT_RELAXED_ID},`))
-    return `selected names ${DRAFT_RELAXED_ID}, a draft-relaxed check (R40 item 19)`;
   if (changed === null) return "the changed files are unreadable (R40 item 18)";
-  if (changed.some((p) => p.startsWith("specs/")))
-    return "a changed file is under specs/, where the draft relaxes lint-specs (R40 item 18)";
   if (self.tree === null || !SHA_GRAMMAR.test(self.tree)) return "the tree of HEAD is unreadable";
   if (!SHA_GRAMMAR.test(self.headSha)) return "the head SHA is not a 40 to 64 hexadecimal SHA";
   if (!REPO_GRAMMAR.test(self.repo)) return "GITHUB_REPOSITORY is not owner/name";
@@ -449,7 +445,7 @@ async function lookup(env: NodeJS.ProcessEnv, deps: Deps): Promise<Decision> {
 
 function summaryText(decision: Decision): string {
   if (decision.reuse)
-    return `### Draft reuse\n\nReused: draft run \`${decision.runId}\` built the merge commit of this pull request, whose tree is \`${decision.tree}\`, with the same selection (spec 0287 R38: the commit is the one GitHub recorded for the run, and its tree is this tree). The jobs of R39 are skipped, and ci-result cites the run.\n`;
+    return `### Draft reuse\n\nReused: draft run \`${decision.runId}\` built the merge commit of this pull request, whose tree is \`${decision.tree}\`, with the same selection (spec 0287 R38: the commit is the one GitHub recorded for the run, and its tree is this tree). The jobs that spec 0287 R39 skips are skipped, and the delta of spec 0329 R39 (\`lint-specs\`, \`check-spec-id-reserved\`, \`skill-evals-attestation\`) runs in this run; ci-result cites the run.\n`;
   return `### Draft reuse\n\nNot reused: ${decision.reason}. Every job of the ready set runs (spec 0287 R40).\n`;
 }
 

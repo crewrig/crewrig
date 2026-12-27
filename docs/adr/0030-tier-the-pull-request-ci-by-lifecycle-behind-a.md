@@ -163,3 +163,14 @@ Issue #2642, [spec 0147](../../specs/0147-ci-execution-speed.md) 4.2.0 (R1, R48)
 
 - **Decision 9, measurement.** The weekly durations job reports the p50 and p90 of each tier and the runner-minutes per merged pull request. A breach prints a warning and fails nothing. The alert of #2425 stays not planned.
 - **Decision 11, weekly job.** The weekly job computes the measured p90 per tier over 7 days again. A breached SLO or per-merged-PR budget opens and updates no issue.
+
+## Amendment (2026-12-27, #2639): a reused ready run runs the draft-relaxed checks itself
+
+Issue #2639, [spec 0329](../../specs/0329-draft-evidence-and-reuse.md) 2.0.0 (R38 to R40). Decisions 1 to 12 keep their text; where they differ, this amendment is the current reading. It replaces the two refusals of the amendment of 2026-12-20.
+
+- **Decision 1, the refusals.** A changed file under `specs/` and a selection that names `skill-evals-attestation` no longer refuse the reuse. They were 112 of the 129 lookups between 2026-12-21 and 2026-12-27, and only 10 reused. An unreadable list of changed files still refuses, as does every other doubtful case.
+- **Decision 1, the delta.** Every reused ready run runs three checks itself: `lint-specs` (in `governance / checks`), `check-spec-id-reserved` and `skill-evals-attestation`. The callers `governance` and `integration` run with a constant reduced selection instead of being skipped, so these are the same jobs as in the full set. No job, lane or job name is added.
+- **Why the delta is constant.** A delta that depends on the change needs an output of the pull request's own code to say what is due, and an error there accepts a relaxed result. A constant removes that input for about 76 s of runner time per reused run.
+- **Why a third check.** `check-spec-id-reserved` does not read the draft flag, but it reads the reservation refs of the remote, passes when it cannot read them, and never runs in the merge queue. The refusal on `specs/` made it run again at `ready`; the delta keeps that.
+- **The verdict.** `ci-result` reads the result of each delta job, which the callee exports from the `jobs` context of GitHub. Failed, cancelled, skipped or absent is red. It also refuses any `reuse` value outside its closed set.
+- **Accepted.** A pull request that changes `specs/` or `artifacts/` no longer samples its Linux jobs a second time at `ready`. The merge queue runs them on the merge result.

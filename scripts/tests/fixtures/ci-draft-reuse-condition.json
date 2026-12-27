@@ -307,44 +307,44 @@
       "pattern": "pull_request.draft",
       "job": "checks",
       "step": "lint-specs",
-      "category": "item-18",
-      "reason": "lint-specs relaxes on a draft (spec 0168 R9-R11); the lookup refuses a changed file under specs/ (R40 item 18)"
+      "category": "delta",
+      "reason": "lint-specs relaxes on a draft (spec 0168 R9-R11); a reused ready run runs checks again (the delta of spec 0329 R39)"
     },
     {
       "file": ".github/workflows/_ci-governance.yml",
       "pattern": "CREWRIG_PR_DRAFT",
       "job": "checks",
       "step": "lint-specs",
-      "category": "item-18",
-      "reason": "lint-specs relaxes on a draft (spec 0168 R9-R11); the lookup refuses a changed file under specs/ (R40 item 18)"
+      "category": "delta",
+      "reason": "lint-specs relaxes on a draft (spec 0168 R9-R11); a reused ready run runs checks again (the delta of spec 0329 R39)"
     },
     {
       "file": ".github/workflows/_ci-integration.yml",
       "pattern": "pull_request.draft",
       "job": "skill-evals-attestation",
       "site": "env.CREWRIG_PR_DRAFT",
-      "category": "item-19",
-      "reason": "skill-evals-attestation tolerates a stale attestation on a draft; the lookup refuses a selection that names it (R40 item 19)"
+      "category": "delta",
+      "reason": "skill-evals-attestation tolerates a stale attestation on a draft; a reused ready run runs it again (the delta of spec 0329 R39)"
     },
     {
       "file": ".github/workflows/_ci-integration.yml",
       "pattern": "CREWRIG_PR_DRAFT",
       "job": "skill-evals-attestation",
       "site": "env.CREWRIG_PR_DRAFT",
-      "category": "item-19",
-      "reason": "skill-evals-attestation tolerates a stale attestation on a draft; the lookup refuses a selection that names it (R40 item 19)"
+      "category": "delta",
+      "reason": "skill-evals-attestation tolerates a stale attestation on a draft; a reused ready run runs it again (the delta of spec 0329 R39)"
     },
     {
       "file": "scripts/lib/spec-linter.js",
       "pattern": "CREWRIG_PR_DRAFT",
-      "category": "item-18",
-      "reason": "the reader of lint-specs: a draft relaxes it (spec 0168); the lookup refuses a changed file under specs/ (R40 item 18)"
+      "category": "delta",
+      "reason": "the reader of lint-specs: a draft relaxes it (spec 0168); the delta of spec 0329 R39 runs lint-specs again"
     },
     {
       "file": "scripts/lib/skill-evals/attest-cli.ts",
       "pattern": "CREWRIG_PR_DRAFT",
-      "category": "item-19",
-      "reason": "the reader of skill-evals-attestation: a draft makes a stale attestation non-blocking; the lookup refuses a selection that names it (R40 item 19)"
+      "category": "delta",
+      "reason": "the reader of skill-evals-attestation: a draft makes a stale attestation non-blocking; the delta of spec 0329 R39 runs it again"
     },
     {
       "file": "scripts/ci-pre-push.ts",
@@ -418,9 +418,9 @@
       "file": ".github/workflows/build.yml",
       "pattern": "needs.pr-scope.outputs.tier",
       "job": "governance",
-      "site": "if:reuse-operand",
+      "site": "with.selected",
       "category": "reuse-operand",
-      "reason": "the R39 reuse operand skips the caller at ready only, when pr-scope accepted a draft run, and never relaxes it at draft"
+      "reason": "the delta selection of spec 0329 R39: it reads the tier only to reduce the caller to the delta on a reused ready run"
     },
     {
       "file": ".github/workflows/build.yml",
@@ -434,9 +434,9 @@
       "file": ".github/workflows/build.yml",
       "pattern": "needs.pr-scope.outputs.tier",
       "job": "integration",
-      "site": "if:reuse-operand",
+      "site": "with.selected",
       "category": "reuse-operand",
-      "reason": "the R39 reuse operand skips the caller at ready only, when pr-scope accepted a draft run, and never relaxes it at draft"
+      "reason": "the delta selection of spec 0329 R39: it reads the tier only to reduce the caller to the delta on a reused ready run"
     }
   ]
 }
