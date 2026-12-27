@@ -11,25 +11,29 @@
 //   1. finds the open release PR (head `<owner>:<head>`, base `<base>`);
 //   2. with pending releases: updates its title and body, or opens it; with
 //      none: closes a stale one (its releases were published or withdrawn);
-//   3. dispatches the checks workflow (default build.yml) on the head branch.
-//      Events created with GITHUB_TOKEN start no workflow run — neither the
-//      branch push nor the PR it opens — except `workflow_dispatch`, so this
-//      explicit dispatch is what attaches `ratchet` and `lint-typescript` to
-//      the release PR's head commit. Both are plain job ids of build.yml, so
-//      their check-run names are exactly the ruleset's required contexts.
+//   3. once the release PR is open (updated or just opened), dispatches the
+//      checks workflow (default build.yml) on the head branch. Events created
+//      with GITHUB_TOKEN start no workflow run — neither the branch push nor
+//      the PR it opens — except `workflow_dispatch`, so this explicit dispatch
+//      is what attaches `ratchet` and `lint-typescript` to the release PR's
+//      head commit. Both are plain job ids of build.yml, so their check-run
+//      names are exactly the ruleset's required contexts.
 //
 // Opening a PR with GITHUB_TOKEN needs the repository (and organisation)
 // setting "Allow GitHub Actions to create and approve pull requests". When it
-// is off, the create call answers 403: the branch is still pushed and checked,
-// and this module prints `RELEASE-PR-MANUAL <compare-url>` plus a workflow
-// warning, so a maintainer opens the PR in one click. It is never an error:
-// once the PR exists, every later run updates it.
+// is off, the create call answers 403: the branch is still pushed, no checks
+// are dispatched (there is no PR to attach them to), and this module prints
+// `RELEASE-PR-MANUAL <compare-url>` plus a workflow warning, so a maintainer
+// opens the PR in one click; a PR opened by a person gets its checks from its
+// own pull_request run. It is never an error: once the PR exists, every later
+// run updates it and dispatches the checks.
 //
 // Output lines (stdout):
 //   RELEASE-PR opened #<n> <url> | RELEASE-PR updated #<n> <url>
 //   RELEASE-PR closed #<n> | RELEASE-PR none
 //   RELEASE-PR-MANUAL <compare-url>
 //   RELEASE-PR-CHECKS dispatched <workflow> ref=<head>
+//   RELEASE-PR-CHECKS skipped: no release pull request is open
 //
 // Environment: GITHUB_TOKEN (or GH_TOKEN), GITHUB_REPOSITORY, and optionally
 // GITHUB_API_URL, GITHUB_SERVER_URL, GITHUB_STEP_SUMMARY,
@@ -170,6 +174,8 @@ export async function syncReleasePr(opts: SyncOptions, io: SyncIo): Promise<void
       io.summary(
         `### Release PR\n\nThe release branch \`${head}\` is ready (${entries.map((e) => `\`${e.tag}\``).join(", ")}), but GITHUB_TOKEN may not open pull requests in this repository. [Open the release PR](${url}).\n`,
       );
+      io.out("RELEASE-PR-CHECKS skipped: no release pull request is open");
+      return;
     } else {
       expect(created, [201], "opening the release PR");
       const pr = asPullRequest(created.body);

@@ -12,8 +12,9 @@ on:
 # `main`. A push to `main` publishes every release a merged release PR
 # committed (tag + GitHub release), then commits the still-pending releases to
 # the `release-pr/main` branch and opens or updates the release PR. Events made
-# with GITHUB_TOKEN start no workflow run, so the driver dispatches build.yml
-# on that branch to attach the required checks (hence `actions: write`).
+# with GITHUB_TOKEN start no workflow run, so while a release PR is open the
+# driver dispatches build.yml on that branch to attach the required checks
+# (hence `actions: write`).
 #
 # contents: push the release branch and tags, create releases;
 # pull-requests: open/update/close the release PR; issues: the GitHub
