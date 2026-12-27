@@ -1,5 +1,5 @@
 // ci-draft-reuse.ts: the draft evidence and the lookup of a reusable draft result of .github/workflows/build.yml (spec
-// 0287 R38 and R40, issue #2492). A sibling of ci-push-dedupe.ts.
+// 0329 R38 and 0329 R40, issue #2492). A sibling of ci-push-dedupe.ts.
 //
 // Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-draft-reuse.ts --evidence   (the draft run)
 //        node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-draft-reuse.ts               (the ready run)
@@ -9,7 +9,7 @@
 // The lookup reads TIER, HEAD_SHA, SELECTED, PR_NUMBER, BASE_REF, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_TOKEN,
 // GITHUB_API_URL, GITHUB_OUTPUT and GITHUB_STEP_SUMMARY. It refuses before any request when its tier is not ready, when
 // `selected` is empty or `all`, when the changed files cannot be read, when the base commit cannot be read, and when
-// PR_NUMBER or BASE_REF is malformed (R40 items 12, 13, 18 and 20). The changed files and the selection do not decide:
+// PR_NUMBER or BASE_REF is malformed (0329 R40 items 12, 13, 18 and 20). The changed files and the selection do not decide:
 // a reused ready run runs the delta of spec 0329 R39 (lint-specs, check-spec-id-reserved, skill-evals-attestation)
 // whatever they are. Otherwise it lists the
 // newest runs of build.yml for this head SHA (one page), and keeps the runs of this repository, this workflow file, this
@@ -18,7 +18,7 @@
 // through the run's own
 // evidence: the merge commit is the one sha that referenced_workflows pins to refs/pull/<PR_NUMBER>/merge, and
 // GET git/commits/{sha} must give that commit the tree of this run and the parents this base commit (HEAD^1), then this
-// head SHA. Only then it reads the jobs (the anchor of R40 item
+// head SHA. Only then it reads the jobs (the anchor of 0329 R40 item
 // 16: the pr-scope job and its ci-draft-evidence step, both `success`) and the annotations of that job. It accepts the
 // first run whose one evidence annotation matches this head, this tree and this selection; the evidence is a consistency
 // check, the binding is the merge commit. Bounds: 3 s per request, 6 s for the whole lookup, at most 10 requests (one
@@ -41,16 +41,16 @@ import {
   type Evidence,
 } from "./lib/ci-draft-reuse/evidence.ts";
 
-/** The runs requested and examined: the newest page of this size only (R38; a match beyond it is a miss). */
+/** The runs requested and examined: the newest page of this size only (0329 R38; a match beyond it is a miss). */
 export const PER_PAGE = 10;
-/** The candidate runs whose jobs are read, at most (R38, R40 item 11). */
+/** The candidate runs whose jobs are read, at most (0329 R38, 0329 R40 item 11). */
 export const EXAMINED = 3;
-/** The jobs of one run and the annotations of one job, one page each (R38). */
+/** The jobs of one run and the annotations of one job, one page each (0329 R38). */
 export const JOBS_PER_PAGE = 100;
 export const ANNOTATIONS_PER_PAGE = 100;
-/** The timeout of one request (R38: at most 3 s). */
+/** The timeout of one request (0329 R38: at most 3 s). */
 export const REQUEST_MS = 3_000;
-/** The deadline of the whole lookup, the script included (R38: at most 10 s; PLAN v2 chose 6 s). */
+/** The deadline of the whole lookup, the script included (0329 R38: at most 10 s; PLAN v2 chose 6 s). */
 export const DEADLINE_MS = 6_000;
 /**
  * The requests per examined run: the merge commit (its tree and parents), the jobs (the anchor) and the annotations
@@ -148,22 +148,22 @@ export interface Deps {
   appendFile(path: string, text: string): void;
 }
 
-/** The listing of the newest runs of build.yml for this head SHA, one page (R38). */
+/** The listing of the newest runs of build.yml for this head SHA, one page (0329 R38). */
 export function listingUrl(self: Self): string {
   return `/repos/${self.repo}/actions/workflows/${WORKFLOW_FILE}/runs?event=pull_request&status=success&head_sha=${self.headSha}&per_page=${PER_PAGE}`;
 }
 
-/** The commit a candidate was merged into, as the API names it (R38: the merge commit GitHub recorded). */
+/** The commit a candidate was merged into, as the API names it (0329 R38: the merge commit GitHub recorded). */
 export function commitUrl(self: Self, sha: string): string {
   return `/repos/${self.repo}/git/commits/${sha}`;
 }
 
-/** The jobs of a run, the latest attempt, one page (R38). */
+/** The jobs of a run, the latest attempt, one page (0329 R38). */
 export function jobsUrl(self: Self, runId: number): string {
   return `/repos/${self.repo}/actions/runs/${runId}/jobs?filter=latest&per_page=${JOBS_PER_PAGE}`;
 }
 
-/** The annotations of a job, one page (R38). */
+/** The annotations of a job, one page (0329 R38). */
 export function annotationsUrl(self: Self, jobId: number): string {
   return `/repos/${self.repo}/check-runs/${jobId}/annotations?per_page=${ANNOTATIONS_PER_PAGE}`;
 }
@@ -177,17 +177,17 @@ function idOf(v: unknown): number | undefined {
   return typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : undefined;
 }
 
-/** The refusals decided before any request (R40 items 12, 13, 18 and 20, and an unusable input). Undefined: none. */
+/** The refusals decided before any request (0329 R40 items 12, 13, 18 and 20, and an unusable input). Undefined: none. */
 function refusal(input: DecideInput): string | undefined {
   const { self, changed } = input;
-  if (self.tier !== "ready") return `this run is tier '${self.tier}', not ready (R40 item 12)`;
+  if (self.tier !== "ready") return `this run is tier '${self.tier}', not ready (0329 R40 item 12)`;
   if (self.selected === "" || self.selected === "all")
-    return `selected is '${self.selected}' (R40 item 13)`;
+    return `selected is '${self.selected}' (0329 R40 item 13)`;
   if (!SELECTED_GRAMMAR.test(self.selected)) return "selected is not the selection grammar of R28";
-  if (changed === null) return "the changed files are unreadable (R40 item 18)";
+  if (changed === null) return "the changed files are unreadable (0329 R40 item 18)";
   if (self.tree === null || !SHA_GRAMMAR.test(self.tree)) return "the tree of HEAD is unreadable";
   if (self.base === null || !SHA_GRAMMAR.test(self.base))
-    return "the base commit is unreadable (R40 item 20)";
+    return "the base commit is unreadable (0329 R40 item 20)";
   if (!SHA_GRAMMAR.test(self.headSha)) return "the head SHA is not a 40 to 64 hexadecimal SHA";
   if (!REPO_GRAMMAR.test(self.repo)) return "GITHUB_REPOSITORY is not owner/name";
   if (!RUN_ID_GRAMMAR.test(self.runId)) return "GITHUB_RUN_ID is not a run id";
@@ -210,7 +210,7 @@ function workflowRuns(runs: unknown): unknown[] | undefined {
 
 /**
  * Whether GitHub lists the run in pull_requests[] under this pull request number and base branch. The list is filled
- * while the pull request is open: a run of a closed or merged pull request has it empty (observed, spec 0287 R38).
+ * while the pull request is open: a run of a closed or merged pull request has it empty (observed, spec 0329 R38).
  */
 function namesThisPullRequest(run: Record<string, unknown>, self: Self): boolean {
   const prs = run["pull_requests"];
@@ -222,7 +222,7 @@ function namesThisPullRequest(run: Record<string, unknown>, self: Self): boolean
   });
 }
 
-/** The runs of the listing that may be reused, in listing order (newest first): R38 and R40 items 1 to 3, 7 to 9, 15. */
+/** The runs of the listing that may be reused, in listing order (newest first): 0329 R38 and 0329 R40 items 1 to 3, 7 to 9, 15. */
 export function keptRuns(list: readonly unknown[], self: Self): KeptRun[] {
   const kept: KeptRun[] = [];
   for (const run of list) {
@@ -241,7 +241,7 @@ export function keptRuns(list: readonly unknown[], self: Self): KeptRun[] {
 }
 
 /**
- * The merge commit of a candidate, as GitHub recorded it (spec 0287 R38): the one sha that every entry of
+ * The merge commit of a candidate, as GitHub recorded it (spec 0329 R38): the one sha that every entry of
  * referenced_workflows pinned to refs/pull/<PR_NUMBER>/merge carries. An entry of that ref must name a workflow of this
  * repository and carry the same sha in its path. Undefined when there is no such entry, when the entries disagree, or
  * when one of them is malformed. The workflow files of the run are resolved at the commit the run was started on.
@@ -274,7 +274,7 @@ export function treeOfCommit(body: unknown, sha: string): string | undefined {
 
 /**
  * The parent SHAs of a commit answered by GET git/commits/{sha}, in order, when the answer names that commit and every
- * entry of `parents` carries a sha of SHA_GRAMMAR (R38). Undefined otherwise.
+ * entry of `parents` carries a sha of SHA_GRAMMAR (0329 R38). Undefined otherwise.
  */
 export function parentsOfCommit(body: unknown, sha: string): readonly string[] | undefined {
   if (!isRecord(body) || body["sha"] !== sha) return undefined;
@@ -291,7 +291,7 @@ export function parentsOfCommit(body: unknown, sha: string): readonly string[] |
 
 /**
  * The job id of the pr-scope job of a candidate, when that job and its ci-draft-evidence step both concluded success
- * in the `steps[]` of the jobs response (R38, R40 item 16). Undefined when either is absent, duplicated or not successful.
+ * in the `steps[]` of the jobs response (0329 R38, 0329 R40 item 16). Undefined when either is absent, duplicated or not successful.
  */
 export function anchorJobId(jobs: unknown): number | undefined {
   const listed = isRecord(jobs) ? jobs["jobs"] : undefined;
@@ -308,7 +308,7 @@ export function anchorJobId(jobs: unknown): number | undefined {
 }
 
 /**
- * The one evidence of a candidate's annotations (R38): exactly one annotation titled ci-draft-evidence whose message
+ * The one evidence of a candidate's annotations (0329 R38): exactly one annotation titled ci-draft-evidence whose message
  * parses. A full page is refused, since its end may be cut off. Undefined when none of this holds.
  */
 function evidenceOf(annotations: unknown): Evidence | undefined {
@@ -325,7 +325,7 @@ function evidenceOf(annotations: unknown): Evidence | undefined {
 }
 
 /**
- * The decision of this run, or the next request it needs (spec 0287 R38, R40). Pure: it reads only its input. The
+ * The decision of this run, or the next request it needs (spec 0329 R38, 0329 R40). Pure: it reads only its input. The
  * refusals come first, so an excluded run makes no request. Candidates are examined in listing order, at most
  * EXAMINED. A candidate is bound to this run before anything else is read: its merge commit, as GitHub recorded it, must
  * have this run's tree and the parents [base, head] of this run, in that order. A candidate that cannot be bound, read or
@@ -376,7 +376,9 @@ export function decide(input: DecideInput): Verdict {
       `no successful pull_request run of ${WORKFLOW_PATH} for this head SHA and this pull request, other than this run`,
     );
   if (kept.length > EXAMINED)
-    return miss(`no match among the ${EXAMINED} newest candidate runs, the examined bound (R38)`);
+    return miss(
+      `no match among the ${EXAMINED} newest candidate runs, the examined bound (0329 R38)`,
+    );
   return miss(
     `no candidate run has a merge commit of this tree, with one matching ${EVIDENCE_TITLE} annotation`,
   );
@@ -479,11 +481,11 @@ async function lookup(env: NodeJS.ProcessEnv, deps: Deps): Promise<Decision> {
 
 function summaryText(decision: Decision): string {
   if (decision.reuse)
-    return `### Draft reuse\n\nReused: draft run \`${decision.runId}\` built the merge commit of this pull request, whose tree is \`${decision.tree}\`, with the same base commit and selection (spec 0287 R38: the commit is the one GitHub recorded for the run, its tree is this tree and its parents are this base commit, then this head). The jobs that spec 0287 R39 skips are skipped, and the delta of spec 0329 R39 (\`lint-specs\`, \`check-spec-id-reserved\`, \`skill-evals-attestation\`) runs in this run; ci-result cites the run.\n`;
-  return `### Draft reuse\n\nNot reused: ${decision.reason}. Every job of the ready set runs (spec 0287 R40).\n`;
+    return `### Draft reuse\n\nReused: draft run \`${decision.runId}\` built the merge commit of this pull request, whose tree is \`${decision.tree}\`, with the same base commit and selection (spec 0329 R38: the commit is the one GitHub recorded for the run, its tree is this tree and its parents are this base commit, then this head). The jobs that spec 0329 R39 skips are skipped, and the delta of spec 0329 R39 (\`lint-specs\`, \`check-spec-id-reserved\`, \`skill-evals-attestation\`) runs in this run; ci-result cites the run.\n`;
+  return `### Draft reuse\n\nNot reused: ${decision.reason}. Every job of the ready set runs (spec 0329 R40).\n`;
 }
 
-/** The evidence of the draft run: one line on stdout, or a refusal on stderr with exit 1 (R38). */
+/** The evidence of the draft run: one line on stdout, or a refusal on stderr with exit 1 (0329 R38). */
 function evidenceMain(env: NodeJS.ProcessEnv, deps: Deps): number {
   try {
     const line = encodeEvidence({

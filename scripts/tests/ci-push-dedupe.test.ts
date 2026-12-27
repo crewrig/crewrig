@@ -491,7 +491,7 @@ function combinations(keys: readonly string[]): Record<string, string>[] {
 }
 /**
  * Whether a Linux caller runs: the evaluator reads `needs.<upstream>.result` and `cancelled()` from the context.
- * Spec 0287 R39 (issue #2492): the callers also need pr-scope, whose reuse operand reads its result and outputs. Here
+ * Spec 0329 R39 (issue #2492): the callers also need pr-scope, whose reuse operand reads its result and outputs. Here
  * pr-scope succeeded with no `reuse` output (a draft run or a ready run with no accepted draft), so the operand is true
  * and these rows pin the R34 condition alone; the reuse rows are in ci-draft-reuse-condition.test.ts.
  */
