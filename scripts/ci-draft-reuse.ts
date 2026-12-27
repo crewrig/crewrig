@@ -8,14 +8,17 @@
 // refused (the step is continue-on-error: the draft run stays green and only a later reuse is forgone).
 // The lookup reads TIER, HEAD_SHA, SELECTED, PR_NUMBER, BASE_REF, GITHUB_REPOSITORY, GITHUB_RUN_ID, GITHUB_TOKEN,
 // GITHUB_API_URL, GITHUB_OUTPUT and GITHUB_STEP_SUMMARY. It refuses before any request when its tier is not ready, when
-// `selected` is empty or `all`, when the changed files cannot be read, and when PR_NUMBER or BASE_REF is malformed (R40
-// items 12, 13 and 18). The changed files and the selection do not decide: a reused ready run runs the delta of spec
-// 0329 R39 (lint-specs, check-spec-id-reserved, skill-evals-attestation) whatever they are. Otherwise it lists the
+// `selected` is empty or `all`, when the changed files cannot be read, when the base commit cannot be read, and when
+// PR_NUMBER or BASE_REF is malformed (R40 items 12, 13, 18 and 20). The changed files and the selection do not decide:
+// a reused ready run runs the delta of spec 0329 R39 (lint-specs, check-spec-id-reserved, skill-evals-attestation)
+// whatever they are. Otherwise it lists the
 // newest runs of build.yml for this head SHA (one page), and keeps the runs of this repository, this workflow file, this
 // head and this pull request: GitHub lists the run in pull_requests[] with this number and this base. For at most
-// EXAMINED of them, in listing order, it binds the run to its tree through what GitHub wrote, not through the run's own
+// EXAMINED of them, in listing order, it binds the run to its tree and its base commit through what GitHub wrote, not
+// through the run's own
 // evidence: the merge commit is the one sha that referenced_workflows pins to refs/pull/<PR_NUMBER>/merge, and
-// GET git/commits/{sha} must give that commit the tree of this run. Only then it reads the jobs (the anchor of R40 item
+// GET git/commits/{sha} must give that commit the tree of this run and the parents this base commit (HEAD^1), then this
+// head SHA. Only then it reads the jobs (the anchor of R40 item
 // 16: the pr-scope job and its ci-draft-evidence step, both `success`) and the annotations of that job. It accepts the
 // first run whose one evidence annotation matches this head, this tree and this selection; the evidence is a consistency
 // check, the binding is the merge commit. Bounds: 3 s per request, 6 s for the whole lookup, at most 10 requests (one
@@ -49,7 +52,10 @@ export const ANNOTATIONS_PER_PAGE = 100;
 export const REQUEST_MS = 3_000;
 /** The deadline of the whole lookup, the script included (R38: at most 10 s; PLAN v2 chose 6 s). */
 export const DEADLINE_MS = 6_000;
-/** The requests per examined run: the merge commit (its tree), the jobs (the anchor) and the annotations (the evidence). */
+/**
+ * The requests per examined run: the merge commit (its tree and parents), the jobs (the anchor) and the annotations
+ * (the evidence).
+ */
 export const PER_CANDIDATE_CALLS = 3;
 /** The requests of one lookup: one listing, then PER_CANDIDATE_CALLS per examined run. */
 export const MAX_CALLS = 1 + PER_CANDIDATE_CALLS * EXAMINED;
@@ -78,6 +84,8 @@ export interface Self {
   readonly tier: string;
   readonly headSha: string;
   readonly tree: string | null;
+  /** The base commit of this run, `git rev-parse HEAD^1`, or null when git cannot read it. */
+  readonly base: string | null;
   readonly selected: string;
   /** PR_NUMBER: the number of the pull request of this run, as digits. */
   readonly prNumber: string;
@@ -87,7 +95,7 @@ export interface Self {
 
 /**
  * The next request: the merge commit of the candidate `index` (GET git/commits/{sha}), its jobs, or the annotations of
- * its pr-scope job. The commit comes first, so a candidate whose tree does not match costs one request.
+ * its pr-scope job. The commit comes first, so a candidate that is not bound costs one request.
  */
 export type Call =
   | { readonly kind: "runs" }
@@ -97,7 +105,7 @@ export type Call =
 
 /**
  * A candidate run, by its position among the kept runs. Each field is set once its request has been answered; `jobs`
- * and `annotations` are read only when the candidate's commit has the tree of this run.
+ * and `annotations` are read only when the candidate's commit is bound to this run (its tree and its parents).
  */
 export interface Candidate {
   readonly commit?: unknown;
@@ -129,6 +137,8 @@ export type Verdict =
 export interface Deps {
   /** `git rev-parse HEAD^{tree}` of the checkout. Throws when git fails. */
   readTree(): string;
+  /** `git rev-parse HEAD^1`, the base commit of this run. Throws when git fails. */
+  readBase(): string;
   /** `git diff --no-renames --name-only -z HEAD^1 HEAD`, the command of ci-pr-scope.ts. Throws when git fails. */
   readChanged(): string[];
   /** A signal that aborts after `ms` milliseconds. */
@@ -167,7 +177,7 @@ function idOf(v: unknown): number | undefined {
   return typeof v === "number" && Number.isSafeInteger(v) && v > 0 ? v : undefined;
 }
 
-/** The refusals decided before any request (R40 items 12, 13 and 18, and an unusable input). Undefined: none. */
+/** The refusals decided before any request (R40 items 12, 13, 18 and 20, and an unusable input). Undefined: none. */
 function refusal(input: DecideInput): string | undefined {
   const { self, changed } = input;
   if (self.tier !== "ready") return `this run is tier '${self.tier}', not ready (R40 item 12)`;
@@ -176,6 +186,8 @@ function refusal(input: DecideInput): string | undefined {
   if (!SELECTED_GRAMMAR.test(self.selected)) return "selected is not the selection grammar of R28";
   if (changed === null) return "the changed files are unreadable (R40 item 18)";
   if (self.tree === null || !SHA_GRAMMAR.test(self.tree)) return "the tree of HEAD is unreadable";
+  if (self.base === null || !SHA_GRAMMAR.test(self.base))
+    return "the base commit is unreadable (R40 item 20)";
   if (!SHA_GRAMMAR.test(self.headSha)) return "the head SHA is not a 40 to 64 hexadecimal SHA";
   if (!REPO_GRAMMAR.test(self.repo)) return "GITHUB_REPOSITORY is not owner/name";
   if (!RUN_ID_GRAMMAR.test(self.runId)) return "GITHUB_RUN_ID is not a run id";
@@ -261,6 +273,23 @@ export function treeOfCommit(body: unknown, sha: string): string | undefined {
 }
 
 /**
+ * The parent SHAs of a commit answered by GET git/commits/{sha}, in order, when the answer names that commit and every
+ * entry of `parents` carries a sha of SHA_GRAMMAR (R38). Undefined otherwise.
+ */
+export function parentsOfCommit(body: unknown, sha: string): readonly string[] | undefined {
+  if (!isRecord(body) || body["sha"] !== sha) return undefined;
+  const parents = body["parents"];
+  if (!isList(parents)) return undefined;
+  const shas: string[] = [];
+  for (const parent of parents) {
+    const parentSha = isRecord(parent) ? parent["sha"] : undefined;
+    if (typeof parentSha !== "string" || !SHA_GRAMMAR.test(parentSha)) return undefined;
+    shas.push(parentSha);
+  }
+  return shas;
+}
+
+/**
  * The job id of the pr-scope job of a candidate, when that job and its ci-draft-evidence step both concluded success
  * in the `steps[]` of the jobs response (R38, R40 item 16). Undefined when either is absent, duplicated or not successful.
  */
@@ -298,9 +327,9 @@ function evidenceOf(annotations: unknown): Evidence | undefined {
 /**
  * The decision of this run, or the next request it needs (spec 0287 R38, R40). Pure: it reads only its input. The
  * refusals come first, so an excluded run makes no request. Candidates are examined in listing order, at most
- * EXAMINED. A candidate is bound to this run's tree before anything else is read: its merge commit, as GitHub recorded
- * it, must have this run's tree. A candidate that cannot be bound, read or matched is skipped; the first match is
- * accepted.
+ * EXAMINED. A candidate is bound to this run before anything else is read: its merge commit, as GitHub recorded it, must
+ * have this run's tree and the parents [base, head] of this run, in that order. A candidate that cannot be bound, read or
+ * matched is skipped; the first match is accepted.
  */
 export function decide(input: DecideInput): Verdict {
   const refused = refusal(input);
@@ -320,6 +349,9 @@ export function decide(input: DecideInput): Verdict {
     if (candidate === undefined || candidate.commit === undefined)
       return { done: false, call: { kind: "commit", index, sha: mergeSha } };
     if (treeOfCommit(candidate.commit, mergeSha) !== self.tree) continue;
+    const parents = parentsOfCommit(candidate.commit, mergeSha);
+    if (parents === undefined || parents.length !== 2) continue;
+    if (parents[0] !== self.base || parents[1] !== self.headSha) continue;
     if (candidate.jobs === undefined)
       return { done: false, call: { kind: "jobs", index, runId: run.id } };
     const jobId = anchorJobId(candidate.jobs);
@@ -335,7 +367,7 @@ export function decide(input: DecideInput): Verdict {
         reuse: true,
         runId: String(run.id),
         tree: ev.tree,
-        reason: `draft run ${run.id} built merge commit ${mergeSha}, tree ${ev.tree}, with the same selection`,
+        reason: `draft run ${run.id} built merge commit ${mergeSha}, tree ${ev.tree}, with the same base commit and selection`,
       },
     };
   }
@@ -360,6 +392,7 @@ export function defaultDeps(env: NodeJS.ProcessEnv): Deps {
     });
   return {
     readTree: () => git(["rev-parse", "HEAD^{tree}"]).trim(),
+    readBase: () => git(["rev-parse", "HEAD^1"]).trim(),
     readChanged: () =>
       git(["diff", "--no-renames", "--name-only", "-z", "HEAD^1", "HEAD"])
         .split("\0")
@@ -424,6 +457,7 @@ async function lookup(env: NodeJS.ProcessEnv, deps: Deps): Promise<Decision> {
     tier: env["TIER"] ?? "",
     headSha: env["HEAD_SHA"] ?? "",
     tree: tryRead(() => deps.readTree()),
+    base: tryRead(() => deps.readBase()),
     selected: env["SELECTED"] ?? "",
     prNumber: env["PR_NUMBER"] ?? "",
     baseRef: env["BASE_REF"] ?? "",
@@ -445,7 +479,7 @@ async function lookup(env: NodeJS.ProcessEnv, deps: Deps): Promise<Decision> {
 
 function summaryText(decision: Decision): string {
   if (decision.reuse)
-    return `### Draft reuse\n\nReused: draft run \`${decision.runId}\` built the merge commit of this pull request, whose tree is \`${decision.tree}\`, with the same selection (spec 0287 R38: the commit is the one GitHub recorded for the run, and its tree is this tree). The jobs that spec 0287 R39 skips are skipped, and the delta of spec 0329 R39 (\`lint-specs\`, \`check-spec-id-reserved\`, \`skill-evals-attestation\`) runs in this run; ci-result cites the run.\n`;
+    return `### Draft reuse\n\nReused: draft run \`${decision.runId}\` built the merge commit of this pull request, whose tree is \`${decision.tree}\`, with the same base commit and selection (spec 0287 R38: the commit is the one GitHub recorded for the run, its tree is this tree and its parents are this base commit, then this head). The jobs that spec 0287 R39 skips are skipped, and the delta of spec 0329 R39 (\`lint-specs\`, \`check-spec-id-reserved\`, \`skill-evals-attestation\`) runs in this run; ci-result cites the run.\n`;
   return `### Draft reuse\n\nNot reused: ${decision.reason}. Every job of the ready set runs (spec 0287 R40).\n`;
 }
 
