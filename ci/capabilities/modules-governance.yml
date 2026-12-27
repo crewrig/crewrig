@@ -67,7 +67,6 @@ capabilities:
       - "package-lock.json" # gap
       - "scripts/build-ci.ts" # gap
       - "scripts/build-components.ts" # gap
-      - "scripts/ci-budget-check.ts" # gap
       - "scripts/rules-split-ab.ts" # gap
       - "scripts/setup-claude-interactive.ts" # gap
       - "scripts/usage-task.ts" # gap
