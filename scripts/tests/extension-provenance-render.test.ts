@@ -10,12 +10,11 @@ import { describe, it } from "node:test";
 
 import { renderExtension } from "../lib/extension/render-extension.ts";
 import { TARGETS } from "../lib/extension/types.ts";
-import { realHelloWorld, writeTree } from "./lib/extension-trees.ts";
+import { HELLO_WORLD_VERSION, realHelloWorld, writeTree } from "./lib/extension-trees.ts";
 import type { FileMap } from "./lib/extension-trees.ts";
 import { makeCtx, tmpRoot } from "./lib/plugin-ctx.ts";
 
-const FIELDS =
-  'package="hello-world-extension" extension="hello-world" version="2.1.1" canonical="https://github.com/crewrig/crewrig" feedback="https://github.com/crewrig/crewrig"';
+const FIELDS = `package="hello-world-extension" extension="hello-world" version="${HELLO_WORLD_VERSION}" canonical="https://github.com/crewrig/crewrig" feedback="https://github.com/crewrig/crewrig"`;
 const HTML = `<!-- crewrig-provenance: ${FIELDS} -->`;
 const HASH = `# crewrig-provenance: ${FIELDS}`;
 const YAML = [
@@ -23,7 +22,7 @@ const YAML = [
   "  provenance:",
   '    package: "hello-world-extension"',
   '    extension: "hello-world"',
-  '    version: "2.1.1"',
+  `    version: "${HELLO_WORLD_VERSION}"`,
   '    canonical: "https://github.com/crewrig/crewrig"',
   '    feedback: "https://github.com/crewrig/crewrig"',
 ].join("\n");
@@ -106,7 +105,7 @@ describe("hello-world render stamps every kind on every CLI", async () => {
           {
             package: "hello-world-extension",
             extension: "hello-world",
-            version: "2.1.1",
+            version: HELLO_WORLD_VERSION,
             canonical: "https://github.com/crewrig/crewrig",
             feedback: "https://github.com/crewrig/crewrig",
           },

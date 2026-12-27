@@ -75,8 +75,10 @@ describe("Case 1 — round-trip on hello-world", () => {
     assert.ok(fs.existsSync(produced), "hello.toml was not produced in the sandbox build/");
     const src = path.join(REPO, "extensions", "core", "hello-world", "commands", "hello.md");
     const expected = createRenderCommand(yamlText).renderCommandGemini(src);
-    const marker =
-      '# crewrig-provenance: package="hello-world-extension" extension="hello-world" version="2.1.1" canonical="https://github.com/crewrig/crewrig" feedback="https://github.com/crewrig/crewrig"';
+    // The version the tracked manifest declares: a release bumps it, and the render stamps that version.
+    const manifest = path.join(REPO, "extensions", "core", "hello-world", "extension.json");
+    const { version } = JSON.parse(read(manifest)) as { version: string };
+    const marker = `# crewrig-provenance: package="hello-world-extension" extension="hello-world" version="${version}" canonical="https://github.com/crewrig/crewrig" feedback="https://github.com/crewrig/crewrig"`;
     assert.equal(read(produced), `${marker}\n${expected}\n`);
     assert.deepEqual(snapshotTree(realOut), before, "the render wrote into the real checkout");
   });

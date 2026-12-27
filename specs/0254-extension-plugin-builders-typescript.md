@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1333
-version: 3.1.0
+version: 3.2.0
 ---
 
 # Extension and plugin builders in TypeScript
@@ -461,7 +461,13 @@ how to restore it.
     matcher, each gap; every context construct; commands converted to skills with
     default tools; nested and flat agents; a `.releaserc.json` and a generated-class
     stray in a source; each `--check` arm failing and passing; a legacy-shape tree
-    for the migration tool, converted, already migrated and conflicting.
+    for the migration tool, converted, already migrated and conflicting. The
+    subject of the golden tree taken from the real extension pins what a release
+    writes: the `version` that its `extension.json` declares becomes a fixed value
+    in that file and in `package.json`, and its `CHANGELOG.md` becomes a fixed
+    text. No other byte of that subject differs from the tracked extension, so a
+    release commit leaves the golden equality of this requirement and of
+    requirement 23 true.
 
 23. **`windows-latest` job.** A job running on `windows-latest` from PowerShell
     SHALL, after the production dependency install and the floor guard, run each of
