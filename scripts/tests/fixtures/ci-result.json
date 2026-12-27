@@ -3,7 +3,7 @@
     "modules": ["skill-scripts-ts", "docs-index"],
     "governance": ["repo-checks"],
     "extensions": ["extension-manifest"],
-    "integration": ["integration-inertness"]
+    "integration": ["golden-regen"]
   },
   "rows": [
     {

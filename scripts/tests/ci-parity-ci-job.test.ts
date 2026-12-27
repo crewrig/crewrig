@@ -1395,7 +1395,6 @@ test("docs/ci-reference-format.md lists exactly the own-command capabilities (D2
   const listed = [...(m[1] ?? "").matchAll(/^- `([a-z0-9-]+)`/gm)].map((x) => x[1] ?? "").sort();
   assert.deepEqual(listed, [
     "ci-result",
-    "integration-inertness",
     "paths-plan",
     "pr-scope",
     "push-dedupe",
