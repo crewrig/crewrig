@@ -90,7 +90,7 @@ export const HAS_SHELL_TOOLS =
 const sha = (data: Uint8Array | string): string =>
   crypto.createHash("sha256").update(data).digest("hex");
 
-interface Names {
+export interface Names {
   readonly root: string;
   readonly version: string;
 }
@@ -110,7 +110,7 @@ export function normalise(text: string, names: Names): string {
   return out;
 }
 
-function observeFile(file: string, names: Names): FileObs {
+export function observeFile(file: string, names: Names): FileObs {
   const bytes = fs.readFileSync(file);
   if (file.endsWith(".tar.gz")) {
     const records = readTarGz(file).map((r) => ({
@@ -144,7 +144,8 @@ function observeFile(file: string, names: Names): FileObs {
   return { kind: "text", text: normalise(bytes.toString("latin1"), names) };
 }
 
-function contentHash(data: Buffer, names: Names): string {
+/** The value an archive entry holds in `.entries.json.golden`: sha256 of the normalised text as UTF-8. */
+export function contentHash(data: Buffer, names: Names): string {
   return data.includes(0) ? sha(data) : sha(normalise(data.toString("latin1"), names));
 }
 

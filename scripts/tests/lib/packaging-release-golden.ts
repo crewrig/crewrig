@@ -44,6 +44,11 @@ function stored(obs: FileObs): [string, string] {
   return [".golden", obs.text];
 }
 
+/** The value `_build.sha256.json.golden` holds for a text file: sha256 of its latin1 bytes. */
+export function buildDigest(text: string): string {
+  return crypto.createHash("sha256").update(text, "latin1").digest("hex");
+}
+
 export function goldenFiles(obs: Observed): GoldenFiles {
   const out: GoldenFiles = new Map([
     ["status.golden", `${obs.status}\n`],
@@ -54,10 +59,7 @@ export function goldenFiles(obs: Observed): GoldenFiles {
   const build: Record<string, string> = {};
   for (const [rel, file] of Object.entries(obs.files)) {
     if (rel.startsWith("build/") && file.kind !== "archive") {
-      build[rel] =
-        file.kind === "binary"
-          ? file.sha256
-          : crypto.createHash("sha256").update(file.text, "latin1").digest("hex");
+      build[rel] = file.kind === "binary" ? file.sha256 : buildDigest(file.text);
       continue;
     }
     const [suffix, content] = stored(file);

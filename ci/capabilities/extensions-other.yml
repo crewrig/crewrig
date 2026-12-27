@@ -28,6 +28,7 @@ capabilities:
       - "scripts/tests/extension-render-conformance-checks.test.ts"
       - "scripts/tests/extension-sandbox.test.ts"
       - "scripts/tests/extension-release-bump.test.ts"
+      - "scripts/tests/packaging-release-live-changelog.test.ts"
       - "scripts/tests/lib/extension-sandbox.ts"
       - "scripts/tests/lib/extension-render-conformance.ts"
       - "scripts/tests/extension-golden.test.ts"
@@ -38,6 +39,10 @@ capabilities:
       - "scripts/tests/lib/plugin-ctx.ts"
       - "scripts/tests/lib/windows-extension-proof.ts"
       - "scripts/tests/fixtures/extension-golden/**"
+      - "scripts/tests/packaging-release-differential.test.ts"
+      - "scripts/tests/lib/packaging-release-*.ts"
+      - "scripts/tests/fixtures/packaging-release/**"
+      - "scripts/tests/lib/release-sandbox.ts"
       - "Taskfile.yml"
       - "taskfiles/**"
       - "scripts/lib/taskfile-tree.ts"
@@ -79,6 +84,9 @@ capabilities:
       - "scripts/build-components.ts" # gap
       - "scripts/ci-cache-guard.ts" # gap
       - "scripts/create-extension.ts" # gap
+      - "scripts/package-extension.ts" # gap
+      - "scripts/package-extensions.ts" # gap
+      - "scripts/worktree-claim.ts" # gap
       - "scripts/lib/component-resolve.ts" # gap
       - "scripts/lib/escape-control.ts" # gap
       - "scripts/lib/git-env.ts" # gap
@@ -110,6 +118,9 @@ capabilities:
       - "scripts/lib/yq-accessors/render.ts" # gap
       - "scripts/tests/lib/build-fixture-tree.ts" # gap
       - "scripts/tests/lib/create-extension-sandbox.ts" # gap
+      - "scripts/tests/lib/golden-normalize.ts" # gap
+      - "scripts/tests/lib/tar-reader.ts" # gap
+      - "scripts/tests/lib/worktree-fixtures.ts" # gap
       - "scripts/tests/lib/yaml-lib.ts" # gap
       - "hooks/*.ts" # gap
     portability: portable
