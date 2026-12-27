@@ -95,6 +95,7 @@ export async function runSetup(descriptor: SetupDescriptor, deps: FlowDeps): Pro
     // version root is a cache, and the organization directory is never written.
     const steps = deps.org === undefined ? descriptor.steps : orgSteps(descriptor.steps);
     // `ctx.env` is the flow-owned `state.env`: `tls-offer` merges into it and the spawner reads it.
+    // `floorVerdicts` lives for this run only: the floor guard starts once per `PATH`, not once per check.
     const run: SetupCtx = {
       io,
       env: state.env,
@@ -103,6 +104,7 @@ export async function runSetup(descriptor: SetupDescriptor, deps: FlowDeps): Pro
       repoDir: deps.repoDir,
       cli: descriptor.cli,
       link: deps.org === undefined && parsed.link,
+      floorVerdicts: new Set<string>(),
       ...(deps.org === undefined ? {} : { org: deps.org, placements: newPlacementLog() }),
     };
     ctx = run;

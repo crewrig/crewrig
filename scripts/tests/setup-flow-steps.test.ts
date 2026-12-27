@@ -8,7 +8,7 @@ import path from "node:path";
 import { describe, test } from "node:test";
 
 import type { Spawner } from "../lib/setup/context.ts";
-import type { StepFn } from "../lib/setup/descriptor.ts";
+import type { StepFn, StepId } from "../lib/setup/descriptor.ts";
 import { SESSION_CHECK_FAILED } from "../lib/setup/session-check.ts";
 import { descriptor, recorder, run, sandbox, useSandbox } from "./setup-flow-fixtures.ts";
 
@@ -78,5 +78,51 @@ describe("common steps", () => {
     assert.equal(bad.status, 0);
     assert.equal(calls.length, 1);
     assert.equal(bad.err, `${SESSION_CHECK_FAILED}\n`);
+  });
+});
+
+describe("the floor guard in one run", () => {
+  const isGuard = (argv: readonly string[]): boolean =>
+    argv[1]?.endsWith("node-floor-guard.js") === true;
+
+  test("a run above the floor starts the guard once; below it every step prints its refusal", async () => {
+    const calls: string[][] = [];
+    const spawn =
+      (status: number): Spawner =>
+      (argv) => {
+        calls.push([...argv]);
+        return { status: isGuard(argv) ? status : 0, stdout: "", stderr: "" };
+      };
+    const steps: StepId[] = ["session-check", "session-check", "session-check"];
+    const good = await run(descriptor(steps, "gemini"), {}, { spawn: spawn(0) });
+    assert.equal(good.err, "");
+    assert.equal(calls.filter(isGuard).length, 1);
+    assert.equal(calls.length, 4);
+    calls.length = 0;
+    const bad = await run(descriptor(steps, "gemini"), {}, { spawn: spawn(1) });
+    assert.equal(bad.err, `${SESSION_CHECK_FAILED}\n`.repeat(3));
+    assert.equal(calls.filter(isGuard).length, 3);
+    assert.equal(calls.length, 3);
+  });
+
+  test("a pass is kept for one PATH: a step that changes PATH makes the guard run again", async () => {
+    const calls: string[][] = [];
+    let guardStatus = 0;
+    const spawn: Spawner = (argv) => {
+      calls.push([...argv]);
+      return { status: isGuard(argv) ? guardStatus : 0, stdout: "", stderr: "" };
+    };
+    // Stands for a step that moves the run to another PATH, where the node found is below the floor.
+    const repoint: StepFn = async ({ state }) => {
+      state.env["PATH"] = "/elsewhere";
+      guardStatus = 1;
+    };
+    const result = await run(
+      descriptor(["session-check", "mcp", "session-check"], "gemini"),
+      { mcp: repoint },
+      { spawn, env: { PATH: "/usr/bin" } },
+    );
+    assert.equal(calls.filter(isGuard).length, 2);
+    assert.equal(result.err, `${SESSION_CHECK_FAILED}\n`);
   });
 });

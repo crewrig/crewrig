@@ -17,10 +17,13 @@ import { TRANSCRIPT_HOOK_NAME, transcriptRenderFile } from "../hook-transcript-m
 import { backupFile } from "./backup.ts";
 import { skipLinkedConfig, skipLinkedDir } from "./home-link-guard.ts";
 import { reportIfLossy } from "./lossless.ts";
-import type { InstallCtx, Spawner } from "./context.ts";
+import type { FloorVerdicts, InstallCtx, Spawner } from "./context.ts";
+import { spawnFloorGuard } from "./spawner.ts";
 import { warnIfLinkedWorktree } from "./worktree-warning.ts";
 
-export type AgyCtx = Pick<InstallCtx, "io" | "env" | "platform" | "home" | "repoDir">;
+export type AgyCtx = Pick<InstallCtx, "io" | "env" | "platform" | "home" | "repoDir"> & {
+  readonly floorVerdicts?: FloorVerdicts;
+};
 
 export const TRANSCRIPT_CANCELED = "  Transcript activation canceled.";
 export const TRANSCRIPT_DISABLED = "  Session recording disabled (re-run this script to enable).";
@@ -64,7 +67,7 @@ export function requireNodeFloor(
     ctx.io.err(`  ERROR: Node.js floor guard not found at ${guard}.`);
     return false;
   }
-  const result = spawn(["node", guard]);
+  const result = spawnFloorGuard(ctx, spawn, guard);
   if (result.status === 127) {
     ctx.io.err(NOT_FOUND(what));
     return false;

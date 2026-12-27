@@ -8,7 +8,14 @@ import { spawnSync } from "node:child_process";
 import type { SpawnSyncOptions, SpawnSyncReturns } from "node:child_process";
 import os from "node:os";
 
-import type { Env, InstallCtx, SpawnOptions, SpawnResult, Spawner } from "./context.ts";
+import type {
+  Env,
+  FloorVerdicts,
+  InstallCtx,
+  SpawnOptions,
+  SpawnResult,
+  Spawner,
+} from "./context.ts";
 import { defaultIsFile, planWindowsLaunch } from "../worktree-claim/launch-windows.ts";
 
 /** What the spawner reads from the context: the environment, the platform and the repository root. */
@@ -96,4 +103,29 @@ export function createSpawner(ctx: SpawnerCtx, seams: SpawnerSeams = {}): Spawne
       stderr: typeof res.stderr === "string" ? res.stderr : "",
     };
   };
+}
+
+/** The value of `PATH` in an environment, whatever the case of its name (Windows may keep `Path`). */
+function pathOf(env: Env): string {
+  const name = Object.keys(env).find((key) => key.toUpperCase() === "PATH");
+  return (name === undefined ? undefined : env[name]) ?? "";
+}
+
+/**
+ * The Node.js floor guard (spec 0240 R1) run with the `node` of the context's `PATH`. A pass is kept in the run's
+ * `floorVerdicts`, so a later check of the same guard and `PATH` does not start it again. A failure is never kept:
+ * below the floor every check runs the guard and prints its own refusal.
+ */
+export function spawnFloorGuard(
+  ctx: { readonly env: Env; readonly floorVerdicts?: FloorVerdicts },
+  spawn: Spawner,
+  guard: string,
+  options?: SpawnOptions,
+): SpawnResult {
+  const key = `${guard}\0${pathOf(ctx.env)}`;
+  const table = ctx.floorVerdicts;
+  if (table?.has(key) === true) return { status: 0, stdout: "", stderr: "" };
+  const result = spawn(["node", guard], options);
+  if (table !== undefined && result.status === 0 && result.stderr === "") table.add(key);
+  return result;
 }

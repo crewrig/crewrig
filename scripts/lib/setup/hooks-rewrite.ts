@@ -22,10 +22,10 @@ import {
 import { WORKTREE_GIT_GUARD } from "../hook-descriptor.ts";
 import { rewriteConfig } from "../hook-rewrite.ts";
 import { transcriptCommand } from "../hook-transcript-cli.ts";
-import type { Cli, InstallCtx, OrgRoots, Spawner } from "./context.ts";
+import type { Cli, FloorVerdicts, InstallCtx, OrgRoots, Spawner } from "./context.ts";
 import { skipLinkedConfig } from "./home-link-guard.ts";
 import { reportIfLossy } from "./lossless.ts";
-import { createSpawner } from "./spawner.ts";
+import { createSpawner, spawnFloorGuard } from "./spawner.ts";
 import { usageCaptureRewrite } from "./usage-capture.ts";
 import { usageCaptureKeep } from "./usage-capture-keep.ts";
 
@@ -33,6 +33,8 @@ import { usageCaptureKeep } from "./usage-capture-keep.ts";
 export type HooksCtx = Pick<InstallCtx, "io" | "env" | "platform" | "home" | "repoDir"> & {
   /** Set for a two-root run (spec 0315 R6): the organization directory the run was started from. */
   readonly org?: OrgRoots;
+  /** The floor guard passes of the run (`spawnFloorGuard`). */
+  readonly floorVerdicts?: FloorVerdicts;
 };
 
 /** The floor guard of the checkout this module sits in (the shell's `_CREWRIG_COMMON_ROOT`). */
@@ -52,7 +54,7 @@ export function requireNodeFloor(ctx: HooksCtx, spawn: Spawner, guard = FLOOR_GU
     );
     return false;
   }
-  const res = spawn(["node", guard]);
+  const res = spawnFloorGuard(ctx, spawn, guard);
   if (res.status === 127) {
     ctx.io.err(noNode);
     return false;
