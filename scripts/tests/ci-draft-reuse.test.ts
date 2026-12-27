@@ -30,6 +30,7 @@ import {
   jobsUrl,
   keptRuns,
   mergeShaOf,
+  parentsOfCommit,
   listingUrl,
   main,
   MAX_CALLS,
@@ -78,6 +79,9 @@ const SELF_RUN = "50700000001";
 const PR_NUMBER = "2489";
 const BASE_REF = "main";
 const MERGE_SHA = "97ad0149ba205131ff16cc3bd2ed8348d16cb658";
+// The first parent of the fixture's merge commit: the base commit (`git rev-parse HEAD^1`) of this run.
+const BASE = "b3d42f694aa87bd47ebfd3fa84aab401c38f8860";
+const OTHER_BASE = "b".repeat(40);
 const REPO = "crewrig/crewrig";
 const WORKFLOW = ".github/workflows/build.yml";
 
@@ -88,6 +92,7 @@ const self = (over: Partial<Self> = {}): Self => ({
   tier: "ready",
   headSha: HEAD,
   tree: TREE,
+  base: BASE,
   selected: SELECTED,
   prNumber: PR_NUMBER,
   baseRef: BASE_REF,
@@ -121,11 +126,18 @@ const prOf = (number: unknown = Number(PR_NUMBER), baseRef: unknown = BASE_REF):
   (pr["base"] as Obj)["ref"] = baseRef;
   return pr;
 };
-/** The answer of GET git/commits/{sha}: the fixture, naming `sha` and carrying `tree`. */
-const commitOf = (sha: string = MERGE_SHA, tree: unknown = TREE): Obj => ({
+/** The parents[] of a commit answer, in order. */
+const parentsOf = (...shas: unknown[]): Obj[] => shas.map((sha) => ({ sha }));
+/** The answer of GET git/commits/{sha}: the fixture, naming `sha`, carrying `tree` and merging `parents`. */
+const commitOf = (
+  sha: string = MERGE_SHA,
+  tree: unknown = TREE,
+  parents: unknown = parentsOf(BASE, HEAD),
+): Obj => ({
   ...clone(COMMIT),
   sha,
   tree: { ...(clone(COMMIT["tree"]) as Obj), sha: tree },
+  parents,
 });
 const listing = (...runs: unknown[]): unknown => ({
   total_count: runs.length,
@@ -988,6 +1000,143 @@ describe("R40 items 20 and 21 and the request order: the binding of a candidate 
   });
 });
 
+describe("R40 item 20: the base commit (issue #2639): a merge commit of the same tree but other parents is not reused", () => {
+  const mergeOf = (...parents: unknown[]): Obj => commitOf(MERGE_SHA, TREE, parentsOf(...parents));
+  const SECOND_MERGE = "a".repeat(40);
+  /** Parents that are not exactly [BASE, HEAD], all on a commit whose tree matches. */
+  const WRONG: [string, unknown][] = [
+    ["another first parent: the base advanced", parentsOf(OTHER_BASE, HEAD)],
+    ["another second parent", parentsOf(BASE, OTHER_HEAD)],
+    ["swapped parents", parentsOf(HEAD, BASE)],
+    ["no parent", []],
+    ["one parent, the base", parentsOf(BASE)],
+    ["one parent, the head", parentsOf(HEAD)],
+    ["three parents that start with the pair", parentsOf(BASE, HEAD, OTHER_BASE)],
+    ["three parents that end with the pair", parentsOf(OTHER_BASE, BASE, HEAD)],
+    ["null", null],
+    ["not a list", { sha: BASE }],
+    ["a string", `${BASE} ${HEAD}`],
+    ["entries that are bare strings", [BASE, HEAD]],
+    ["a null entry", [null, { sha: HEAD }]],
+    ["an entry with no sha", [{ sha: BASE }, {}]],
+    ["a sha that is not a string", parentsOf(BASE, 12)],
+    ["a sha that is not hex", parentsOf(BASE, "z".repeat(40))],
+    ["an uppercase sha", parentsOf(BASE.toUpperCase(), HEAD)],
+    ["the pair followed by a malformed entry", [...parentsOf(BASE, HEAD), null]],
+  ];
+
+  it("the happy commit merges exactly the base commit then the head SHA, in the shape of the fixture", () => {
+    assert.deepEqual(COMMIT["parents"] && (COMMIT["parents"] as Obj[])[0], { sha: BASE });
+    assert.equal((COMMIT["parents"] as Obj[]).length, 2);
+    assert.deepEqual(parentsOfCommit(commitOf(), MERGE_SHA), [BASE, HEAD]);
+  });
+
+  it("every other list of parents is a miss with the matching tree, and no further request is named for the candidate", () => {
+    for (const [label, parents] of WRONG) {
+      const commit = commitOf(MERGE_SHA, TREE, parents);
+      // With the jobs and the evidence at hand: nothing else would refuse this candidate.
+      const full = decide(input({ candidates: [candidate({ commit })] }));
+      assert.equal(full.done && full.decision.reuse, false, label);
+      // With the commit alone: the candidate is dropped before its jobs.
+      assert.equal(decide(input({ candidates: [{ commit }] })).done, true, label);
+    }
+    const { parents: _parents, ...absent } = commitOf();
+    assertMiss(decided(input({ candidates: [candidate({ commit: absent })] })), /no candidate run/);
+    assert.equal(decide(input({ candidates: [{ commit: absent }] })).done, true);
+  });
+
+  it("the base of this run is what is compared: the same commit answer is a miss for a run on another base", () => {
+    assertMiss(decided(input({ self: self({ base: OTHER_BASE }) })), /no candidate run/);
+    const d = decided(
+      input({
+        self: self({ base: OTHER_BASE }),
+        candidates: [candidate({ commit: mergeOf(OTHER_BASE, HEAD) })],
+      }),
+    );
+    assert.equal(d.reuse, true);
+  });
+
+  it("the next candidate is asked for and accepted after one is skipped for its parents", () => {
+    const runs = listing(runOf(401), runOf(402, { referenced_workflows: refsOf(SECOND_MERGE) }));
+    const skipped = { commit: mergeOf(OTHER_BASE, HEAD) };
+    assert.deepEqual(nextCall(input({ runs, candidates: [skipped] })), {
+      kind: "commit",
+      index: 1,
+      sha: SECOND_MERGE,
+    });
+    const good = candidate({ commit: commitOf(SECOND_MERGE) });
+    const d = decided(input({ runs, candidates: [skipped, good] }));
+    assert.deepEqual([d.reuse, d.runId], [true, "402"]);
+  });
+
+  it("main(): a skipped candidate costs its commit alone, and the next one is accepted", async () => {
+    const h = await drive(
+      worldOf({
+        listing: listing(runOf(401), runOf(402, { referenced_workflows: refsOf(SECOND_MERGE) })),
+        commits: {
+          [MERGE_SHA]: mergeOf(OTHER_BASE, HEAD),
+          [SECOND_MERGE]: commitOf(SECOND_MERGE),
+        },
+        jobs: { 402: jobsOf() },
+      }),
+    );
+    assert.deepEqual(h.urls, [
+      listingUrl(self()),
+      commitUrl(self(), MERGE_SHA),
+      commitUrl(self(), SECOND_MERGE),
+      jobsUrl(self(), 402),
+      annotationsUrl(self(), JOB_ID),
+    ]);
+    assert.deepEqual(h.outputWrites, ["reuse=true\nreuse-run-id=402\n"]);
+  });
+
+  it("an unreadable or malformed base is refused before any request", () => {
+    for (const base of [null, "", "HEAD^1", BASE.slice(0, 39), BASE.toUpperCase(), `${BASE}\n`])
+      assertMiss(
+        decided(input({ self: self({ base }), runs: undefined, candidates: [] })),
+        /base commit is unreadable/,
+      );
+  });
+
+  it("main(): a base that readBase cannot read, or reads as garbage, is a miss with its cause and zero API calls", async () => {
+    for (const readBase of [
+      (): string => {
+        throw new Error("fatal: ambiguous argument 'HEAD^1'");
+      },
+      () => "",
+      () => "not-a-sha",
+    ]) {
+      const h = await drive(worldOf(), {}, { readBase });
+      assert.equal(h.code, 0);
+      assert.deepEqual(h.urls, [], "zero API calls");
+      assert.deepEqual(h.outputWrites, ["reuse=false\nreuse-run-id=\n"]);
+      assert.match(h.summary, /base commit is unreadable/);
+    }
+  });
+
+  it("parentsOfCommit() gives the parent SHAs in order, or undefined for another commit or a malformed list", () => {
+    for (const shas of [[], [BASE], [BASE, HEAD], [HEAD, BASE], [BASE, HEAD, OTHER_BASE]])
+      assert.deepEqual(parentsOfCommit(mergeOf(...shas), MERGE_SHA), shas);
+    assert.equal(parentsOfCommit(commitOf(), "a".repeat(40)), undefined, "another commit");
+    const { parents: _parents, ...absent } = commitOf();
+    for (const body of [
+      absent,
+      undefined,
+      null,
+      "x",
+      {},
+      commitOf(MERGE_SHA, TREE, null),
+      commitOf(MERGE_SHA, TREE, { sha: BASE }),
+      commitOf(MERGE_SHA, TREE, [BASE, HEAD]),
+      commitOf(MERGE_SHA, TREE, [{ sha: BASE }, null]),
+      commitOf(MERGE_SHA, TREE, [{ sha: BASE }, {}]),
+      mergeOf(BASE, 12),
+      mergeOf(BASE, HEAD.toUpperCase()),
+    ])
+      assert.equal(parentsOfCommit(body, MERGE_SHA), undefined, JSON.stringify(body));
+  });
+});
+
 describe("R40 item 17: the evidence line over 4,096 bytes is refused by the encoder", () => {
   const PREFIX = `::notice title=${EVIDENCE_TITLE}::`;
   /** A selection that makes the whole line exactly `bytes` long (one long id is a valid list). */
@@ -1170,6 +1319,7 @@ async function drive(
   };
   const deps: Deps = {
     readTree: () => TREE,
+    readBase: () => BASE,
     readChanged: () => ["docs/guide.md"],
     abortAfter: (ms) => {
       h.timers.push(ms);
@@ -1583,8 +1733,10 @@ const cleanEnv = (extra: Record<string, string | undefined>): NodeJS.ProcessEnv 
   for (const [k, v] of Object.entries(extra)) if (v !== undefined) base[k] = v;
   return base;
 };
-/** A temporary repository of two commits; the second writes `second`. Returns its dir and the tree of HEAD. */
-async function repoWith(second: Record<string, string>): Promise<{ dir: string; tree: string }> {
+/** A temporary repository of two commits; the second writes `second`. Returns its dir, the tree of HEAD and HEAD^1. */
+async function repoWith(
+  second: Record<string, string>,
+): Promise<{ dir: string; tree: string; base: string }> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-draft-reuse-"));
   const git = (...args: string[]) =>
     exec(
@@ -1612,7 +1764,8 @@ async function repoWith(second: Record<string, string>): Promise<{ dir: string; 
   await git("add", "-A");
   await git("commit", "-q", "-m", "change");
   const tree = (await git("rev-parse", "HEAD^{tree}")).stdout.trim();
-  return { dir, tree };
+  const base = (await git("rev-parse", "HEAD^1")).stdout.trim();
+  return { dir, tree, base };
 }
 /** A loopback API that answers the three requests from `world` and records each request. */
 async function serve(world: World, status = 200) {
@@ -1661,6 +1814,15 @@ const scriptEnv = (dir: string, extra: Record<string, string | undefined>): Node
   });
 const NODE = [process.execPath, "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", SCRIPT];
 const cleanup = (dir: string): void => fs.rmSync(dir, { recursive: true, force: true });
+/** git in `dir`, with a fixed identity and no signing; fails the test when git does. */
+const gitIn =
+  (dir: string) =>
+  async (...args: string[]): Promise<Proc> => {
+    const config = ["user.name=t", "user.email=t@example.com", "commit.gpgsign=false"];
+    const r = await exec("git", [...config.flatMap((c) => ["-c", c]), ...args], dir, cleanEnv({}));
+    assert.equal(r.code, 0, `git ${args.join(" ")}: ${r.stderr}`);
+    return r;
+  };
 
 describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", () => {
   it("--evidence prints the line of the tree of HEAD and exits 0; an oversized selection exits 1 and prints nothing", async () => {
@@ -1689,10 +1851,10 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
   });
 
   it("the lookup accepts a draft run of the same tree over real HTTP, with the token only in the Authorization header", async () => {
-    const { dir, tree } = await repoWith({ "docs/a.md": "a\n" });
+    const { dir, tree, base } = await repoWith({ "docs/a.md": "a\n" });
     const api = await serve(
       worldOf({
-        commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree) },
+        commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree, parentsOf(base, HEAD)) },
         annotations: { [JOB_ID]: annotationsOf(evidence({ tree })) },
       }),
     );
@@ -1723,10 +1885,10 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
   });
 
   it("real git: a commit that changes a file under specs/ reaches the lookup and is accepted", async () => {
-    const { dir, tree } = await repoWith({ "specs/0001-x.md": "spec\n", "docs/a.md": "a\n" });
+    const { dir, tree, base } = await repoWith({ "specs/0001-x.md": "spec\n", "docs/a.md": "a\n" });
     const api = await serve(
       worldOf({
-        commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree) },
+        commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree, parentsOf(base, HEAD)) },
         annotations: { [JOB_ID]: annotationsOf(evidence({ tree })) },
       }),
     );
@@ -1780,9 +1942,10 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
     const detected = (await git("diff", "--name-only", "HEAD^1", "HEAD")).stdout.trim();
     assert.equal(detected, "docs/0001-x.md");
     const tree = (await git("rev-parse", "HEAD^{tree}")).stdout.trim();
+    const base = (await git("rev-parse", "HEAD^1")).stdout.trim();
     const api = await serve(
       worldOf({
-        commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree) },
+        commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree, parentsOf(base, HEAD)) },
         annotations: { [JOB_ID]: annotationsOf(evidence({ tree })) },
       }),
     );
@@ -1871,9 +2034,9 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
   });
 
   it("an HTTP error, a missing token and a refused connection are misses with exit 0 and no secret in the output", async () => {
-    const { dir, tree } = await repoWith({ "docs/a.md": "a\n" });
+    const { dir, tree, base } = await repoWith({ "docs/a.md": "a\n" });
     const world = worldOf({
-      commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree) },
+      commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree, parentsOf(base, HEAD)) },
       annotations: { [JOB_ID]: annotationsOf(evidence({ tree })) },
     });
     const bad = await serve(world, 500);
@@ -1949,5 +2112,110 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
       cleanup(dir);
     }
     assert.equal(typeof defaultDeps({}).fetchJson, "function");
+  });
+
+  it("real git: defaultDeps reads HEAD^1 as the base commit, and throws when HEAD has no parent", async () => {
+    const { dir, base } = await repoWith({ "docs/a.md": "a\n" });
+    const probe = `
+      import { defaultDeps } from ${JSON.stringify(SCRIPT)};
+      let base = null;
+      try { base = defaultDeps({}).readBase(); } catch {}
+      console.log(JSON.stringify({ base }));`;
+    const read = async (): Promise<unknown> => {
+      const r = await exec(
+        process.execPath,
+        ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "--input-type=module", "-e", probe],
+        dir,
+        cleanEnv({}),
+      );
+      assert.equal(r.code, 0, r.stderr);
+      return JSON.parse(r.stdout);
+    };
+    try {
+      assert.deepEqual(await read(), { base });
+      await gitIn(dir)("checkout", "-q", base);
+      assert.deepEqual(await read(), { base: null }, "the root commit has no first parent");
+    } finally {
+      cleanup(dir);
+    }
+  });
+
+  it("real git: the base gained part of the same change, so the merged tree is identical and the draft result is not reused", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-draft-reuse-"));
+    const git = gitIn(dir);
+    const out = async (...args: string[]): Promise<string> => (await git(...args)).stdout.trim();
+    const write = (rel: string, text: string): void => fs.writeFileSync(path.join(dir, rel), text);
+    const commit = async (message: string): Promise<void> => {
+      await git("add", "-A");
+      await git("commit", "-q", "-m", message);
+    };
+    /** The merge ref of the pull request: detached at `base`, the head merged in. */
+    const mergeOnto = async (base: string): Promise<string> => {
+      await git("checkout", "-q", "--detach", base);
+      await git("merge", "-q", "--no-ff", "-m", "merge", "feature");
+      return out("rev-parse", "HEAD");
+    };
+    await git("init", "-q", "-b", "main");
+    write("version.txt", "1\n");
+    write("code.txt", "old\n");
+    await commit("base");
+    const draftBase = await out("rev-parse", "HEAD");
+    // The pull request bumps the version and changes the code.
+    await git("checkout", "-q", "-b", "feature");
+    write("version.txt", "2\n");
+    write("code.txt", "new\n");
+    await commit("change");
+    const head = await out("rev-parse", "HEAD");
+    const draftMerge = await mergeOnto(draftBase);
+    const tree = await out("rev-parse", "HEAD^{tree}");
+    // Between the draft run and the ready run, main gains the same version bump.
+    await git("checkout", "-q", "main");
+    write("version.txt", "2\n");
+    await commit("the same bump");
+    const readyBase = await out("rev-parse", "HEAD");
+
+    const world = worldOf({
+      listing: listing(
+        runOf(DRAFT_ID, { head_sha: head, referenced_workflows: refsOf(draftMerge) }),
+      ),
+      commits: { [draftMerge]: commitOf(draftMerge, tree, parentsOf(draftBase, head)) },
+      annotations: { [JOB_ID]: annotationsOf(evidence({ head, tree })) },
+    });
+    const api = await serve(world);
+    const lookupRun = async (): Promise<string> => {
+      fs.rmSync(path.join(dir, "out.txt"), { force: true });
+      api.seen.length = 0;
+      const r = await exec(
+        NODE[0] as string,
+        NODE.slice(1),
+        dir,
+        scriptEnv(dir, { GITHUB_API_URL: api.root, HEAD_SHA: head }),
+      );
+      assert.equal(r.code, 0, r.stderr);
+      return fs.readFileSync(path.join(dir, "out.txt"), "utf8");
+    };
+    try {
+      // The control: on the base of the draft run, the same answers are reused.
+      await git("checkout", "-q", "--detach", draftMerge);
+      assert.equal(await lookupRun(), `reuse=true\nreuse-run-id=${DRAFT_ID}\n`);
+
+      const readyMerge = await mergeOnto(readyBase);
+      // The premise of the case: the same head and the same merged tree, on another base commit.
+      assert.notEqual(readyMerge, draftMerge);
+      assert.equal(await out("rev-parse", "HEAD^{tree}"), tree);
+      assert.equal(await out("rev-parse", "HEAD^1"), readyBase);
+      assert.notEqual(readyBase, draftBase);
+      assert.equal(await out("rev-parse", "HEAD^2"), head);
+
+      assert.equal(await lookupRun(), "reuse=false\nreuse-run-id=\n");
+      assert.equal(
+        api.seen.length,
+        2,
+        "the listing and the commit: the candidate is dropped there",
+      );
+    } finally {
+      await api.close();
+      cleanup(dir);
+    }
   });
 });
