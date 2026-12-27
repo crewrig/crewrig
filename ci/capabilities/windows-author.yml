@@ -74,7 +74,7 @@ capabilities:
       - "scripts/worktree-claim.ts"
       - "scripts/tests/crewrig-usage-price-org.test.ts"
       - "scripts/tests/crewrig-catalog.test.ts"
-      - "scripts/tests/crewrig-runtime-mempalace.test.ts"
+      - "scripts/tests/crewrig-org-hook-runner-verdicts.test.ts"
       - "scripts/tests/crewrig-org-hooks-commands.test.ts"
       - "scripts/build-components.ts" # gap
       - "scripts/manage-antigravity-component.ts" # gap
