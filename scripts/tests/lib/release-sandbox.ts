@@ -15,6 +15,7 @@ import { pathToFileURL } from "node:url";
 import { readTarGz } from "./tar-reader.ts";
 import { createFixtureTree, REPO } from "./build-fixture-tree.ts";
 import type { FixtureTree } from "./build-fixture-tree.ts";
+import { pinHelloWorld } from "./extension-trees.ts";
 
 export { REPO };
 
@@ -39,9 +40,16 @@ export function makeSandbox(): Sandbox {
     recursive: true,
     filter: (src) => !/(^|[\\/])(node_modules|dist)$/.test(src),
   });
-  const manifest = JSON.parse(tree.read("extensions/core/hello-world/extension.json")) as {
-    version: string;
-  };
+  // A release rewrites the version and the changelog of the extension; the stored goldens keep the
+  // pinned values (pinHelloWorld), so the copy is pinned the same way.
+  const subject = `extensions/core/${NAME}`;
+  const files: Record<string, string> = {};
+  for (const name of ["extension.json", "package.json", "CHANGELOG.md"]) {
+    if (tree.exists(`${subject}/${name}`)) files[name] = tree.read(`${subject}/${name}`);
+  }
+  const pinned = pinHelloWorld(files);
+  for (const [name, text] of Object.entries(pinned)) tree.write(`${subject}/${name}`, text);
+  const manifest = JSON.parse(tree.read(`${subject}/extension.json`)) as { version: string };
   return Object.assign(tree, { version: manifest.version });
 }
 
