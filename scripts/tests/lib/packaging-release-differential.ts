@@ -215,4 +215,8 @@ const SYNC: DiffCase[] = [
   sync("usage-extra-argument", { "package.json": PKG }, ["1.2.3", "extra"]),
 ];
 
-export const CASES: readonly DiffCase[] = [...DOCS, ...RELEASE, ...ONE, ...ALL, ...SYNC];
+// The two halves run in two test files (packaging-release-differential.test.ts and its -b sibling) so
+// that CI runs them in parallel; CASES keeps every case in the order the golden regeneration uses.
+export const CASES_A: readonly DiffCase[] = [...DOCS, ...RELEASE];
+export const CASES_B: readonly DiffCase[] = [...ONE, ...ALL, ...SYNC];
+export const CASES: readonly DiffCase[] = [...CASES_A, ...CASES_B];

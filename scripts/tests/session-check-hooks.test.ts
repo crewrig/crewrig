@@ -31,167 +31,23 @@ import {
   ANTIGRAVITY_SESSION_CHECK,
   SESSION_CHECK_CHANNELS,
 } from "../lib/mempalace-registration.ts";
-
-type Obj = Record<string, unknown>;
-
-const HOOK_NAME = "crewrig-mempalace-session-check";
-const CHECK_MARK = "/session-check/mempalace-session-check.ts";
-
-/** Whether `register <cli>` must write an entry on a supported platform. */
-function registrable(cli: Cli): boolean {
-  if (cli === "antigravity") return ANTIGRAVITY_SESSION_CHECK.registered;
-  const ch = SESSION_CHECK_CHANNELS[cli];
-  return ch.user !== null || ch.model !== null;
-}
-
-function hookFile(sb: Sandbox, cli: Cli): string {
-  switch (cli) {
-    case "claude":
-      return path.join(sb.home, ".claude", "settings.json");
-    case "gemini":
-      return path.join(sb.home, ".gemini", "settings.json");
-    case "copilot":
-      return path.join(sb.home, ".copilot", "hooks", `${HOOK_NAME}.json`);
-    case "antigravity":
-      return path.join(sb.home, ".gemini", "config", "hooks.json");
-  }
-}
-
-function installedCheck(sb: Sandbox): string {
-  return path.join(sb.home, ".crewrig", "hooks", "session-check", "mempalace-session-check.ts");
-}
-
-/** The exact command the writer must register (plan v4 *Contracts*). */
-function expectedCommand(sb: Sandbox, cli: Cli): string {
-  return hookCommand(installedCheck(sb), cli, process.execPath);
-}
-
-const isObj = (v: unknown): v is Obj => typeof v === "object" && v !== null && !Array.isArray(v);
-const mentionsCheck = (h: unknown): boolean =>
-  isObj(h) && typeof h.command === "string" && h.command.includes(CHECK_MARK);
-
-/** Every handler of a hook document, flattened over grouped and flat shapes. */
-function handlers(cli: Cli, doc: Obj): Obj[] {
-  const out: Obj[] = [];
-  const events: Obj[] =
-    cli === "antigravity" ? Object.values(doc).filter(isObj) : isObj(doc.hooks) ? [doc.hooks] : [];
-  for (const ev of events) {
-    for (const list of Object.values(ev)) {
-      if (!Array.isArray(list)) continue;
-      for (const el of list) {
-        if (isObj(el) && Array.isArray(el.hooks)) out.push(...el.hooks.filter(isObj));
-        else if (isObj(el)) out.push(el);
-      }
-    }
-  }
-  return out;
-}
-
-const checkHandlers = (cli: Cli, doc: Obj): Obj[] => handlers(cli, doc).filter(mentionsCheck);
-
-/** The document with the check's handlers removed and emptied containers pruned. */
-function withoutCheck(cli: Cli, doc: Obj): Obj {
-  if (cli === "antigravity") {
-    const { [HOOK_NAME]: _ours, ...rest } = doc;
-    return rest;
-  }
-  if (!isObj(doc.hooks)) return doc;
-  const hooks: Obj = {};
-  for (const [ev, list] of Object.entries(doc.hooks)) {
-    if (!Array.isArray(list)) {
-      hooks[ev] = list;
-      continue;
-    }
-    const kept: unknown[] = [];
-    for (const el of list) {
-      if (isObj(el) && Array.isArray(el.hooks)) {
-        const hs = el.hooks.filter((h) => !mentionsCheck(h));
-        if (hs.length > 0 || el.hooks.length === 0) kept.push({ ...el, hooks: hs });
-      } else if (!mentionsCheck(el)) kept.push(el);
-    }
-    if (kept.length > 0 || list.length === 0) hooks[ev] = kept;
-  }
-  // A `hooks` map the removal emptied goes too: the writer may have created it.
-  if (Object.keys(hooks).length === 0 && Object.keys(doc.hooks).length > 0) {
-    const { hooks: _emptied, ...rest } = doc;
-    return rest;
-  }
-  return { ...doc, hooks };
-}
-
-function readJson(file: string): Obj {
-  return JSON.parse(fs.readFileSync(file, "utf8")) as Obj;
-}
-
-function backups(file: string): string[] {
-  const dir = path.dirname(file);
-  if (!fs.existsSync(dir)) return [];
-  const re = new RegExp(
-    `^${path.basename(file).replace(/\./g, "\\.")}\\.bak\\.\\d{8}-\\d{6}(\\.\\d{2})?$`,
-  );
-  return fs
-    .readdirSync(dir)
-    .filter((n) => re.test(n))
-    .map((n) => path.join(dir, n));
-}
-
-const mode = (file: string): number => fs.statSync(file).mode & 0o777;
-
-async function writer(sb: Sandbox, action: "register" | "unregister", cli: Cli, platform?: string) {
-  const args = ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", WRITER_TS, action, cli];
-  if (platform !== undefined) args.push("--platform", platform);
-  return run(process.execPath, args, { env: sb.env(), cwd: sb.root });
-}
-
-/** Operator content each hook file starts with: other hooks on the same event, other events, other keys. */
-function operatorDoc(cli: Cli): Obj {
-  const op = (c: string): Obj => ({ type: "command", command: c });
-  switch (cli) {
-    case "claude":
-      return {
-        model: "opus",
-        env: { FOO: "1" },
-        hooks: {
-          SessionStart: [{ matcher: "startup", hooks: [op("echo operator-start")] }],
-          Stop: [{ matcher: "", hooks: [op("echo operator-stop")] }],
-        },
-      };
-    case "gemini":
-      return {
-        mcpServers: { other: { command: "other-server" } },
-        hooks: { SessionStart: [{ hooks: [{ name: "operator", ...op("echo operator-start") }] }] },
-      };
-    case "copilot":
-      return {
-        version: 1,
-        hooks: { sessionStart: [op("echo operator-start")], sessionEnd: [op("echo bye")] },
-      };
-    case "antigravity":
-      return { "operator-hook": { PreInvocation: [op("echo operator")] } };
-  }
-}
-
-/** An operator's own handlers that merely resemble the check: never ours (R11 content identity). */
-function lookAlikes(sb: Sandbox, cli: Cli): Obj[] {
-  const other: Cli = cli === "claude" ? "gemini" : "claude";
-  return [
-    { type: "command", command: `node /opt/tools${CHECK_MARK} ${cli}` },
-    { type: "command", command: `${expectedCommand(sb, cli)} # operator copy` },
-    { type: "command", command: expectedCommand(sb, other) },
-  ];
-}
-
-function withLookAlikes(sb: Sandbox, cli: Cli, doc: Obj): Obj {
-  const extra = lookAlikes(sb, cli);
-  const copy = structuredClone(doc);
-  if (cli === "antigravity") return { ...copy, "operator-lookalike": { PreInvocation: extra } };
-  const hooks = copy.hooks as Obj;
-  if (cli === "copilot") hooks.sessionStart = [...(hooks.sessionStart as unknown[]), ...extra];
-  else (hooks.SessionStart as unknown[]).push({ hooks: extra });
-  return copy;
-}
-
-const REGISTRABLE = CLIS.filter(registrable);
+import {
+  type Obj,
+  HOOK_NAME,
+  registrable,
+  hookFile,
+  installedCheck,
+  expectedCommand,
+  checkHandlers,
+  withoutCheck,
+  readJson,
+  backups,
+  mode,
+  writer,
+  operatorDoc,
+  withLookAlikes,
+  REGISTRABLE,
+} from "./lib/session-check-hooks-kit.ts";
 
 describe("session-check writer: one entry, idempotent, backup-first, 0600 (R11)", () => {
   for (const cli of REGISTRABLE) {
@@ -407,114 +263,6 @@ describe("session-check writer: unsupported platform (spec 0246 R11, the Platfor
 // --- coexistence with the opt-in writers (R11, both orders × each answer) ------
 
 /** The file the session-recording and usage-capture writers edit for a CLI. */
-function optinFile(sb: Sandbox, cli: Exclude<Cli, "antigravity">): string {
-  if (cli === "copilot")
-    return path.join(sb.home, ".copilot", "hooks", "copilot-transcript-hooks.json");
-  return hookFile(sb, cli);
-}
-
-const ANSWERS = ["sr-accept", "uc-yes", "uc-no", "uc-cancel", "uc-keep", "uc-remove"] as const;
-type Answer = (typeof ANSWERS)[number];
-
-/** One opt-in step as the setup runs it, through the usage-capture entry. */
-function optin(sb: Sandbox, cli: Exclude<Cli, "antigravity">, answer: Answer): void {
-  const cfg = optinFile(sb, cli);
-  const entry = path.join(REPO, "scripts", "usage-capture-optin.ts");
-  const manifest = path.join(REPO, "hooks", `${cli}-transcript-hooks.json`);
-  const node = (...args: string[]): string => {
-    const r = spawnSync(
-      process.execPath,
-      ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", entry, ...args],
-      { env: sb.env(), encoding: "utf8", cwd: sb.root },
-    );
-    assert.equal(r.status, 0, `${cli} ${answer} ${args[0]}: ${r.stdout}${r.stderr}`);
-    return r.stdout.trim();
-  };
-  const apply = (ans: string): void => {
-    node("apply", cli, cfg, REPO, node("state", cli, cfg), ans);
-  };
-  if (answer === "sr-accept") {
-    fs.mkdirSync(path.dirname(cfg), { recursive: true });
-    node("merge-session-recording-hooks", cli, cfg, manifest);
-  } else if (answer === "uc-yes") apply("yes");
-  else if (answer === "uc-no") apply("no");
-  else if (answer === "uc-cancel") apply("");
-  else if (answer === "uc-keep") {
-    apply("yes");
-    apply("keep");
-  } else {
-    apply("yes");
-    apply("remove");
-  }
-}
-
-describe("session-check writer: coexistence with session recording and usage capture (R11)", () => {
-  for (const cli of (["claude", "gemini", "copilot"] as const).filter(registrable)) {
-    for (const answer of ANSWERS) {
-      test(`${cli} ${answer}: check registered first, opt-in writer second, entry untouched`, async () => {
-        const sb = makeSandbox();
-        assert.equal((await writer(sb, "register", cli)).status, 0);
-        const ours = checkHandlers(cli, readJson(hookFile(sb, cli)));
-
-        optin(sb, cli, answer);
-
-        assert.deepEqual(checkHandlers(cli, readJson(hookFile(sb, cli))), ours);
-        if (cli === "copilot" && fs.existsSync(optinFile(sb, cli))) {
-          assert.deepEqual(checkHandlers(cli, readJson(optinFile(sb, cli))), []);
-        }
-        assertNoCliInvoked(sb);
-      });
-
-      test(`${cli} ${answer}: opt-in writer first, check registered second, opt-in entries untouched`, async () => {
-        const sb = makeSandbox();
-        optin(sb, cli, answer);
-        const before = fs.existsSync(optinFile(sb, cli)) ? readJson(optinFile(sb, cli)) : null;
-
-        assert.equal((await writer(sb, "register", cli)).status, 0);
-
-        const after = readJson(hookFile(sb, cli));
-        assert.equal(checkHandlers(cli, after).length, 1);
-        if (cli === "copilot") {
-          assert.deepEqual(before === null ? null : readJson(optinFile(sb, cli)), before);
-        } else if (before !== null) {
-          assert.deepEqual(withoutCheck(cli, after), before);
-        }
-        assertNoCliInvoked(sb);
-      });
-    }
-  }
-
-  test(`antigravity: register ${registrable("antigravity") ? "keeps one entry" : "removes only the earlier entry (R8 fallback)"} beside the transcript hooks`, async () => {
-    const sb = makeSandbox();
-    const target = hookFile(sb, "antigravity");
-    const others = {
-      "crewrig-mempalace-transcript": {
-        Stop: [{ type: "command", command: "bash /x/mempalace-transcript.sh Stop" }],
-      },
-      "operator-hook": { PreInvocation: [{ type: "command", command: "echo op" }] },
-    };
-    const seeded = {
-      ...others,
-      [HOOK_NAME]: {
-        PreInvocation: [
-          { type: "command", command: expectedCommand(sb, "antigravity"), timeout: 5 },
-        ],
-      },
-    };
-    writeFileDeep(target, JSON.stringify(seeded));
-
-    assert.equal((await writer(sb, "register", "antigravity")).status, 0);
-
-    const doc = readJson(target);
-    if (registrable("antigravity")) {
-      assert.equal(checkHandlers("antigravity", doc).length, 1);
-      assert.deepEqual(withoutCheck("antigravity", doc), others);
-    } else {
-      assert.deepEqual(doc, others);
-    }
-    assertNoCliInvoked(sb);
-  });
-});
 
 describe("committed manifests never carry the check (R11)", () => {
   test("no hooks/*-transcript-hooks.json or hooks/*-usage-capture-hooks.json names mempalace-session-check", () => {

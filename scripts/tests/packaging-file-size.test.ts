@@ -15,7 +15,7 @@ const LIMIT = 300;
 // test-select: scans scripts/tests/tar-writer.test.ts, scripts/tests/packaging-file-size.test.ts, scripts/tests/docs-index.test.ts
 // test-select: scans scripts/tests/packaging-release-package.test.ts, scripts/tests/packaging-release-package-cli.test.ts
 // test-select: scans scripts/tests/packaging-spawn-tiers.test.ts, scripts/tests/packaging-entries.test.ts, scripts/tests/release-sync-manifests.test.ts
-// test-select: scans scripts/tests/packaging-release-differential.test.ts, scripts/tests/packaging-release-golden-portable.test.ts
+// test-select: scans scripts/tests/packaging-release-differential.test.ts, scripts/tests/packaging-release-differential-b.test.ts, scripts/tests/packaging-release-golden-portable.test.ts
 // test-select: scans scripts/tests/windows-packaging-entries.test.ts, scripts/tests/lib/tar-reader.ts, scripts/tests/lib/docs-index-trees.ts
 // test-select: scans scripts/tests/lib/release-sandbox.ts, scripts/tests/lib/packaging-release-*.ts, scripts/tests/lib/windows-packaging-*.ts
 // test-select: scans scripts/build-docs-index.ts, scripts/package-extension.ts, scripts/package-extensions.ts
@@ -25,7 +25,7 @@ const COVERED = {
   directories: ["scripts/lib/packaging", "scripts/lib/docs-index"],
   patterns: [
     /^scripts\/tests\/(tar-writer|packaging-file-size|docs-index|packaging-release-package|packaging-release-package-cli|packaging-spawn-tiers|packaging-entries|release-sync-manifests)\.test\.ts$/,
-    /^scripts\/tests\/(packaging-release-differential|packaging-release-golden-portable|windows-packaging-entries)\.test\.ts$/,
+    /^scripts\/tests\/(packaging-release-differential|packaging-release-differential-b|packaging-release-golden-portable|windows-packaging-entries)\.test\.ts$/,
     /^scripts\/tests\/lib\/(tar-reader|docs-index-trees|release-sandbox)\.ts$/,
     /^scripts\/tests\/lib\/(packaging-release|windows-packaging)-[a-z-]+\.ts$/,
     /^scripts\/(build-docs-index|package-extension|package-extensions|release-package-extension|release-sync-manifests|monorepo-release)\.ts$/,

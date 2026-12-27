@@ -44,8 +44,11 @@ const SUITES: readonly string[] = [
   "scripts/tests/extension-provenance-render.test.ts",
 ];
 const PROOF = "scripts/tests/lib/windows-extension-proof.ts";
-/** The packaging suite, and the cases of it that read the live extension (`release-*`, `package-*`). */
-const PACKAGING = "scripts/tests/packaging-release-differential.test.ts";
+/** The two halves of the packaging suite, and the cases of them that read the live extension (`release-*`, `package-*`). */
+const PACKAGING = [
+  "scripts/tests/packaging-release-differential.test.ts",
+  "scripts/tests/packaging-release-differential-b.test.ts",
+];
 const PACKAGING_CASES = "(release|package)-";
 
 /** The environment of a nested run, built from nothing: no variable of this run reaches it. */
@@ -170,9 +173,11 @@ describe("a release of hello-world keeps the build proofs green (spec 0254 R22, 
     assert.match(run.output, /^windows-extension-proof: OK$/m);
   });
 
-  it(`${PACKAGING} passes on the released tree for the cases that read the live extension`, () => {
-    runSuite(root, PACKAGING, PACKAGING_CASES);
-  });
+  for (const file of PACKAGING) {
+    it(`${file} passes on the released tree for the cases that read the live extension`, () => {
+      runSuite(root, file, PACKAGING_CASES);
+    });
+  }
 });
 
 /** `files` with the version line of `name` set to `version`, the rest unchanged: one manifest drifts. */

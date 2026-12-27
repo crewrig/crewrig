@@ -9,7 +9,7 @@
 // directory, for a check that must not touch the committed files.
 //
 // OS: any OS with Node.js 24. No bash, jq, fzf or container is needed: the differential suite
-// (create-extension-differential.test.ts) asserts the entry against these manifests on every OS,
+// (create-extension-differential.test.ts and its -b half) asserts the entry against these manifests on every OS,
 // so a clean checkout regenerates with no change on any of them.
 //
 // It writes only the manifests whose text changes, prints their paths, and prints "golden unchanged"

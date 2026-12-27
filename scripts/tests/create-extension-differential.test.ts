@@ -6,22 +6,18 @@
 // paths, and its stdout, stderr, status and every file it wrote must equal the entry's. Once the
 // `.sh` is a forwarding shim (the switch, spec 0258 requirement 32) that leg is skipped with an
 // explicit reason and the entry is judged against the stored manifests alone. The behaviours only the entry has are tagged (h), spec 0258 R31.
+// The manifest leg is in two halves, so the two files take about the same time: this file runs half a
+// of the 64 masks, create-extension-differential-b.test.ts the other half.
 
 import assert from "node:assert/strict";
-import fs from "node:fs";
 import { describe, test } from "node:test";
 
 import { LIVE_MASKS, SHELL_LEG_SKIP, createCases, maskSpec } from "./lib/create-extension-cases.ts";
-import {
-  MASKS,
-  diffManifests,
-  goldenFile,
-  manifestOf,
-  nameOf,
-  readGolden,
-} from "./lib/create-extension-golden.ts";
+import { defineManifestMasks } from "./lib/create-extension-differential-suite.ts";
+import { diffManifests, manifestOf, nameOf, readGolden } from "./lib/create-extension-golden.ts";
 import type { RunSpec } from "./lib/create-extension-observe.ts";
 import { GAP_SETS, STAGING_DIRS, gapBuilder } from "./lib/create-extension-gap-stubs.ts";
+import { ALL_MASKS, HALVES, halvesUnion } from "./lib/create-extension-mask-halves.ts";
 import { writeFile } from "./lib/create-extension-sandbox.ts";
 
 const cases = createCases();
@@ -29,18 +25,13 @@ const cases = createCases();
 const BROKEN_BUILDER = (root: string): void =>
   writeFile(root, "scripts/build-extension.ts", "process.exitCode = 3;\n");
 
-describe("the entry against the committed manifests (all 64 masks)", () => {
-  test("a manifest exists for every mask", () => {
-    for (const mask of MASKS) assert.ok(fs.existsSync(goldenFile(mask)), `mask ${mask}`);
+describe("the 64 masks of the halves", () => {
+  test("the two halves add up to the 64 masks", () => {
+    assert.deepEqual(halvesUnion(), [...ALL_MASKS]);
   });
-  for (const mask of MASKS) {
-    test(`mask ${mask}`, () => {
-      const observed = cases.observe("entry", maskSpec(mask));
-      assert.equal(observed.status, 0, observed.stderr);
-      assert.deepEqual(diffManifests(manifestOf(observed), readGolden(mask)), []);
-    });
-  }
 });
+
+defineManifestMasks(cases, HALVES.a);
 
 describe("the shell and the entry, live", { skip: SHELL_LEG_SKIP }, () => {
   const same = (spec: RunSpec, prepare?: (root: string) => void): void => {
