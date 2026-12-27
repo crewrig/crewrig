@@ -250,8 +250,8 @@ export const SKIP_RULES: Record<string, (input: VerdictInput) => boolean> = {
 /**
  * The delta of one caller of a reused ready run (spec 0329 R39): the caller must be `success`, whatever a skip rule
  * permits, and each of its delta jobs must export the result `success`. A caller that is not `success` is one offender,
- * named by the caller. Otherwise each delta job that is not `success` is one offender, named `<caller> / <callee job>`.
- * An absent or empty value is reported as `missing`.
+ * named by the caller, and comes first. Each delta job that is not `success` is then one offender, named
+ * `<caller> / <callee job>`, whatever the caller's result. An absent or empty value is reported as `missing`.
  */
 function deltaOffenders(
   input: VerdictInput,
@@ -260,16 +260,14 @@ function deltaOffenders(
 ): Offender[] {
   const need = own(input.needs, caller);
   const callerResult = need?.result || "missing";
-  if (callerResult !== "success")
-    return [
-      {
-        job: caller,
-        result: callerResult,
-        reason: "a reused ready run needs this caller to succeed (spec 0329 R39)",
-      },
-    ];
-  const outputs: Record<string, string> = need?.outputs ?? {};
   const offenders: Offender[] = [];
+  if (callerResult !== "success")
+    offenders.push({
+      job: caller,
+      result: callerResult,
+      reason: "a reused ready run needs this caller to succeed (spec 0329 R39)",
+    });
+  const outputs: Record<string, string> = need?.outputs ?? {};
   for (const callee of callees) {
     const value = own(outputs, callee) || "missing";
     if (value !== "success")

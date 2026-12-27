@@ -12,7 +12,7 @@ version: 2.0.0
 
 ## Intent
 
-A maintainer marking a pull request ready notices that, when the draft run on the same head, the same base commit and the same merged tree already went green with the same selection, the ready run does not repeat that Linux work: it runs again only the checks that a draft run relaxes or that depend on state outside the tree, and starts the Windows jobs the change still needs. Any doubt (no draft run, a red or foreign run, a different base commit, tree or selection, an API failure) runs the full ready set. This document is the part of the staged-workflows specification that covers the draft evidence and its lookup, what a reused ready run skips, the fallbacks and the proof. Split from spec 0287 by issue #2526; requirement ids kept their numbers.
+A maintainer marking a pull request ready notices that, when the draft run on the same head, the same base commit and the same merged tree already went green with the same selection, the ready run does not repeat that Linux work: it starts again only the jobs that hold a check that a draft run relaxes or that depends on state outside the tree, and starts the Windows jobs the change still needs. Any doubt (no draft run, a red or foreign run, a different base commit, tree or selection, an API failure) runs the full ready set. This document is the part of the staged-workflows specification that covers the draft evidence and its lookup, what a reused ready run skips, the fallbacks and the proof. Split from spec 0287 by issue #2526; requirement ids kept their numbers.
 
 ## Requirements
 

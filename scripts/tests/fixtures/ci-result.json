@@ -2100,7 +2100,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["governance"]
+      "offenders": ["governance", "governance / checks", "governance / check-spec-id-reserved"]
     },
     {
       "name": "reuse R39: governance skipped with an empty run id is refused",
@@ -2387,7 +2387,12 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["gate", "governance"]
+      "offenders": [
+        "gate",
+        "governance",
+        "governance / checks",
+        "governance / check-spec-id-reserved"
+      ]
     },
     {
       "name": "reuse R39: governance skipped with gate skipped is refused",
@@ -2401,7 +2406,12 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["gate", "governance"]
+      "offenders": [
+        "gate",
+        "governance",
+        "governance / checks",
+        "governance / check-spec-id-reserved"
+      ]
     },
     {
       "name": "reuse R39: governance skipped with gate cancelled is refused",
@@ -2415,7 +2425,12 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["gate", "governance"]
+      "offenders": [
+        "gate",
+        "governance",
+        "governance / checks",
+        "governance / check-spec-id-reserved"
+      ]
     },
     {
       "name": "reuse R39: extensions skipped on a reused ready run passes",
@@ -2756,7 +2771,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["integration"]
+      "offenders": ["integration", "integration / skill-evals-attestation"]
     },
     {
       "name": "reuse R39: integration skipped with an empty run id is refused",
@@ -3043,7 +3058,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["gate", "integration"]
+      "offenders": ["gate", "integration", "integration / skill-evals-attestation"]
     },
     {
       "name": "reuse R39: integration skipped with gate skipped is refused",
@@ -3057,7 +3072,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["gate", "integration"]
+      "offenders": ["gate", "integration", "integration / skill-evals-attestation"]
     },
     {
       "name": "reuse R39: integration skipped with gate cancelled is refused",
@@ -3071,7 +3086,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["gate", "integration"]
+      "offenders": ["gate", "integration", "integration / skill-evals-attestation"]
     },
     {
       "name": "reuse R39: the six jobs skipped together on a reused ready run are refused for the two delta callers only",
@@ -3089,7 +3104,13 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["governance", "integration"]
+      "offenders": [
+        "governance",
+        "integration",
+        "governance / checks",
+        "governance / check-spec-id-reserved",
+        "integration / skill-evals-attestation"
+      ]
     },
     {
       "name": "reuse R39: the six jobs skipped together with pr-scope reuse false are all refused",

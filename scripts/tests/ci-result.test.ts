@@ -1165,6 +1165,22 @@ describe("a reused ready run cites the draft run (spec 0329 R39)", () => {
     assert.equal(r.code, 1, r.err);
     assert.match(r.err, /ci-result: governance skipped/);
   });
+  it("1: cancelled delta callers print the delta jobs that are not success (run 52129482105)", () => {
+    const needs = JSON.parse(reusedNeeds(reused)) as Record<string, NeedResult>;
+    needs["governance"] = {
+      result: "cancelled",
+      outputs: { checks: "cancelled", "check-spec-id-reserved": "success" },
+    };
+    needs["integration"] = {
+      result: "cancelled",
+      outputs: { "skill-evals-attestation": "cancelled" },
+    };
+    const r = run({ ...prEnv(reused), NEEDS_JSON: JSON.stringify(needs) });
+    assert.equal(r.code, 1, r.err);
+    assert.match(r.err, /ci-result: governance \/ checks cancelled: /);
+    assert.match(r.err, /ci-result: integration \/ skill-evals-attestation cancelled: /);
+    assert.ok(!r.err.includes("governance / check-spec-id-reserved"), r.err);
+  });
   it("1: reuse TRUE with every job success is red on pr-scope", () => {
     const r = run({
       ...envOf("pull_request", "all"),
@@ -1276,7 +1292,8 @@ const DELTA_ROWS: Row[] = [
   ...Object.keys(DELTA).flatMap((caller) =>
     ["skipped", "failure", "cancelled", "missing"].flatMap((result) =>
       // With the delta outputs green, only the check on the caller refuses; with none, as GitHub writes them for a job
-      // that did not run, the caller is still the one offender.
+      // that did not run, each delta job is named after the caller (review finding i1-F6). An absent caller has no
+      // outputs, whatever the row gives.
       (
         [
           ["delta outputs success", "success"],
@@ -1289,7 +1306,10 @@ const DELTA_ROWS: Row[] = [
           delta: Object.fromEntries(
             (DELTA[caller] as string[]).map((j) => [`${caller} / ${j}`, value]),
           ),
-          offenders: [caller],
+          offenders:
+            value === "success" && result !== "missing"
+              ? [caller]
+              : [caller, ...(DELTA[caller] as string[]).map((j) => `${caller} / ${j}`)],
         }),
       ),
     ),
@@ -1299,7 +1319,7 @@ const DELTA_ROWS: Row[] = [
       name: `${caller} skipped where its selection would permit it`,
       selected: ",x,",
       results: { [caller]: "skipped" },
-      offenders: [caller],
+      offenders: [caller, ...(DELTA[caller] as string[]).map((j) => `${caller} / ${j}`)],
     }),
   ),
 ];
@@ -1375,6 +1395,65 @@ describe("the delta of a reused ready run (spec 0329 R39)", () => {
     it(`delta outputs are ignored on a run that is not reused: ${row.name}`, () => {
       assert.deepEqual(offendersOf(inputOf(row)), []);
     });
+});
+
+// Review finding i1-F6: a red delta job makes its caller red, so the caller line alone hid which job failed.
+describe("a delta caller that is not success still names its delta jobs (spec 0329 R39)", () => {
+  const CALLER_REASON = "a reused ready run needs this caller to succeed (spec 0329 R39)";
+  const JOB_REASON = "a delta job of a reused ready run must export success (spec 0329 R39)";
+  const caller = (job: string, result: string) => ({ job, result, reason: CALLER_REASON });
+  const delta = (job: string, result: string) => ({ job, result, reason: JOB_REASON });
+  /** GitHub run 52129482105: both delta callers cancelled, one of the governance delta jobs already done. */
+  const RUN_52129482105 = reusedRow({
+    results: { governance: "cancelled", integration: "cancelled" },
+    delta: {
+      "governance / checks": "cancelled",
+      "governance / check-spec-id-reserved": "success",
+      "integration / skill-evals-attestation": "cancelled",
+    },
+  });
+
+  it("run 52129482105: each caller, then its delta jobs that are not success", () => {
+    assert.deepEqual(verdict(inputOf(RUN_52129482105)), [
+      caller("governance", "cancelled"),
+      delta("governance / checks", "cancelled"),
+      caller("integration", "cancelled"),
+      delta("integration / skill-evals-attestation", "cancelled"),
+    ]);
+  });
+  it("the delta jobs follow their caller in the order of REUSE_DELTA", () => {
+    const row = reusedRow({
+      results: { governance: "failure" },
+      delta: {
+        "governance / check-spec-id-reserved": "failure",
+        "governance / checks": "skipped",
+      },
+    });
+    assert.deepEqual(verdict(inputOf(row)), [
+      caller("governance", "failure"),
+      delta("governance / checks", "skipped"),
+      delta("governance / check-spec-id-reserved", "failure"),
+    ]);
+  });
+  for (const result of ["skipped", "missing"])
+    it(`callers ${result} with no outputs name each delta job as missing`, () => {
+      const row = reusedRow({ results: { governance: result, integration: result } });
+      assert.deepEqual(verdict(inputOf(row)), [
+        caller("governance", result),
+        delta("governance / checks", "missing"),
+        delta("governance / check-spec-id-reserved", "missing"),
+        caller("integration", result),
+        delta("integration / skill-evals-attestation", "missing"),
+      ]);
+    });
+  it("a run that is not reused names the cancelled callers only", () => {
+    assert.deepEqual(
+      verdict(inputOf({ ...RUN_52129482105, reuse: "false" }))
+        .filter((o) => o.job === "governance" || o.job.includes(" / ") || o.job === "integration")
+        .map((o) => o.job),
+      ["governance", "integration"],
+    );
+  });
 });
 
 describe("the closed rule on reuse (spec 0329 R39)", () => {
