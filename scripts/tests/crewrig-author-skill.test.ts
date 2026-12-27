@@ -3,12 +3,11 @@
 // fixture organization with a temporary HOME; the scaffold is the compiled skill's file, run from the organization.
 
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { before, describe, test } from "node:test";
 
-import { NO_TYPELESS_WARNING, REPO, trackRigs, trackServers } from "./lib/launcher-rig.ts";
+import { ensureBuiltTier, trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import { CLI_NAMES, archiveOfVersion, newWorld, type World } from "./lib/org-rig.ts";
 import { digestTree, requireIsolation } from "./lib/runtime-rig.ts";
 import { readTarGz, type TarRecord } from "./lib/tar-reader.ts";
@@ -27,10 +26,9 @@ let probe = "";
 before(() => requireIsolation(rigs));
 
 before(async () => {
-  // The compile refreshes `dist/` but does not remove the output of a deleted source: its folders stay until deleted.
-  const script = path.join(REPO, "scripts", "build-components.ts");
-  const compile = spawnSync(process.execPath, [NO_TYPELESS_WARNING, script], { cwd: REPO });
-  assert.equal(compile.status, 0, `build-components.ts: ${compile.stdout}${compile.stderr}`);
+  // The library tier of this test run, built once by the processes of the run under the lock of launcher-rig.ts (the
+  // compile refreshes `dist/` but does not remove the output of a deleted source: its folders stay until deleted).
+  ensureBuiltTier();
   world = await newWorld(rigs, servers);
   probe = world.makeOrg();
   const format = await world.run(probe, "author", ["format", "--path"]);

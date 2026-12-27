@@ -432,7 +432,7 @@ jobs:
 
   # Spec 0320 (ticket #2237): the five author suites (check, evals, promote, format and dispatch), moved out of `windows-crewrig-launcher`, and the usage price organization suite (R14)
   # (ci/capabilities/windows-author.yml, `windows-crewrig-author`). Path-gated like the Linux leg, so the gate input stays
-  # at its default, and GATE_FORCE forces that gate at tier full (R36). The six suites run one after another. Lane successor
+  # at its default, and GATE_FORCE forces that gate at tier full (R36). The six suites run at the default test concurrency. Lane successor
   # of windows-tooling (spec 0287 R29, R30, R33), with the same `!cancelled()` condition as windows-crewrig-launcher.
   # timeout-minutes: 14 guards against a hung step in one of the six suites. W = 485 s, the longest green job before the usage price suite was added (its Windows time is not measured yet; its Linux time is about 31 s, so the guard holds while W stays at or below 540 s, to be checked on the first run that includes it), over the green
   # jobs of at least 100 s of the main and merge_group runs 2026-12-18 09:26-21:49 UTC and the pull_request runs 2026-12-17 09:34
