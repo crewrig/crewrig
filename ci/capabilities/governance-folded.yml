@@ -314,6 +314,7 @@ capabilities:
       - "scripts/lib/worktree-claim/types.ts" # gap
       - "scripts/tests/lib/production-ports.ts" # gap
       - "scripts/tests/lib/session-check-hooks-kit.ts" # gap
+      - "scripts/tests/lib/session-check-coexistence.ts"
     portability: portable
     requires:
       runtime: node@24

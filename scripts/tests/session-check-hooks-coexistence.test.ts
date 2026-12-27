@@ -1,5 +1,7 @@
 // session-check-hooks-coexistence.test.ts — the coexistence group of the session-check writer (spec 0246 R9, R11,
-// plan v4 steps 5 and 8, v3 step 9); the writer groups are in session-check-hooks.test.ts.
+// plan v4 steps 5 and 8, v3 step 9), half a: the check registered first, and the antigravity case. Half b
+// (session-check-hooks-coexistence-b.test.ts) runs the opt-in writer first. The helpers are in
+// lib/session-check-coexistence.ts; the writer groups are in session-check-hooks.test.ts.
 //
 // Black box: scripts/session-check-hooks.ts runs as a child process against a
 // scratch HOME (session-check-harness.ts). The coexistence cases drive the REAL
@@ -9,28 +11,11 @@
 // independently of the writer's own matcher.
 
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
 
-import {
-  type Cli,
-  CLIS,
-  REPO,
-  WRITER_TS,
-  assertNoCliInvoked,
-  hookCommand,
-  makeSandbox,
-  run,
-  shq,
-  writeFileDeep,
-  type Sandbox,
-} from "./lib/session-check-harness.ts";
-import {
-  ANTIGRAVITY_SESSION_CHECK,
-  SESSION_CHECK_CHANNELS,
-} from "../lib/mempalace-registration.ts";
+import { assertNoCliInvoked, makeSandbox, writeFileDeep } from "./lib/session-check-harness.ts";
 import {
   HOOK_NAME,
   registrable,
@@ -41,47 +26,7 @@ import {
   readJson,
   writer,
 } from "./lib/session-check-hooks-kit.ts";
-
-function optinFile(sb: Sandbox, cli: Exclude<Cli, "antigravity">): string {
-  if (cli === "copilot")
-    return path.join(sb.home, ".copilot", "hooks", "copilot-transcript-hooks.json");
-  return hookFile(sb, cli);
-}
-
-const ANSWERS = ["sr-accept", "uc-yes", "uc-no", "uc-cancel", "uc-keep", "uc-remove"] as const;
-type Answer = (typeof ANSWERS)[number];
-
-/** One opt-in step as the setup runs it, through the usage-capture entry. */
-function optin(sb: Sandbox, cli: Exclude<Cli, "antigravity">, answer: Answer): void {
-  const cfg = optinFile(sb, cli);
-  const entry = path.join(REPO, "scripts", "usage-capture-optin.ts");
-  const manifest = path.join(REPO, "hooks", `${cli}-transcript-hooks.json`);
-  const node = (...args: string[]): string => {
-    const r = spawnSync(
-      process.execPath,
-      ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", entry, ...args],
-      { env: sb.env(), encoding: "utf8", cwd: sb.root },
-    );
-    assert.equal(r.status, 0, `${cli} ${answer} ${args[0]}: ${r.stdout}${r.stderr}`);
-    return r.stdout.trim();
-  };
-  const apply = (ans: string): void => {
-    node("apply", cli, cfg, REPO, node("state", cli, cfg), ans);
-  };
-  if (answer === "sr-accept") {
-    fs.mkdirSync(path.dirname(cfg), { recursive: true });
-    node("merge-session-recording-hooks", cli, cfg, manifest);
-  } else if (answer === "uc-yes") apply("yes");
-  else if (answer === "uc-no") apply("no");
-  else if (answer === "uc-cancel") apply("");
-  else if (answer === "uc-keep") {
-    apply("yes");
-    apply("keep");
-  } else {
-    apply("yes");
-    apply("remove");
-  }
-}
+import { ANSWERS, optin, optinFile } from "./lib/session-check-coexistence.ts";
 
 describe("session-check writer: coexistence with session recording and usage capture (R11)", () => {
   for (const cli of (["claude", "gemini", "copilot"] as const).filter(registrable)) {
@@ -96,23 +41,6 @@ describe("session-check writer: coexistence with session recording and usage cap
         assert.deepEqual(checkHandlers(cli, readJson(hookFile(sb, cli))), ours);
         if (cli === "copilot" && fs.existsSync(optinFile(sb, cli))) {
           assert.deepEqual(checkHandlers(cli, readJson(optinFile(sb, cli))), []);
-        }
-        assertNoCliInvoked(sb);
-      });
-
-      test(`${cli} ${answer}: opt-in writer first, check registered second, opt-in entries untouched`, async () => {
-        const sb = makeSandbox();
-        optin(sb, cli, answer);
-        const before = fs.existsSync(optinFile(sb, cli)) ? readJson(optinFile(sb, cli)) : null;
-
-        assert.equal((await writer(sb, "register", cli)).status, 0);
-
-        const after = readJson(hookFile(sb, cli));
-        assert.equal(checkHandlers(cli, after).length, 1);
-        if (cli === "copilot") {
-          assert.deepEqual(before === null ? null : readJson(optinFile(sb, cli)), before);
-        } else if (before !== null) {
-          assert.deepEqual(withoutCheck(cli, after), before);
         }
         assertNoCliInvoked(sb);
       });

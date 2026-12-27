@@ -762,7 +762,7 @@
       "kind": "whole-tree-copy",
       "reason": "copies every tracked file of the checkout into a sandbox for the scaffold gates; the gates read what their closure reaches, not a pattern of the copy"
     },
-    "scripts/tests/extension-release-bump.test.ts": {
+    "scripts/tests/lib/extension-release-sandbox.ts": {
       "kind": "whole-tree-copy",
       "reason": "copies the tracked tree into a throwaway repository root where it applies a release-shaped change to hello-world and runs the suites that read the live extension; the assertion does not depend on which other files exist"
     },

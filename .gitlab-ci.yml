@@ -353,6 +353,8 @@ extension-render:
         - "scripts/tests/extension-render-conformance-checks.test.ts"
         - "scripts/tests/extension-sandbox.test.ts"
         - "scripts/tests/extension-release-bump.test.ts"
+        - "scripts/tests/extension-release-bump-b.test.ts"
+        - "scripts/tests/lib/extension-release-sandbox.ts"
         - "scripts/tests/packaging-release-live-changelog.test.ts"
         - "scripts/tests/lib/extension-sandbox.ts"
         - "scripts/tests/lib/extension-render-conformance.ts"
@@ -1871,6 +1873,7 @@ mempalace-session-check:
         - "scripts/lib/worktree-claim/types.ts"
         - "scripts/tests/lib/production-ports.ts"
         - "scripts/tests/lib/session-check-hooks-kit.ts"
+        - "scripts/tests/lib/session-check-coexistence.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 derive-spec-status:

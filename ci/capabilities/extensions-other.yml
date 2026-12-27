@@ -29,6 +29,8 @@ capabilities:
       - "scripts/tests/extension-render-conformance-checks.test.ts"
       - "scripts/tests/extension-sandbox.test.ts"
       - "scripts/tests/extension-release-bump.test.ts"
+      - "scripts/tests/extension-release-bump-b.test.ts"
+      - "scripts/tests/lib/extension-release-sandbox.ts"
       - "scripts/tests/packaging-release-live-changelog.test.ts"
       - "scripts/tests/lib/extension-sandbox.ts"
       - "scripts/tests/lib/extension-render-conformance.ts"
