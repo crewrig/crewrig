@@ -43,12 +43,14 @@ extension from the release engine's dry run on the pushed commit:
    `🔖 Release <tag>, …`, with one folded release note per extension. When
    nothing is pending it closes a stale release PR.
 4. **Checks.** Events made with `GITHUB_TOKEN` start no workflow run, so the
-   branch push and the PR it opens get no check on their own. The driver
+   branch push and the PR it opens get no check on their own. While a release
+   PR is open (the run updated it or has just opened it), the driver
    dispatches `build.yml` (`workflow_dispatch`) on `release-pr/main`; its
    `ratchet` and `lint-typescript` checks (top-level jobs of `build.yml`, so
    their names do not change) are the ruleset's required contexts; so is
    `ci-result`, the top-level aggregate job of the same dispatched run, once
-   issue #2419 requires it.
+   issue #2419 requires it. With no release PR open, nothing is dispatched
+   (issue #2637).
 
 Merging the release PR (squash, merge or rebase) pushes to `main`, which
 runs step 1 for its extensions. They are no longer pending, so no new
@@ -66,10 +68,16 @@ merged head commit would suppress the very run that publishes them.
 `GITHUB_TOKEN` may open pull requests only when the repository setting
 **Allow GitHub Actions to create and approve pull requests** is on (and the
 organisation permits it). When it is off, the create call answers 403 and
-the run stays green: the branch is pushed, the checks are dispatched, and
-the run prints `RELEASE-PR-MANUAL <compare-url>` plus a warning annotation
-and a job-summary link. Open the PR from that link once; every later run
-updates it.
+the run stays green: the branch is pushed, and the run prints
+`RELEASE-PR-MANUAL <compare-url>` plus a warning annotation and a
+job-summary link. No checks are dispatched, since no PR is there to carry
+them.
+
+Open the PR from that link once. A PR that a person opens starts its own
+`pull_request` run, even though `GITHUB_TOKEN` pushed its head, so its
+required checks report. Every later run of the release workflow updates the
+PR and dispatches the checks, because the regenerated branch is again pushed
+with `GITHUB_TOKEN`.
 
 ## Output lines
 
@@ -77,7 +85,9 @@ updates it.
 - `RELEASE-PR-BRANCH release-pr/main` — the release branch was pushed.
 - `RELEASE-PR opened|updated #<n> <url>`, `RELEASE-PR closed #<n>`,
   `RELEASE-PR none`, `RELEASE-PR-MANUAL <url>`.
-- `RELEASE-PR-CHECKS dispatched build.yml ref=release-pr/main`.
+- `RELEASE-PR-CHECKS dispatched build.yml ref=release-pr/main`, or
+  `RELEASE-PR-CHECKS skipped: no release pull request is open` after
+  `RELEASE-PR-MANUAL`.
 - `RELEASE-FAILED release-pr step=push|pr` — the branch push or the PR/API
   call failed; the run fails.
 

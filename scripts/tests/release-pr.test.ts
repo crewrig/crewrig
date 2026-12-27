@@ -146,7 +146,7 @@ describe("syncReleasePr", () => {
     ]);
   });
 
-  test("a 403 on create (Actions may not open PRs) degrades to a manual link, still dispatching", async () => {
+  test("a 403 on create (Actions may not open PRs) degrades to a manual link and dispatches nothing", async () => {
     const { calls, out, summary } = await run([FOO], {
       [`GET ${PULLS}`]: { status: 200, body: [] },
       [`POST ${PULLS}`]: {
@@ -158,9 +158,13 @@ describe("syncReleasePr", () => {
     const url = "https://github.com/acme/fixture/compare/main...release-pr/main?expand=1";
     assert.equal(out[0], `RELEASE-PR-MANUAL ${url}`);
     assert.match(out[1] ?? "", /^::warning title=Release PR not opened::/);
-    assert.equal(out[2], "RELEASE-PR-CHECKS dispatched build.yml ref=release-pr/main");
+    assert.equal(out[2], "RELEASE-PR-CHECKS skipped: no release pull request is open");
+    assert.equal(out.length, 3);
     assert.match(summary[0] ?? "", /\[Open the release PR\]\(/);
-    assert.equal(calls.at(-1)?.path, DISPATCH);
+    assert.deepEqual(
+      calls.map((c) => `${c.method} ${c.path.split("?")[0]}`),
+      [`GET ${PULLS}`, `POST ${PULLS}`],
+    );
   });
 
   test("with nothing pending, a stale open PR is closed and nothing is dispatched or opened", async () => {
