@@ -1016,8 +1016,6 @@ evidence (spec 0283 R2). These capabilities keep their own command, or none; a t
 (`scripts/tests/ci-parity-ci-job.test.ts`) pins this list equal to the `specific` capabilities
 whose `command:` is absent or is not `task ci:<id>`:
 
-- `integration-inertness`: the R39 check of spec 0288 (issue #2360), whose own `run:` step
-  posts on epic #1822 and gates itself, with no `task` command.
 - `pr-scope`: the spec-only classifier of `build.yml` (spec 0287 R22), whose own `run:` step
   must not go through `ci-job` because a failure there runs `cancel-on-failure`. Its second
   output is `tier` (spec 0287 R35), one of `draft`, `ready`, `queue`, `push` or `full`. The tiers
