@@ -1,14 +1,18 @@
 // Spec 0287 R9, R38, R39 and R40 (issue #2492): the reuse operand and the wiring of the lookup in build.yml.
 // test-select: scans .github/workflows/build.yml, .github/workflows/_ci-*.yml, .github/actions/**, scripts/*, scripts/e2e/**, scripts/lib/**
 // (a) R39 (a): a hand-written truth table (fixtures/ci-draft-reuse-condition.json, rows) and the generated product
-// event x pr-scope result x tier x reuse x cancelled() over the six `if:` texts read from the committed build.yml, the
+// event x pr-scope result x tier x reuse x cancelled() over the four `if:` texts read from the committed build.yml, the
 // single skipping row being pull_request, success, ready, true, not cancelled; with mutants that each change a row.
+// Spec 0329 R39 (issue #2639): the two delta callers, their `with.selected` over the same product, the jobs that start
+// in their callees under the delta selection, and the agreement of build.yml, the callees and REUSE_DELTA.
 // (b) R40 items 12 and 14, which no decide() case can pin: the tier guard of the lookup step and the rows of the table.
 // (c) The step wiring of pr-scope (R38): `if:`, continue-on-error, timeout-minutes, values only through `env:`, the
-// token on the lookup step alone, the permissions and the outputs; with mutants. (d) checkJobConditions of spec 0309
+// token on the lookup step alone, the permissions and the outputs, and the informational step `ci-draft-reused` of spec
+// 0329 R39; with mutants. (d) checkJobConditions of spec 0309
 // R6(c) reports nothing, and reports an unguarded mutant. (e) The draft-flag guard of R9 and R38: no job, step or script
 // that a reused job can reach reads the draft flag unless a committed row (the `readers` of the fixture, keyed by file,
-// pattern and place, never by line number) maps it to a refusal of R40 or to a reason; one mutant per pattern fails it.
+// pattern and place, never by line number) maps it to the delta or to a reason; a `delta` row in a workflow is valid
+// only if its job starts under the delta selection; one mutant per pattern fails it.
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -17,6 +21,7 @@ import path from "node:path";
 import { describe, it } from "node:test";
 import { load } from "js-yaml";
 
+import { REUSE_DELTA } from "../ci-result.ts";
 import { readReference } from "../lib/ci-parity/reference-read.ts";
 import { checkJobConditions, show } from "../lib/ci-push/evaluate.ts";
 import type { PushInputs } from "../lib/ci-push/evaluate.ts";
@@ -60,8 +65,14 @@ const ROWS = FIXTURE.rows;
 const jobsOf = (text: string): Record<string, Obj> =>
   (yaml.load(text) as { jobs: Record<string, Obj> }).jobs;
 const norm = (v: unknown): string => String(v).replace(/\s+/g, " ").trim();
+/** The six jobs whose work the reuse output changes. */
 const REUSED = ["ratchet", "lint-typescript", "modules", "governance", "extensions", "integration"];
+/** The four that the reuse operand skips (spec 0329 R39), and the two that run the delta instead. */
+const SKIPPED = ["ratchet", "lint-typescript", "modules", "extensions"];
+const DELTA_CALLERS = ["governance", "integration"];
 const CONDS = Object.fromEntries(REUSED.map((j) => [j, String(jobsOf(BUILD_TEXT)[j]?.["if"])]));
+/** The delta of spec 0329 R39 as the selection that reduces a caller to it. */
+const DELTA_SELECTED = ",lint-specs,check-spec-id-reserved,skill-evals-attestation,";
 /** The reuse operand of R39, character for character. */
 const REUSE_OPERAND =
   "(github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.tier != 'ready' || needs.pr-scope.outputs.reuse != 'true')";
@@ -139,14 +150,14 @@ describe("R39 (a): the hand-written truth table of the reuse operand (fixture ro
         event,
       );
   });
-  for (const job of REUSED)
+  for (const job of SKIPPED)
     it(`${job}: the \`if:\` of the committed build.yml gives the expected run or skip on every hand-written row`, () => {
       const wrong = ROWS.filter((r) => runs(CONDS[job] ?? "", r) !== r.run).map((r) => r.name);
       assert.deepEqual(wrong, []);
     });
 });
 
-describe("R39 (a): the generated product over the six `if:` texts of build.yml", () => {
+describe("R39 (a): the generated product over the four `if:` texts of build.yml", () => {
   it("is 432 rows with exactly one skipping row that is not cancelled", () => {
     assert.equal(PRODUCT.length, 4 * 3 * 6 * 3 * 2);
     const skipping = PRODUCT.filter((r) => !r.cancelled && !expectRun(r));
@@ -158,15 +169,15 @@ describe("R39 (a): the generated product over the six `if:` texts of build.yml",
       true,
     );
   });
-  it("the six texts are the ones named by R39 and each carries the reuse operand once, after !cancelled()", () => {
-    for (const job of REUSED) {
+  it("the four texts are the ones named by R39 and each carries the reuse operand once, after !cancelled()", () => {
+    for (const job of SKIPPED) {
       const cond = norm(CONDS[job]);
       assert.ok(cond.startsWith("${{ !cancelled() && "), job);
       assert.equal(cond.split(REUSE_OPERAND).length - 1, 1, `${job}: one reuse operand`);
       assert.ok(cond.endsWith(`${REUSE_OPERAND} }}`), `${job}: the operand is the last one`);
     }
   });
-  for (const job of REUSED)
+  for (const job of SKIPPED)
     it(`${job}: ${PRODUCT.length} rows, one skipping, give the run or skip the spec states`, () => {
       assert.deepEqual(mismatches(CONDS[job] ?? ""), []);
     });
@@ -249,7 +260,7 @@ describe("R39 (a): the generated product over the six `if:` texts of build.yml",
         ),
     ],
   ];
-  for (const job of REUSED)
+  for (const job of SKIPPED)
     for (const [name, mutate] of mutants)
       it(`mutation of ${job}: ${name} mismatches at least one row`, () => {
         const cond = CONDS[job] ?? "";
@@ -263,22 +274,284 @@ describe("R39 (a): the generated product over the six `if:` texts of build.yml",
       });
 });
 
+// ---- spec 0329 R39 (issue #2639): the delta callers, the reduced selection and the agreement ----
+
+const GATE_SELECTED = ",gate-picked,";
+const calleeOf = (caller: string): string => `.github/workflows/_ci-${caller}.yml`;
+const readRepo = (file: string): string => fs.readFileSync(path.join(REPO, file), "utf8");
+function withSelected(caller: string, text: string = BUILD_TEXT): string {
+  return norm((jobsOf(text)[caller]?.["with"] as Obj | undefined)?.["selected"]);
+}
+/** The one accepted form of the delta `with.selected`: `<condition> && '<list>' || needs.gate.outputs.selected`. */
+const SELECTION_FORM = /^\$\{\{ (.+) && '([a-z0-9,-]+)' \|\| needs\.gate\.outputs\.selected \}\}$/;
+/**
+ * The value of a delta `with.selected` under `row`. The closed evaluator answers a boolean only (the push check of spec
+ * 0309 R6(c) uses it), so the whole text is matched here, the condition is evaluated and the branch picked from it.
+ */
+function selectionOf(text: string, row: Pick<Row, "event" | "scope" | "tier" | "reuse">): string {
+  const m = SELECTION_FORM.exec(text);
+  assert.ok(m !== null, `an accepted with.selected, got ${text}`);
+  const condition = m[1] ?? "";
+  assert.ok(!condition.includes("||"), "the condition is a conjunction");
+  return evalJobIf(`\${{ ${condition} }}`, {
+    ...pushContext("main"),
+    event_name: row.event,
+    needs: { "pr-scope": { result: row.scope, outputs: { tier: row.tier, reuse: row.reuse } } },
+  })
+    ? (m[2] ?? "")
+    : GATE_SELECTED;
+}
+const isReused = (r: Pick<Row, "event" | "scope" | "tier" | "reuse">): boolean =>
+  r.event === "pull_request" && r.scope === "success" && r.tier === "ready" && r.reuse === "true";
+const selectionMismatches = (text: string): string[] =>
+  PRODUCT.filter(
+    (r) => selectionOf(text, r) !== (isReused(r) ? DELTA_SELECTED : GATE_SELECTED),
+  ).map((r) => JSON.stringify(r));
+
+describe("R39 (a): the two delta callers over the generated product", () => {
+  const DELTA_IF = "${{ !cancelled() && needs.gate.result == 'success' }}";
+  for (const job of DELTA_CALLERS) {
+    it(`${job}: runs on every row that is not cancelled, without a reuse operand`, () => {
+      assert.equal(norm(CONDS[job]), DELTA_IF);
+      for (const r of PRODUCT)
+        assert.equal(runs(CONDS[job] ?? "", r), !r.cancelled, JSON.stringify(r));
+    });
+    it(`${job}: does not run when gate did not succeed`, () => {
+      for (const result of ["failure", "cancelled", "skipped"])
+        assert.equal(
+          evalJobIf(CONDS[job], {
+            ...pushContext("main"),
+            event_name: "pull_request",
+            needs: { gate: { result } },
+          }),
+          false,
+          result,
+        );
+    });
+    it(`${job}: with.selected is the delta exactly on pull_request, success, ready, true`, () => {
+      assert.deepEqual(selectionMismatches(withSelected(job)), []);
+    });
+    const mutants: [string, string, string][] = [
+      ["the event clause dropped", "github.event_name == 'pull_request' && ", ""],
+      ["the result clause dropped", "needs.pr-scope.result == 'success' && ", ""],
+      ["the tier clause dropped", "needs.pr-scope.outputs.tier == 'ready' && ", ""],
+      ["the reuse clause reading false", "outputs.reuse == 'true'", "outputs.reuse == 'false'"],
+      ["the tier literal changed", "outputs.tier == 'ready'", "outputs.tier == 'draft'"],
+    ];
+    for (const [name, from, to] of mutants)
+      it(`mutation of ${job} with.selected: ${name} mismatches at least one row`, () => {
+        const text = withSelected(job);
+        const mutated = text.replace(from, to);
+        assert.notEqual(mutated, text, "the mutation must apply");
+        assert.ok(selectionMismatches(mutated).length > 0);
+      });
+  }
+  // GitHub compares without case, so the workflow reduces where ci-result sees no reuse: the closed rule of the script
+  // refuses that run (ci-result.test.ts).
+  it("a reuse output of TRUE also reduces the selection, which ci-result must therefore refuse", () => {
+    for (const job of DELTA_CALLERS)
+      assert.equal(
+        selectionOf(withSelected(job), {
+          event: "pull_request",
+          scope: "success",
+          tier: "ready",
+          reuse: "TRUE",
+        }),
+        DELTA_SELECTED,
+      );
+  });
+});
+
+const jobNeeds = (job: Obj | undefined): string[] => [job?.["needs"] ?? []].flat().map(String);
+/** Every job `key` needs, directly or through another one. */
+function ancestorsOf(jobs: Record<string, Obj>, key: string): string[] {
+  const seen = new Set<string>();
+  const visit = (k: string): void => {
+    for (const n of jobNeeds(jobs[k]))
+      if (!seen.has(n)) {
+        seen.add(n);
+        visit(n);
+      }
+  };
+  visit(key);
+  return [...seen].sort();
+}
+/**
+ * The jobs of a callee that start on a pull request under `selected`. A job succeeds or is skipped. `success()` is false
+ * behind a skipped job anywhere up the needs chain, and a condition without a status function gets it implicitly.
+ */
+function startedJobs(jobs: Record<string, Obj>, selected: string = DELTA_SELECTED): string[] {
+  const memo = new Map<string, boolean>();
+  const starts = (key: string): boolean => {
+    const known = memo.get(key);
+    if (known !== undefined) return known;
+    const success = ancestorsOf(jobs, key).every(starts);
+    const condition = jobs[key]?.["if"];
+    const result =
+      condition === undefined
+        ? success
+        : evalJobIf(condition, {
+            ...pushContext("main"),
+            event_name: "pull_request",
+            inputs: { selected },
+            success,
+          });
+    memo.set(key, result);
+    return result;
+  };
+  return Object.keys(jobs).filter(starts).sort();
+}
+
+describe("R39: under the delta selection exactly the delta jobs start in the two callees", () => {
+  const governance = jobsOf(readRepo(calleeOf("governance")));
+  const integration = jobsOf(readRepo(calleeOf("integration")));
+  it("starts governance / checks, governance / check-spec-id-reserved and integration / skill-evals-attestation", () => {
+    assert.deepEqual(startedJobs(governance), ["check-spec-id-reserved", "checks"]);
+    assert.deepEqual(startedJobs(integration), ["skill-evals-attestation"]);
+  });
+  const behind: [string, Record<string, Obj>, string, string[]][] = [
+    ["checks", governance, "checks", []],
+    [
+      "check-spec-id-reserved",
+      governance,
+      "check-spec-id-reserved",
+      ["docs-and-provisioning", "frontmatter", "repo-checks", "taskfile-commands", "taskfile-tree"],
+    ],
+    [
+      "skill-evals-attestation",
+      integration,
+      "skill-evals-attestation",
+      ["chroma-mcp", "golden-regen-setup"],
+    ],
+  ];
+  for (const [name, jobs, key, ancestors] of behind)
+    it(`${name} starts behind ${ancestors.length} skipped jobs: ${ancestors.join(", ") || "none"}`, () => {
+      assert.deepEqual(ancestorsOf(jobs, key), ancestors);
+      const started = startedJobs(jobs);
+      for (const a of ancestors) assert.ok(!started.includes(a), `${a} is skipped`);
+      assert.ok(started.includes(key), `${key} starts`);
+    });
+  for (const [name, jobs, key, ancestors] of behind)
+    if (ancestors.length > 0)
+      it(`mutation: ${name} without !cancelled() does not start behind its skipped jobs`, () => {
+        const condition = String(jobs[key]?.["if"]);
+        const mutated = condition.replace("!cancelled() && ", "");
+        assert.notEqual(mutated, condition, "the mutation must apply");
+        assert.ok(
+          !startedJobs({ ...jobs, [key]: { ...jobs[key], if: mutated } }).includes(key),
+          `${key} is skipped by the implicit success()`,
+        );
+      });
+});
+
+/** Throws unless build.yml, REUSE_DELTA and the two callees name the same delta (spec 0329 R39). */
+function assertDeltaAgreement(build: string, callees: Record<string, string>): void {
+  assert.deepEqual(Object.keys(REUSE_DELTA).sort(), DELTA_CALLERS, "REUSE_DELTA: the callers");
+  for (const caller of DELTA_CALLERS) {
+    const m = SELECTION_FORM.exec(withSelected(caller, build));
+    assert.equal(m?.[2], DELTA_SELECTED, `${caller}: the literal of with.selected`);
+    const delta = [...(REUSE_DELTA[caller] ?? [])].sort();
+    const doc = yaml.load(callees[caller] ?? "") as {
+      on: { workflow_call?: { outputs?: Record<string, Obj> } };
+      jobs: Record<string, Obj>;
+    };
+    assert.deepEqual(
+      Object.fromEntries(
+        Object.entries(doc.on.workflow_call?.outputs ?? {}).map(([k, v]) => [k, v["value"]]),
+      ),
+      Object.fromEntries(delta.map((job) => [job, `\${{ jobs.${job}.result }}`])),
+      `${caller}: the exported results`,
+    );
+    for (const job of delta) assert.ok(doc.jobs[job] !== undefined, `${caller}: job ${job}`);
+    assert.deepEqual(startedJobs(doc.jobs), delta, `${caller}: the jobs that start`);
+  }
+  const checks = jobsOf(callees["governance"] ?? "")["checks"] as Obj;
+  assert.ok(!("if" in checks), "checks: no if:");
+  const lint = (checks["steps"] as Obj[]).filter((s) => s["id"] === "lint-specs");
+  assert.equal(lint.length, 1, "lint-specs is a step of checks");
+  assert.equal(lint[0]?.["if"], "${{ !cancelled() }}", "lint-specs: no other condition");
+}
+
+describe("R39: build.yml, REUSE_DELTA and the callees agree on the delta", () => {
+  const callees = Object.fromEntries(DELTA_CALLERS.map((c) => [c, readRepo(calleeOf(c))]));
+  it("holds on the committed tree", () => {
+    assert.doesNotThrow(() => assertDeltaAgreement(BUILD_TEXT, callees));
+  });
+  for (const caller of DELTA_CALLERS)
+    it(`mutation: the literal changed in ${caller} alone fails`, () => {
+      const lines = BUILD_TEXT.split("\n");
+      const value = String((jobsOf(BUILD_TEXT)[caller]?.["with"] as Obj)["selected"]);
+      const at = lines.indexOf(`      selected: ${value}`, lines.indexOf(`  ${caller}:`));
+      assert.ok(at > 0);
+      lines[at] = (lines[at] ?? "").replace(",check-spec-id-reserved,", ",");
+      assert.throws(
+        () => assertDeltaAgreement(lines.join("\n"), callees),
+        new RegExp(`${caller}: the literal`),
+      );
+    });
+  const edits: [string, string, (t: string) => string, RegExp][] = [
+    [
+      "an export removed from governance",
+      "governance",
+      (t) => t.replace(/\n {6}check-spec-id-reserved: \{value:[^\n]*/, ""),
+      /governance: the exported results/,
+    ],
+    [
+      "the export of integration reading another job",
+      "integration",
+      (t) => t.replace("jobs.skill-evals-attestation.result", "jobs.chroma-mcp.result"),
+      /integration: the exported results/,
+    ],
+    [
+      "a condition on lint-specs",
+      "governance",
+      (t) =>
+        t.replace(
+          '{name: lint-specs, id: lint-specs, if: "${{ !cancelled() }}"',
+          '{name: lint-specs, id: lint-specs, if: "${{ !cancelled() && false }}"',
+        ),
+      /lint-specs: no other condition/,
+    ],
+    [
+      "an if: on checks",
+      "governance",
+      (t) => t.replace("\n  checks:\n", "\n  checks:\n    if: ${{ !cancelled() }}\n"),
+      /checks: no if:/,
+    ],
+  ];
+  for (const [name, caller, edit, pattern] of edits)
+    it(`mutation: ${name} fails`, () => {
+      const text = callees[caller] ?? "";
+      const mutated = edit(text);
+      assert.notEqual(mutated, text, "the mutation must apply");
+      assert.throws(
+        () => assertDeltaAgreement(BUILD_TEXT, { ...callees, [caller]: mutated }),
+        pattern,
+      );
+    });
+});
+
 // ---- (b) R40 items 12 and 14 ----
 
 describe("R40 items 12 and 14: the cases that decide() cannot pin", () => {
   const stepsOf = (text: string): Obj[] => (jobsOf(text)["pr-scope"]?.["steps"] as Obj[]) ?? [];
   const lookupOf = (text: string): Obj => stepsOf(text).find((s) => s["id"] === "reuse") as Obj;
 
-  it("R40 item 12: the lookup step runs on a pull_request at tier ready only, and every other tier runs the six jobs", () => {
+  it("R40 item 12: the lookup step runs on a pull_request at tier ready only, and every other tier runs the four jobs in full", () => {
     assert.equal(
       norm(lookupOf(BUILD_TEXT)["if"]),
       "github.event_name == 'pull_request' && steps.scope.outputs.tier == 'ready'",
     );
     const rows = ROWS.filter((r) => r.item === 12);
     assert.ok(rows.length >= 7);
-    for (const row of rows)
-      for (const job of REUSED)
+    for (const row of rows) {
+      for (const job of SKIPPED)
         assert.equal(runs(CONDS[job] ?? "", row), true, `${job}: ${row.name}`);
+      for (const job of DELTA_CALLERS) {
+        assert.equal(runs(CONDS[job] ?? "", row), true, `${job}: ${row.name}`);
+        assert.equal(selectionOf(withSelected(job), row), GATE_SELECTED, `${job}: ${row.name}`);
+      }
+    }
     // The tier operand of the step is the only tier it names: a draft, queue, push, full or empty tier runs nothing.
     for (const tier of ["draft", "queue", "push", "full", ""])
       assert.equal(
@@ -291,7 +564,7 @@ describe("R40 items 12 and 14: the cases that decide() cannot pin", () => {
       assert.equal(evalLookupIf({ event, tier: "ready" }), false, `the lookup step on ${event}`);
   });
 
-  it("R40 item 14: pr-scope failed or cancelled: the lookup step does not run, and the six jobs run", () => {
+  it("R40 item 14: pr-scope failed or cancelled: the lookup step does not run, and the six jobs run in full", () => {
     const text = BUILD_TEXT;
     const steps = stepsOf(text);
     const scope = steps.find((s) => s["id"] === "scope") as Obj;
@@ -305,9 +578,12 @@ describe("R40 items 12 and 14: the cases that decide() cannot pin", () => {
       "no status function: the implicit success() skips the step after a failed scope step",
     );
     assert.ok(steps.indexOf(lookup) > steps.indexOf(scope), "the lookup follows the scope step");
-    for (const row of ROWS.filter((r) => r.item === 14))
+    for (const row of ROWS.filter((r) => r.item === 14)) {
       for (const job of REUSED)
         assert.equal(runs(CONDS[job] ?? "", row), true, `${job}: ${row.name}`);
+      for (const job of DELTA_CALLERS)
+        assert.equal(selectionOf(withSelected(job), row), GATE_SELECTED, `${job}: ${row.name}`);
+    }
     for (const scopeResult of ["failure", "cancelled", "skipped"])
       for (const reuse of ["true", "false", ""])
         for (const job of REUSED)
@@ -429,6 +705,27 @@ function assertStepWiring(doc: { jobs: Record<string, Obj> }): void {
           !JSON.stringify(s["env"] ?? {}).includes(name),
           `${name} only on the lookup step`,
         );
+  // Spec 0329 R39: the informational step marks a reused run for the jobs API, and nothing in build.yml reads it.
+  const marks = steps.filter((s) => s["name"] === "ci-draft-reused");
+  assert.equal(marks.length, 1, "one ci-draft-reused step");
+  const mark = marks[0] as Obj;
+  assert.ok(at(mark) > at(lk), "ci-draft-reused: follows the lookup");
+  assert.equal(mark["if"], "steps.reuse.outputs.reuse == 'true'", "ci-draft-reused: if");
+  assert.equal(mark["continue-on-error"], true, "ci-draft-reused: continue-on-error");
+  assert.deepEqual(
+    mark["env"],
+    { REUSE_RUN_ID: "${{ steps.reuse.outputs.reuse-run-id }}" },
+    "ci-draft-reused: env",
+  );
+  const run = String(mark["run"] ?? "");
+  assert.ok(run.includes("${REUSE_RUN_ID}") && !run.includes("${{"), "ci-draft-reused: run");
+  assert.ok(!("id" in mark), "ci-draft-reused: no id, so no step output or outcome is readable");
+  // The parsed document drops comments: the one occurrence left is the name of the step.
+  assert.equal(
+    JSON.stringify(doc).split("ci-draft-reused").length - 1,
+    1,
+    "ci-draft-reused: read by no job, condition or output",
+  );
   // Values reach the scripts through env only: no `run:` of the job interpolates an expression, and no secret appears.
   for (const s of steps)
     assert.ok(!String(s["run"] ?? "").includes("${{"), "no expression in a run:");
@@ -456,7 +753,7 @@ describe("the step wiring of pr-scope (R38, R9)", () => {
     assert.deepEqual(holders.sort(), ["pr-scope", "push-dedupe"]);
     assert.ok(!BUILD_TEXT.includes("secrets."));
   });
-  it("no job but the six and pr-scope reads the reuse output, and only the lookup writes it", () => {
+  it("no job but ratchet, lint-typescript and the four Linux callers reads the reuse output", () => {
     const jobs = jobsOf(BUILD_TEXT);
     const readers = Object.keys(jobs).filter((k) =>
       /needs\.pr-scope\.outputs\.reuse/.test(JSON.stringify(jobs[k])),
@@ -713,6 +1010,45 @@ describe("the step wiring of pr-scope (R38, R9)", () => {
       (t) => t.replace("      - id: scope\n", "      - id: scope-moved\n"),
       /the plan and scope steps/,
     ],
+    [
+      "the ci-draft-reused step renamed",
+      (t) => t.replace("- name: ci-draft-reused\n", "- name: ci-draft-reuse-mark\n"),
+      /one ci-draft-reused step/,
+    ],
+    [
+      "the condition of ci-draft-reused dropped",
+      (t) => t.replace("        if: steps.reuse.outputs.reuse == 'true'\n", ""),
+      /ci-draft-reused: if/,
+    ],
+    [
+      "continue-on-error removed from ci-draft-reused",
+      (t) =>
+        t.replace(
+          "        continue-on-error: true\n        env:\n          REUSE_RUN_ID",
+          "        env:\n          REUSE_RUN_ID",
+        ),
+      /ci-draft-reused: continue-on-error/,
+    ],
+    [
+      "the run id interpolated in the run line of ci-draft-reused",
+      (t) =>
+        t.replace(
+          'run: echo "Reused draft run ${REUSE_RUN_ID}"',
+          'run: echo "Reused draft run ${{ steps.reuse.outputs.reuse-run-id }}"',
+        ),
+      /ci-draft-reused: run/,
+    ],
+    [
+      "an id given to ci-draft-reused",
+      (t) => t.replace("- name: ci-draft-reused\n", "- name: ci-draft-reused\n        id: mark\n"),
+      /ci-draft-reused: no id/,
+    ],
+    [
+      "another job reading ci-draft-reused",
+      (t) =>
+        `${t.trimEnd()}\n  zz-mutant:\n    runs-on: ubuntu-latest\n    env:\n      MARK: ci-draft-reused\n`,
+      /read by no job, condition or output/,
+    ],
   ];
   for (const [name, edit, pattern] of edits)
     it(`mutation: ${name} fails the wiring assertion`, () => {
@@ -760,7 +1096,7 @@ describe("spec 0309 R6(c): the reuse operand is guarded, so a push reads the six
           `${job} ${ref}`,
         );
   });
-  for (const job of REUSED)
+  for (const job of SKIPPED)
     it(`an unguarded operand on ${job} is a finding naming that job (fail closed on a push)`, () => {
       const unguarded = REUSE_OPERAND.replace("github.event_name != 'pull_request' || ", "");
       const mutated = BUILD_TEXT.split("\n")
@@ -776,13 +1112,13 @@ describe("spec 0309 R6(c): the reuse operand is guarded, so a push reads the six
         .join("\n");
       assert.match(out, new RegExp(`job '${job}': condition outside the closed grammar`), out);
     });
-  it("an operand that reads pr-scope and is not pull-request guarded anywhere is a finding for all six at once", () => {
+  it("an operand that reads pr-scope and is not pull-request guarded anywhere is a finding for all four at once", () => {
     const unguarded = REUSE_OPERAND.replace("github.event_name != 'pull_request' || ", "");
     const mutated = BUILD_TEXT.split(REUSE_OPERAND).join(unguarded);
     const out = checkJobConditions(realInputs({ [BUILD]: mutated }))
       .map(show)
       .join("\n");
-    for (const job of REUSED) assert.match(out, new RegExp(`job '${job}'`), job);
+    for (const job of SKIPPED) assert.match(out, new RegExp(`job '${job}'`), job);
   });
 });
 /** Whether `line` is the `if:` line of `job` in build.yml. */
@@ -801,8 +1137,7 @@ const DRAFT_PATTERNS = [
 const TIER_PATTERNS = ["needs.pr-scope.outputs.tier", "inputs.tier"];
 const CATEGORIES = [
   "pr-scope-exempt",
-  "item-18",
-  "item-19",
+  "delta",
   "tier-symmetric",
   "reuse-operand",
   "not-run-by-a-reused-job",
@@ -911,16 +1246,30 @@ function allHits(files: Record<string, string>): Hit[] {
   return hits;
 }
 
-/** The guard: hits no row maps (a new reader), and rows no hit reaches (a stale row). */
+/** The `delta` rows of a workflow whose job does not start under the delta selection, so nothing runs the check again. */
+function outsideDelta(files: Record<string, string>, table: ReaderRow[]): string[] {
+  return table
+    .filter((r) => r.category === "delta" && r.file.startsWith(".github/workflows/"))
+    .filter((r) => {
+      const caller = DELTA_CALLERS.find((c) => r.file === calleeOf(c));
+      if (caller === undefined) return true;
+      return !startedJobs(jobsOf(files[r.file] ?? "")).includes(r.job ?? "");
+    })
+    .map(rowKey)
+    .sort();
+}
+
+/** The guard: hits no row maps (a new reader), rows no hit reaches (a stale row), and `delta` rows the delta does not run. */
 function guard(
   files: Record<string, string>,
   table: ReaderRow[] = FIXTURE.readers,
-): { unmapped: string[]; stale: string[] } {
+): { unmapped: string[]; stale: string[]; outside: string[] } {
   const keys = new Set(table.map(rowKey));
   const hit = new Set(allHits(files).map(hitKey));
   return {
     unmapped: [...hit].filter((k) => !keys.has(k)).sort(),
     stale: [...keys].filter((k) => !hit.has(k)).sort(),
+    outside: outsideDelta(files, table),
   };
 }
 
@@ -948,7 +1297,7 @@ describe("the draft-flag guard of R9 and R38 (no unmapped reader of the draft fl
       );
   });
   it("every hit on the real tree is mapped by a row, and every row is reached by a hit", () => {
-    assert.deepEqual(guard(real), { unmapped: [], stale: [] });
+    assert.deepEqual(guard(real), { unmapped: [], stale: [], outside: [] });
   });
   it("the table is keyed by file and pattern (with the place in a workflow), carries a known category and a reason, and no line number", () => {
     const keys = FIXTURE.readers.map(rowKey);
@@ -973,7 +1322,7 @@ describe("the draft-flag guard of R9 and R38 (no unmapped reader of the draft fl
       "no line number in a key",
     );
   });
-  it("maps the real hits as the spec names them: pr-scope exempt, lint-specs item 18, skill-evals-attestation item 19", () => {
+  it("maps the real hits as the spec names them: pr-scope exempt, lint-specs and skill-evals-attestation delta", () => {
     const by = (file: string, pattern: string): ReaderRow | undefined =>
       FIXTURE.readers.find((r) => r.file === file && r.pattern === pattern);
     assert.equal(by(BUILD, "pull_request.draft")?.category, "pr-scope-exempt");
@@ -982,22 +1331,19 @@ describe("the draft-flag guard of R9 and R38 (no unmapped reader of the draft fl
       by(".github/workflows/_ci-governance.yml", "CREWRIG_PR_DRAFT")?.step,
       "lint-specs",
     );
-    assert.equal(
-      by(".github/workflows/_ci-governance.yml", "CREWRIG_PR_DRAFT")?.category,
-      "item-18",
-    );
+    assert.equal(by(".github/workflows/_ci-governance.yml", "CREWRIG_PR_DRAFT")?.category, "delta");
     assert.equal(
       by(".github/workflows/_ci-integration.yml", "CREWRIG_PR_DRAFT")?.job,
       "skill-evals-attestation",
     );
     assert.equal(
       by(".github/workflows/_ci-integration.yml", "CREWRIG_PR_DRAFT")?.category,
-      "item-19",
+      "delta",
     );
-    assert.equal(by("scripts/lib/spec-linter.js", "CREWRIG_PR_DRAFT")?.category, "item-18");
+    assert.equal(by("scripts/lib/spec-linter.js", "CREWRIG_PR_DRAFT")?.category, "delta");
     assert.equal(
       by("scripts/lib/skill-evals/attest-cli.ts", "CREWRIG_PR_DRAFT")?.category,
-      "item-19",
+      "delta",
     );
     for (const f of ["scripts/ci-pre-push.ts", "scripts/lib/ci-pre-push/run.ts"])
       assert.equal(by(f, "CREWRIG_PR_DRAFT")?.category, "not-run-by-a-reused-job");
@@ -1076,11 +1422,12 @@ describe("the draft-flag guard of R9 and R38 (no unmapped reader of the draft fl
   it("mutant: a reader in scripts/tests/** is not a hit (the tests are excluded, as the plan says)", () => {
     assert.deepEqual(
       guard({ ...real, "scripts/tests/zz-mutant.test.ts": "process.env.CREWRIG_PR_DRAFT" }),
-      { unmapped: [], stale: [] },
+      { unmapped: [], stale: [], outside: [] },
     );
     assert.deepEqual(guard({ ...real, "scripts/tests/lib/zz.ts": "github.event.action" }), {
       unmapped: [],
       stale: [],
+      outside: [],
     });
   });
   it("mutant: a mapped file given a reader in another job or step is unmapped (the row binds the place, not only the file)", () => {
@@ -1105,9 +1452,46 @@ describe("the draft-flag guard of R9 and R38 (no unmapped reader of the draft fl
     );
     assert.deepEqual(
       guard(readerInScope),
-      { unmapped: [], stale: [] },
+      { unmapped: [], stale: [], outside: [] },
       "a second read in the mapped step stays inside its row",
     );
+  });
+  it("mutant: a reader of the draft flag mapped as delta in a job the delta does not run fails the guard", () => {
+    for (const [file, job] of [
+      [".github/workflows/_ci-integration.yml", "e2e"],
+      [".github/workflows/_ci-governance.yml", "governance-checks"],
+    ] as const) {
+      const files = withFile(file, (t) =>
+        t.replace(
+          `\n  ${job}:\n`,
+          `\n  ${job}:\n    env:\n      CREWRIG_PR_DRAFT: \${{ github.event.pull_request.draft }}\n`,
+        ),
+      );
+      const rows: ReaderRow[] = guard(files)
+        .unmapped.map((k) => k.split(" | "))
+        .map(([f, pattern, j, step, site]) => ({
+          file: f ?? "",
+          pattern: pattern ?? "",
+          job: j ?? "",
+          step: step ?? "",
+          site: site ?? "",
+          category: "delta",
+          reason: "a mutant row that claims the delta runs this reader again",
+        }));
+      assert.equal(rows.length, 2, job);
+      const r = guard(files, [...FIXTURE.readers, ...rows]);
+      assert.deepEqual(r.unmapped, [], job);
+      assert.deepEqual(r.outside, rows.map(rowKey).sort(), job);
+    }
+  });
+  it("mutant: a delta row is outside the delta once its job no longer starts under it", () => {
+    const dead = withFile(".github/workflows/_ci-integration.yml", (t) =>
+      t.replace(
+        "contains(inputs.selected, ',skill-evals-attestation,')",
+        "contains(inputs.selected, ',zz,')",
+      ),
+    );
+    assert.ok(guard(dead).outside.some((k) => k.includes("skill-evals-attestation")));
   });
   it("mutant: a new reader of the tier in a reused job (a callee, or another site of a build.yml job) fails the guard", () => {
     for (const file of REUSED_CALLEES) {
@@ -1151,6 +1535,10 @@ describe("the draft-flag guard of R9 and R38 (no unmapped reader of the draft fl
     assert.ok(guard(gone).stale.some((k) => k.startsWith("scripts/lib/spec-linter.js")));
     const noOperand = withFile(BUILD, (t) => t.split(` && ${REUSE_OPERAND}`).join(""));
     assert.ok(guard(noOperand).stale.some((k) => k.includes("if:reuse-operand")));
+    const noSelection = withFile(BUILD, (t) =>
+      t.split("needs.pr-scope.outputs.tier == 'ready' && ").join(""),
+    );
+    assert.ok(guard(noSelection).stale.some((k) => k.endsWith("| with.selected")));
   });
   it("mutant: a pattern that only a comment mentions is a hit of its own, so it needs a row with a reason", () => {
     const r = guard(

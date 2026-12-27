@@ -1185,7 +1185,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "",
-      "offenders": ["ratchet"]
+      "offenders": ["pr-scope", "ratchet"]
     },
     {
       "name": "reuse R39: ratchet skipped with a missing run id output is refused",
@@ -1197,7 +1197,7 @@
       "specOnly": "false",
       "tier": "ready",
       "reuse": "true",
-      "offenders": ["ratchet"]
+      "offenders": ["pr-scope", "ratchet"]
     },
     {
       "name": "reuse R39: ratchet skipped with a non-digit run id is refused",
@@ -1210,7 +1210,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "12x",
-      "offenders": ["ratchet"]
+      "offenders": ["pr-scope", "ratchet"]
     },
     {
       "name": "reuse R39: ratchet skipped with a zero run id is refused",
@@ -1223,7 +1223,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "0",
-      "offenders": ["ratchet"]
+      "offenders": ["pr-scope", "ratchet"]
     },
     {
       "name": "reuse R39: ratchet skipped with a signed run id is refused",
@@ -1236,7 +1236,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "-5",
-      "offenders": ["ratchet"]
+      "offenders": ["pr-scope", "ratchet"]
     },
     {
       "name": "reuse R39: ratchet skipped at tier draft with reuse true is refused",
@@ -1249,7 +1249,7 @@
       "tier": "draft",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["ratchet"]
+      "offenders": ["pr-scope", "ratchet"]
     },
     {
       "name": "reuse R39: ratchet skipped at tier queue with reuse true is refused",
@@ -1262,7 +1262,7 @@
       "tier": "queue",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["ratchet"]
+      "offenders": ["pr-scope", "ratchet"]
     },
     {
       "name": "reuse R39: ratchet skipped at tier full with reuse true is refused",
@@ -1275,7 +1275,7 @@
       "tier": "full",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["ratchet"]
+      "offenders": ["pr-scope", "ratchet"]
     },
     {
       "name": "reuse R39: ratchet skipped at tier push with reuse true is refused",
@@ -1288,7 +1288,7 @@
       "tier": "push",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["ratchet"]
+      "offenders": ["pr-scope", "ratchet"]
     },
     {
       "name": "reuse R39: ratchet skipped at tier empty with reuse true is refused",
@@ -1301,7 +1301,7 @@
       "tier": "",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["ratchet"]
+      "offenders": ["pr-scope", "ratchet"]
     },
     {
       "name": "reuse R39: ratchet skipped with no tier output is refused",
@@ -1313,7 +1313,7 @@
       "specOnly": "false",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["ratchet"]
+      "offenders": ["pr-scope", "ratchet"]
     },
     {
       "name": "reuse R39: ratchet skipped on push with a ready reuse output is refused",
@@ -1391,7 +1391,7 @@
       "tier": "ready",
       "reuse": "True",
       "reuseRunId": "50609686340",
-      "offenders": ["ratchet"]
+      "offenders": ["pr-scope", "ratchet"]
     },
     {
       "name": "reuse R39: ratchet skipped with no reuse output is refused",
@@ -1485,7 +1485,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "",
-      "offenders": ["lint-typescript"]
+      "offenders": ["lint-typescript", "pr-scope"]
     },
     {
       "name": "reuse R39: lint-typescript skipped with a missing run id output is refused",
@@ -1497,7 +1497,7 @@
       "specOnly": "false",
       "tier": "ready",
       "reuse": "true",
-      "offenders": ["lint-typescript"]
+      "offenders": ["lint-typescript", "pr-scope"]
     },
     {
       "name": "reuse R39: lint-typescript skipped with a non-digit run id is refused",
@@ -1510,7 +1510,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "12x",
-      "offenders": ["lint-typescript"]
+      "offenders": ["lint-typescript", "pr-scope"]
     },
     {
       "name": "reuse R39: lint-typescript skipped with a zero run id is refused",
@@ -1523,7 +1523,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "0",
-      "offenders": ["lint-typescript"]
+      "offenders": ["lint-typescript", "pr-scope"]
     },
     {
       "name": "reuse R39: lint-typescript skipped with a signed run id is refused",
@@ -1536,7 +1536,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "-5",
-      "offenders": ["lint-typescript"]
+      "offenders": ["lint-typescript", "pr-scope"]
     },
     {
       "name": "reuse R39: lint-typescript skipped at tier draft with reuse true is refused",
@@ -1549,7 +1549,7 @@
       "tier": "draft",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["lint-typescript"]
+      "offenders": ["lint-typescript", "pr-scope"]
     },
     {
       "name": "reuse R39: lint-typescript skipped at tier queue with reuse true is refused",
@@ -1562,7 +1562,7 @@
       "tier": "queue",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["lint-typescript"]
+      "offenders": ["lint-typescript", "pr-scope"]
     },
     {
       "name": "reuse R39: lint-typescript skipped at tier full with reuse true is refused",
@@ -1575,7 +1575,7 @@
       "tier": "full",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["lint-typescript"]
+      "offenders": ["lint-typescript", "pr-scope"]
     },
     {
       "name": "reuse R39: lint-typescript skipped at tier push with reuse true is refused",
@@ -1588,7 +1588,7 @@
       "tier": "push",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["lint-typescript"]
+      "offenders": ["lint-typescript", "pr-scope"]
     },
     {
       "name": "reuse R39: lint-typescript skipped at tier empty with reuse true is refused",
@@ -1601,7 +1601,7 @@
       "tier": "",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["lint-typescript"]
+      "offenders": ["lint-typescript", "pr-scope"]
     },
     {
       "name": "reuse R39: lint-typescript skipped with no tier output is refused",
@@ -1613,7 +1613,7 @@
       "specOnly": "false",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["lint-typescript"]
+      "offenders": ["lint-typescript", "pr-scope"]
     },
     {
       "name": "reuse R39: lint-typescript skipped on push with a ready reuse output is refused",
@@ -1691,7 +1691,7 @@
       "tier": "ready",
       "reuse": "True",
       "reuseRunId": "50609686340",
-      "offenders": ["lint-typescript"]
+      "offenders": ["lint-typescript", "pr-scope"]
     },
     {
       "name": "reuse R39: lint-typescript skipped with no reuse output is refused",
@@ -1785,7 +1785,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "",
-      "offenders": ["modules"]
+      "offenders": ["modules", "pr-scope"]
     },
     {
       "name": "reuse R39: modules skipped with a missing run id output is refused",
@@ -1797,7 +1797,7 @@
       "specOnly": "false",
       "tier": "ready",
       "reuse": "true",
-      "offenders": ["modules"]
+      "offenders": ["modules", "pr-scope"]
     },
     {
       "name": "reuse R39: modules skipped with a non-digit run id is refused",
@@ -1810,7 +1810,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "12x",
-      "offenders": ["modules"]
+      "offenders": ["modules", "pr-scope"]
     },
     {
       "name": "reuse R39: modules skipped with a zero run id is refused",
@@ -1823,7 +1823,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "0",
-      "offenders": ["modules"]
+      "offenders": ["modules", "pr-scope"]
     },
     {
       "name": "reuse R39: modules skipped with a signed run id is refused",
@@ -1836,7 +1836,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "-5",
-      "offenders": ["modules"]
+      "offenders": ["modules", "pr-scope"]
     },
     {
       "name": "reuse R39: modules skipped at tier draft with reuse true is refused",
@@ -1849,7 +1849,7 @@
       "tier": "draft",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["modules"]
+      "offenders": ["modules", "pr-scope"]
     },
     {
       "name": "reuse R39: modules skipped at tier queue with reuse true is refused",
@@ -1862,7 +1862,7 @@
       "tier": "queue",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["modules"]
+      "offenders": ["modules", "pr-scope"]
     },
     {
       "name": "reuse R39: modules skipped at tier full with reuse true is refused",
@@ -1875,7 +1875,7 @@
       "tier": "full",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["modules"]
+      "offenders": ["modules", "pr-scope"]
     },
     {
       "name": "reuse R39: modules skipped at tier push with reuse true is refused",
@@ -1888,7 +1888,7 @@
       "tier": "push",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["modules"]
+      "offenders": ["modules", "pr-scope"]
     },
     {
       "name": "reuse R39: modules skipped at tier empty with reuse true is refused",
@@ -1901,7 +1901,7 @@
       "tier": "",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["modules"]
+      "offenders": ["modules", "pr-scope"]
     },
     {
       "name": "reuse R39: modules skipped with no tier output is refused",
@@ -1913,7 +1913,7 @@
       "specOnly": "false",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["modules"]
+      "offenders": ["modules", "pr-scope"]
     },
     {
       "name": "reuse R39: modules skipped on push with a ready reuse output is refused",
@@ -1991,7 +1991,7 @@
       "tier": "ready",
       "reuse": "True",
       "reuseRunId": "50609686340",
-      "offenders": ["modules"]
+      "offenders": ["modules", "pr-scope"]
     },
     {
       "name": "reuse R39: modules skipped with no reuse output is refused",
@@ -2090,7 +2090,7 @@
       "offenders": ["gate", "modules"]
     },
     {
-      "name": "reuse R39: governance skipped on a reused ready run passes",
+      "name": "reuse R39: governance skipped on a reused ready run is refused (it runs the delta)",
       "event": "pull_request",
       "selected": "all",
       "results": {
@@ -2100,7 +2100,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": []
+      "offenders": ["governance", "governance / checks", "governance / check-spec-id-reserved"]
     },
     {
       "name": "reuse R39: governance skipped with an empty run id is refused",
@@ -2113,7 +2113,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "",
-      "offenders": ["governance"]
+      "offenders": ["governance", "pr-scope"]
     },
     {
       "name": "reuse R39: governance skipped with a missing run id output is refused",
@@ -2125,7 +2125,7 @@
       "specOnly": "false",
       "tier": "ready",
       "reuse": "true",
-      "offenders": ["governance"]
+      "offenders": ["governance", "pr-scope"]
     },
     {
       "name": "reuse R39: governance skipped with a non-digit run id is refused",
@@ -2138,7 +2138,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "12x",
-      "offenders": ["governance"]
+      "offenders": ["governance", "pr-scope"]
     },
     {
       "name": "reuse R39: governance skipped with a zero run id is refused",
@@ -2151,7 +2151,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "0",
-      "offenders": ["governance"]
+      "offenders": ["governance", "pr-scope"]
     },
     {
       "name": "reuse R39: governance skipped with a signed run id is refused",
@@ -2164,7 +2164,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "-5",
-      "offenders": ["governance"]
+      "offenders": ["governance", "pr-scope"]
     },
     {
       "name": "reuse R39: governance skipped at tier draft with reuse true is refused",
@@ -2177,7 +2177,7 @@
       "tier": "draft",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["governance"]
+      "offenders": ["governance", "pr-scope"]
     },
     {
       "name": "reuse R39: governance skipped at tier queue with reuse true is refused",
@@ -2190,7 +2190,7 @@
       "tier": "queue",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["governance"]
+      "offenders": ["governance", "pr-scope"]
     },
     {
       "name": "reuse R39: governance skipped at tier full with reuse true is refused",
@@ -2203,7 +2203,7 @@
       "tier": "full",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["governance"]
+      "offenders": ["governance", "pr-scope"]
     },
     {
       "name": "reuse R39: governance skipped at tier push with reuse true is refused",
@@ -2216,7 +2216,7 @@
       "tier": "push",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["governance"]
+      "offenders": ["governance", "pr-scope"]
     },
     {
       "name": "reuse R39: governance skipped at tier empty with reuse true is refused",
@@ -2229,7 +2229,7 @@
       "tier": "",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["governance"]
+      "offenders": ["governance", "pr-scope"]
     },
     {
       "name": "reuse R39: governance skipped with no tier output is refused",
@@ -2241,7 +2241,7 @@
       "specOnly": "false",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["governance"]
+      "offenders": ["governance", "pr-scope"]
     },
     {
       "name": "reuse R39: governance skipped on push with a ready reuse output is refused",
@@ -2319,7 +2319,7 @@
       "tier": "ready",
       "reuse": "True",
       "reuseRunId": "50609686340",
-      "offenders": ["governance"]
+      "offenders": ["governance", "pr-scope"]
     },
     {
       "name": "reuse R39: governance skipped with no reuse output is refused",
@@ -2387,7 +2387,12 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["gate", "governance"]
+      "offenders": [
+        "gate",
+        "governance",
+        "governance / checks",
+        "governance / check-spec-id-reserved"
+      ]
     },
     {
       "name": "reuse R39: governance skipped with gate skipped is refused",
@@ -2401,7 +2406,12 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["gate", "governance"]
+      "offenders": [
+        "gate",
+        "governance",
+        "governance / checks",
+        "governance / check-spec-id-reserved"
+      ]
     },
     {
       "name": "reuse R39: governance skipped with gate cancelled is refused",
@@ -2415,7 +2425,12 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["gate", "governance"]
+      "offenders": [
+        "gate",
+        "governance",
+        "governance / checks",
+        "governance / check-spec-id-reserved"
+      ]
     },
     {
       "name": "reuse R39: extensions skipped on a reused ready run passes",
@@ -2441,7 +2456,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "",
-      "offenders": ["extensions"]
+      "offenders": ["extensions", "pr-scope"]
     },
     {
       "name": "reuse R39: extensions skipped with a missing run id output is refused",
@@ -2453,7 +2468,7 @@
       "specOnly": "false",
       "tier": "ready",
       "reuse": "true",
-      "offenders": ["extensions"]
+      "offenders": ["extensions", "pr-scope"]
     },
     {
       "name": "reuse R39: extensions skipped with a non-digit run id is refused",
@@ -2466,7 +2481,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "12x",
-      "offenders": ["extensions"]
+      "offenders": ["extensions", "pr-scope"]
     },
     {
       "name": "reuse R39: extensions skipped with a zero run id is refused",
@@ -2479,7 +2494,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "0",
-      "offenders": ["extensions"]
+      "offenders": ["extensions", "pr-scope"]
     },
     {
       "name": "reuse R39: extensions skipped with a signed run id is refused",
@@ -2492,7 +2507,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "-5",
-      "offenders": ["extensions"]
+      "offenders": ["extensions", "pr-scope"]
     },
     {
       "name": "reuse R39: extensions skipped at tier draft with reuse true is refused",
@@ -2505,7 +2520,7 @@
       "tier": "draft",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["extensions"]
+      "offenders": ["extensions", "pr-scope"]
     },
     {
       "name": "reuse R39: extensions skipped at tier queue with reuse true is refused",
@@ -2518,7 +2533,7 @@
       "tier": "queue",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["extensions"]
+      "offenders": ["extensions", "pr-scope"]
     },
     {
       "name": "reuse R39: extensions skipped at tier full with reuse true is refused",
@@ -2531,7 +2546,7 @@
       "tier": "full",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["extensions"]
+      "offenders": ["extensions", "pr-scope"]
     },
     {
       "name": "reuse R39: extensions skipped at tier push with reuse true is refused",
@@ -2544,7 +2559,7 @@
       "tier": "push",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["extensions"]
+      "offenders": ["extensions", "pr-scope"]
     },
     {
       "name": "reuse R39: extensions skipped at tier empty with reuse true is refused",
@@ -2557,7 +2572,7 @@
       "tier": "",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["extensions"]
+      "offenders": ["extensions", "pr-scope"]
     },
     {
       "name": "reuse R39: extensions skipped with no tier output is refused",
@@ -2569,7 +2584,7 @@
       "specOnly": "false",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["extensions"]
+      "offenders": ["extensions", "pr-scope"]
     },
     {
       "name": "reuse R39: extensions skipped on push with a ready reuse output is refused",
@@ -2647,7 +2662,7 @@
       "tier": "ready",
       "reuse": "True",
       "reuseRunId": "50609686340",
-      "offenders": ["extensions"]
+      "offenders": ["extensions", "pr-scope"]
     },
     {
       "name": "reuse R39: extensions skipped with no reuse output is refused",
@@ -2746,7 +2761,7 @@
       "offenders": ["extensions", "gate"]
     },
     {
-      "name": "reuse R39: integration skipped on a reused ready run passes",
+      "name": "reuse R39: integration skipped on a reused ready run is refused (it runs the delta)",
       "event": "pull_request",
       "selected": "all",
       "results": {
@@ -2756,7 +2771,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": []
+      "offenders": ["integration", "integration / skill-evals-attestation"]
     },
     {
       "name": "reuse R39: integration skipped with an empty run id is refused",
@@ -2769,7 +2784,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "",
-      "offenders": ["integration"]
+      "offenders": ["integration", "pr-scope"]
     },
     {
       "name": "reuse R39: integration skipped with a missing run id output is refused",
@@ -2781,7 +2796,7 @@
       "specOnly": "false",
       "tier": "ready",
       "reuse": "true",
-      "offenders": ["integration"]
+      "offenders": ["integration", "pr-scope"]
     },
     {
       "name": "reuse R39: integration skipped with a non-digit run id is refused",
@@ -2794,7 +2809,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "12x",
-      "offenders": ["integration"]
+      "offenders": ["integration", "pr-scope"]
     },
     {
       "name": "reuse R39: integration skipped with a zero run id is refused",
@@ -2807,7 +2822,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "0",
-      "offenders": ["integration"]
+      "offenders": ["integration", "pr-scope"]
     },
     {
       "name": "reuse R39: integration skipped with a signed run id is refused",
@@ -2820,7 +2835,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "-5",
-      "offenders": ["integration"]
+      "offenders": ["integration", "pr-scope"]
     },
     {
       "name": "reuse R39: integration skipped at tier draft with reuse true is refused",
@@ -2833,7 +2848,7 @@
       "tier": "draft",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["integration"]
+      "offenders": ["integration", "pr-scope"]
     },
     {
       "name": "reuse R39: integration skipped at tier queue with reuse true is refused",
@@ -2846,7 +2861,7 @@
       "tier": "queue",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["integration"]
+      "offenders": ["integration", "pr-scope"]
     },
     {
       "name": "reuse R39: integration skipped at tier full with reuse true is refused",
@@ -2859,7 +2874,7 @@
       "tier": "full",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["integration"]
+      "offenders": ["integration", "pr-scope"]
     },
     {
       "name": "reuse R39: integration skipped at tier push with reuse true is refused",
@@ -2872,7 +2887,7 @@
       "tier": "push",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["integration"]
+      "offenders": ["integration", "pr-scope"]
     },
     {
       "name": "reuse R39: integration skipped at tier empty with reuse true is refused",
@@ -2885,7 +2900,7 @@
       "tier": "",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["integration"]
+      "offenders": ["integration", "pr-scope"]
     },
     {
       "name": "reuse R39: integration skipped with no tier output is refused",
@@ -2897,7 +2912,7 @@
       "specOnly": "false",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["integration"]
+      "offenders": ["integration", "pr-scope"]
     },
     {
       "name": "reuse R39: integration skipped on push with a ready reuse output is refused",
@@ -2975,7 +2990,7 @@
       "tier": "ready",
       "reuse": "True",
       "reuseRunId": "50609686340",
-      "offenders": ["integration"]
+      "offenders": ["integration", "pr-scope"]
     },
     {
       "name": "reuse R39: integration skipped with no reuse output is refused",
@@ -3043,7 +3058,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["gate", "integration"]
+      "offenders": ["gate", "integration", "integration / skill-evals-attestation"]
     },
     {
       "name": "reuse R39: integration skipped with gate skipped is refused",
@@ -3057,7 +3072,7 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["gate", "integration"]
+      "offenders": ["gate", "integration", "integration / skill-evals-attestation"]
     },
     {
       "name": "reuse R39: integration skipped with gate cancelled is refused",
@@ -3071,10 +3086,10 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": ["gate", "integration"]
+      "offenders": ["gate", "integration", "integration / skill-evals-attestation"]
     },
     {
-      "name": "reuse R39: the six jobs skipped together on a reused ready run pass",
+      "name": "reuse R39: the six jobs skipped together on a reused ready run are refused for the two delta callers only",
       "event": "pull_request",
       "selected": "all",
       "results": {
@@ -3089,7 +3104,13 @@
       "tier": "ready",
       "reuse": "true",
       "reuseRunId": "50609686340",
-      "offenders": []
+      "offenders": [
+        "governance",
+        "integration",
+        "governance / checks",
+        "governance / check-spec-id-reserved",
+        "integration / skill-evals-attestation"
+      ]
     },
     {
       "name": "reuse R39: the six jobs skipped together with pr-scope reuse false are all refused",
@@ -3117,16 +3138,14 @@
       ]
     },
     {
-      "name": "reuse R39: a reused ready run where one of the six failed is red for it only",
+      "name": "reuse R39: a reused ready run where one of the four skippable jobs failed is red for it only",
       "event": "pull_request",
       "selected": "all",
       "results": {
         "ratchet": "skipped",
         "modules": "failure",
         "lint-typescript": "skipped",
-        "governance": "skipped",
-        "extensions": "skipped",
-        "integration": "skipped"
+        "extensions": "skipped"
       },
       "specOnly": "false",
       "tier": "ready",

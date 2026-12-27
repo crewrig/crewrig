@@ -532,9 +532,13 @@ test("every later-stage job carries the selection predicate of its members (spec
   }
   const build = readWorkflow(root, "build.yml");
   for (const group of ["modules", "governance", "extensions", "integration"]) {
+    // Spec 0329 R39: the delta callers pass the delta on a reused ready run, the gate output otherwise.
+    const gateOutput = "needs.gate.outputs.selected }}";
     assert.equal(
       build.jobs[group]?.with?.["selected"],
-      "${{ needs.gate.outputs.selected }}",
+      group === "governance" || group === "integration"
+        ? `\${{ github.event_name == 'pull_request' && needs.pr-scope.result == 'success' && needs.pr-scope.outputs.tier == 'ready' && needs.pr-scope.outputs.reuse == 'true' && ',lint-specs,check-spec-id-reserved,skill-evals-attestation,' || ${gateOutput}`
+        : `\${{ ${gateOutput}`,
       `${group} passes selected`,
     );
     const callee = readWorkflow(root, `_ci-${group}.yml`);

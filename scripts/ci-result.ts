@@ -1,15 +1,18 @@
 // ci-result.ts: the aggregate required check `ci-result` of .github/workflows/build.yml (spec 0287
 // R32, issue #2420; the push dedupe of R34, issue #2424; the draft skip of `windows` under R35, issue #2423;
-// the reuse of a green draft result by a ready run, R39, issue #2492; the skip of `windows` at tier `ready` when the
-// path selection picks no ready-set Windows job, R32 and R36 as of 4.10.0, issue #2522).
+// the reuse of a green draft result by a ready run, 0329 R39, issue #2492; the skip of `windows` at tier `ready` when the
+// path selection picks no ready-set Windows job, R32 and R36 as of 4.10.0, issue #2522; the delta of a reused ready run
+// and the closed rule of the `reuse` output, spec 0329 R39, issue #2639).
 //
 // Usage: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-result.ts
 // Reads NEEDS_JSON (`toJSON(needs)` of the job), GITHUB_EVENT_NAME and SELECTED (the `selected` output of
 // the gate stage). The `selected`, `tier`, `reuse` and `reuse-run-id` outputs of pr-scope come from NEEDS_JSON, for the
 // skips of ratchet, lint-typescript and the four Linux callers. A needed job passes when it succeeded, or when it was
 // skipped and SKIP_RULES permits that skip: GitHub counts a skipped required check as passing, so only the skips named
-// there are allowed. A reused ready run (R39) permits the skip of those six jobs, and a Linux caller also needs gate
-// to succeed. On a passing deduplicated push, or a passing reused ready run, it cites the run id on its standard output
+// there are allowed. A reused ready run (0329 R39) permits the skip of ratchet, lint-typescript, modules and extensions, and a
+// Linux caller also needs gate to succeed. On that run, governance and integration must succeed, each with the result of
+// its delta jobs (REUSE_DELTA) `success`, whatever a skip rule permits. On a passing deduplicated push, or a passing
+// reused ready run, it cites the run id on its standard output
 // and in GITHUB_STEP_SUMMARY (the summary is skipped when unset).
 // verdict() is pure. The capability reference is read lazily, and only when a Linux caller is skipped on a
 // pull request, or `windows` is skipped at tier `ready`, so every other verdict runs without parsing YAML.
@@ -54,10 +57,21 @@ export const REQUIRED_JOBS = [
 
 /**
  * The four Linux callers. Each carries the explicit condition of spec 0287 R34, which skips it when gate, ratchet or
- * lint-typescript did not succeed. A skip is permitted below only on a deduplicated push, or on a pull request where
- * R28 selects none of the caller's members.
+ * lint-typescript did not succeed. A skip is permitted below only on a deduplicated push, on a pull request where R28
+ * selects none of the caller's members, or on a reused ready run for `modules` and `extensions`.
  */
 const LINUX_CALLERS = ["modules", "governance", "extensions", "integration"];
+
+/**
+ * The delta of a reused ready run (spec 0329 R39, issue #2639). Keys are the caller jobs of build.yml; each value lists
+ * the callee jobs, which are also the names of the callee outputs holding their `jobs.<id>.result` (`checks` holds
+ * lint-specs). The list is constant on purpose: build.yml passes the matching selection to both callers on a reused
+ * ready run, and no input of this script sets it.
+ */
+export const REUSE_DELTA: Record<string, readonly string[]> = {
+  governance: ["checks", "check-spec-id-reserved"],
+  integration: ["skill-evals-attestation"],
+};
 
 /** A selection list of the R28 grammar: one leading and one trailing comma, ids of `[a-z0-9-]+` between. */
 const SELECTED_LIST = /^,([a-z0-9-]+,)*$/;
@@ -169,7 +183,7 @@ function dedupeSkipPermitted(input: VerdictInput): boolean {
 }
 
 /**
- * The run id of a reused ready run (spec 0287 R39, issue #2492): on a pull request whose pr-scope succeeded at tier
+ * The run id of a reused ready run (spec 0329 R39, issue #2492): on a pull request whose pr-scope succeeded at tier
  * `ready` with `reuse` `true` and a `reuse-run-id` of the digits grammar. Undefined on any other state.
  */
 export function reuseRunId(input: VerdictInput): string | undefined {
@@ -182,8 +196,9 @@ export function reuseRunId(input: VerdictInput): string | undefined {
 }
 
 /**
- * The reuse skip of ratchet, lint-typescript and the four Linux callers (spec 0287 R39): a reused ready run. A Linux
- * caller also needs gate to have succeeded, because its reuse operand is ANDed to the gate condition.
+ * The reuse skip of ratchet, lint-typescript, modules and extensions (spec 0329 R39): a reused ready run. A Linux
+ * caller also needs gate to have succeeded, because its reuse operand is ANDed to the gate condition. governance and
+ * integration have no reuse skip: REUSE_DELTA judges them.
  */
 function reuseSkipPermitted(job: string): (input: VerdictInput) => boolean {
   return (input) => {
@@ -203,10 +218,11 @@ function either(
 /**
  * The permitted skips, by job. `windows` carries the spec-only and draft rows (R23, R35), the ready selection row
  * (R32, R36) and the dedupe rule of R34.
- * `ratchet` and `lint-typescript` carry the selection row of R32 (issue #2475) and the reuse rule of R39 (issue
- * #2492). The four Linux callers carry the selection row, the dedupe rule and the reuse rule. A job without a row never
- * skips green. `push-dedupe` is skipped on every event but a push; the callers of R34 are skipped on a push only through
- * the dedupe rule. `pr-scope` never skips (no row).
+ * `ratchet` and `lint-typescript` carry the selection row of R32 (issue #2475) and the reuse rule of 0329 R39 (issue
+ * #2492). The four Linux callers carry the selection row and the dedupe rule; `modules` and `extensions` carry the reuse
+ * rule too. `governance` and `integration` carry no reuse rule (spec 0329 R39): REUSE_DELTA judges them. A job without
+ * a row never skips green. `push-dedupe` is skipped on every event but a push; the callers of R34 are skipped on a push
+ * only through the dedupe rule. `pr-scope` never skips (no row).
  */
 export const SKIP_RULES: Record<string, (input: VerdictInput) => boolean> = {
   "push-dedupe": (input) => input.event !== "push",
@@ -222,28 +238,81 @@ export const SKIP_RULES: Record<string, (input: VerdictInput) => boolean> = {
     dedupeSkipPermitted,
     reuseSkipPermitted("modules"),
   ),
-  governance: either(
-    linuxCallerSkipPermitted("governance"),
-    dedupeSkipPermitted,
-    reuseSkipPermitted("governance"),
-  ),
+  governance: either(linuxCallerSkipPermitted("governance"), dedupeSkipPermitted),
   extensions: either(
     linuxCallerSkipPermitted("extensions"),
     dedupeSkipPermitted,
     reuseSkipPermitted("extensions"),
   ),
-  integration: either(
-    linuxCallerSkipPermitted("integration"),
-    dedupeSkipPermitted,
-    reuseSkipPermitted("integration"),
-  ),
+  integration: either(linuxCallerSkipPermitted("integration"), dedupeSkipPermitted),
 };
 
-/** One offender per needed job that is neither `success` nor a permitted `skipped`. Empty means pass. */
+/**
+ * The delta of one caller of a reused ready run (spec 0329 R39): the caller must be `success`, whatever a skip rule
+ * permits, and each of its delta jobs must export the result `success`. A caller that is not `success` is one offender,
+ * named by the caller, and comes first. Each delta job that is not `success` is then one offender, named
+ * `<caller> / <callee job>`, whatever the caller's result. An absent or empty value is reported as `missing`.
+ */
+function deltaOffenders(
+  input: VerdictInput,
+  caller: string,
+  callees: readonly string[],
+): Offender[] {
+  const need = own(input.needs, caller);
+  const callerResult = need?.result || "missing";
+  const offenders: Offender[] = [];
+  if (callerResult !== "success")
+    offenders.push({
+      job: caller,
+      result: callerResult,
+      reason: "a reused ready run needs this caller to succeed (spec 0329 R39)",
+    });
+  const outputs: Record<string, string> = need?.outputs ?? {};
+  for (const callee of callees) {
+    const value = own(outputs, callee) || "missing";
+    if (value !== "success")
+      offenders.push({
+        job: `${caller} / ${callee}`,
+        result: value,
+        reason: "a delta job of a reused ready run must export success (spec 0329 R39)",
+      });
+  }
+  return offenders;
+}
+
+/**
+ * The closed rule of the `reuse` output (spec 0329 R39, issue #2639): on a pull request whose pr-scope succeeded, `reuse`
+ * is absent, empty, `false`, or exactly `true` on a reused ready run. GitHub compares strings without case, so `TRUE`,
+ * `true` at another tier and `true` without a valid run id are refused, whatever the other results.
+ */
+function reuseOutputOffender(input: VerdictInput): Offender | undefined {
+  if (input.event !== "pull_request") return undefined;
+  const scope = own(input.needs, "pr-scope");
+  if (scope?.result !== "success") return undefined;
+  const reuse = scope.outputs?.["reuse"];
+  if (reuse === undefined || reuse === "" || reuse === "false") return undefined;
+  if (reuse === "true" && reuseRunId(input) !== undefined) return undefined;
+  return {
+    job: "pr-scope",
+    result: "success",
+    reason: `the reuse output is '${reuse}', outside its closed set (absent, empty, false, or true on a reused ready run, spec 0329 R39)`,
+  };
+}
+
+/**
+ * One offender per needed job that is neither `success` nor a permitted `skipped`, plus the delta of a reused ready run
+ * and the closed rule of the `reuse` output (spec 0329 R39). Empty means pass. Pure.
+ */
 export function verdict(input: VerdictInput): Offender[] {
+  const reused = reuseRunId(input) !== undefined;
   const jobs = [...new Set([...REQUIRED_JOBS, ...Object.keys(input.needs)])];
   const offenders: Offender[] = [];
   for (const job of jobs) {
+    const delta = reused ? own(REUSE_DELTA, job) : undefined;
+    if (delta !== undefined) {
+      offenders.push(...deltaOffenders(input, job, delta));
+      continue;
+    }
     const need = own(input.needs, job);
     if (need === undefined) {
       offenders.push({ job, result: "missing", reason: "the job is needed and has no result" });
@@ -265,6 +334,8 @@ export function verdict(input: VerdictInput): Offender[] {
       offenders.push({ job, result: need.result, reason: "neither success nor a permitted skip" });
     }
   }
+  const closed = reuseOutputOffender(input);
+  if (closed !== undefined) offenders.push(closed);
   return offenders;
 }
 
@@ -317,14 +388,14 @@ async function groupIdsOf(repo: string): Promise<Record<string, string[]>> {
   return groups;
 }
 
-/** The run a passing run cites: the merge_group run of a deduplicated push (R34), or the draft run a reused ready run took (R39). */
+/** The run a passing run cites: the merge_group run of a deduplicated push (R34), or the draft run a reused ready run took (0329 R39). */
 function citationOf(input: VerdictInput): string | undefined {
   const deduped = dedupeRunId(input);
   if (deduped !== undefined)
     return `this push was deduplicated: its tree passed merge_group run ${deduped} (spec 0287 R34)`;
   const reused = reuseRunId(input);
   if (reused !== undefined)
-    return `this ready run reused draft run ${reused}: its tree and selection are those of that run (spec 0287 R38, R39)`;
+    return `this ready run reused draft run ${reused}: its base commit, tree and selection are those of that run (spec 0329 R38), and the delta of spec 0329 R39 (lint-specs, check-spec-id-reserved, skill-evals-attestation) ran in this run`;
   return undefined;
 }
 

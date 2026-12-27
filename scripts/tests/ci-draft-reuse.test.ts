@@ -1,6 +1,7 @@
-// Spec 0287 R38 and R40 (issue #2492): the draft evidence and the lookup of a reusable draft result.
+// Spec 0329 R38 and R40 (issue #2492): the draft evidence and the lookup of a reusable draft result.
 // (a) One NAMED case per item of R40 that the script decides, pinned through the pure decide() of
-// scripts/ci-draft-reuse.ts (items 1-11, 13, 15, 16, 18 and 19, and the git failure of item 18 as its own case), and
+// scripts/ci-draft-reuse.ts (items 1-11, 13, 15, 16 and 18, the git failure), the changes and selections that spec
+// 0329 R39 (issue #2639) no longer refuses, and
 // item 17 through the encoder of scripts/lib/ci-draft-reuse/evidence.ts. Items 12 and 14 are pinned by the step `if:`
 // and the truth tables of R39 in ci-draft-reuse-condition.test.ts. (b) main() under injected dependencies: the happy
 // path, newest wins, the 7-request bound, the single last write of the outputs, a missing GITHUB_OUTPUT, the deadline.
@@ -29,6 +30,7 @@ import {
   jobsUrl,
   keptRuns,
   mergeShaOf,
+  parentsOfCommit,
   listingUrl,
   main,
   MAX_CALLS,
@@ -77,6 +79,9 @@ const SELF_RUN = "50700000001";
 const PR_NUMBER = "2489";
 const BASE_REF = "main";
 const MERGE_SHA = "97ad0149ba205131ff16cc3bd2ed8348d16cb658";
+// The first parent of the fixture's merge commit: the base commit (`git rev-parse HEAD^1`) of this run.
+const BASE = "b3d42f694aa87bd47ebfd3fa84aab401c38f8860";
+const OTHER_BASE = "b".repeat(40);
 const REPO = "crewrig/crewrig";
 const WORKFLOW = ".github/workflows/build.yml";
 
@@ -87,6 +92,7 @@ const self = (over: Partial<Self> = {}): Self => ({
   tier: "ready",
   headSha: HEAD,
   tree: TREE,
+  base: BASE,
   selected: SELECTED,
   prNumber: PR_NUMBER,
   baseRef: BASE_REF,
@@ -120,11 +126,18 @@ const prOf = (number: unknown = Number(PR_NUMBER), baseRef: unknown = BASE_REF):
   (pr["base"] as Obj)["ref"] = baseRef;
   return pr;
 };
-/** The answer of GET git/commits/{sha}: the fixture, naming `sha` and carrying `tree`. */
-const commitOf = (sha: string = MERGE_SHA, tree: unknown = TREE): Obj => ({
+/** The parents[] of a commit answer, in order. */
+const parentsOf = (...shas: unknown[]): Obj[] => shas.map((sha) => ({ sha }));
+/** The answer of GET git/commits/{sha}: the fixture, naming `sha`, carrying `tree` and merging `parents`. */
+const commitOf = (
+  sha: string = MERGE_SHA,
+  tree: unknown = TREE,
+  parents: unknown = parentsOf(BASE, HEAD),
+): Obj => ({
   ...clone(COMMIT),
   sha,
   tree: { ...(clone(COMMIT["tree"]) as Obj), sha: tree },
+  parents,
 });
 const listing = (...runs: unknown[]): unknown => ({
   total_count: runs.length,
@@ -241,7 +254,7 @@ describe("the fixtures and the helpers are consistent", () => {
   });
 });
 
-describe("R40: the cases of decide() (spec 0287 R38, R40, issue #2492)", () => {
+describe("R40: the cases of decide() (spec 0329 R38, R40, issue #2492)", () => {
   it("R40 item 1: no run of the workflow with that head SHA is a miss, after the listing alone", () => {
     assert.deepEqual(nextCall(input({ runs: undefined, candidates: [] })), { kind: "runs" });
     assertMiss(
@@ -605,35 +618,20 @@ describe("R40: the cases of decide() (spec 0287 R38, R40, issue #2492)", () => {
     assert.equal(d.runId, "202");
   });
 
-  it("R40 item 18: a changed file under specs/ is a miss, before any request", () => {
+  it("accepts a change under specs/ and a rename out of specs/: the lookup is reached", () => {
     for (const changed of [
       ["specs/0287-staged-reusable-workflows.md"],
       ["docs/a.md", "specs/new/nested/file.md"],
-      ["specs/"],
-      ["README.md", "scripts/x.ts", "specs/0001-x.md"],
-    ])
-      assertMiss(decided(input({ changed, runs: undefined, candidates: [] })), /under specs\//);
-    // Only a path that starts with specs/ counts; a path that merely contains or resembles it does not.
-    for (const changed of [
-      ["docs/specs/a.md"],
-      ["specsheet.md"],
-      ["specs-extra/a.md"],
-      ["spec/a.md"],
-      ["Specs/a.md"],
-      ["./specs/a.md"],
-      [],
-    ])
-      assert.deepEqual(
-        nextCall(input({ changed, runs: undefined, candidates: [] })),
-        { kind: "runs" },
-        JSON.stringify(changed),
-      );
-    // A rename out of specs/ lists both paths (git diff --no-renames), so it is refused through its old path.
-    assertMiss(
-      decided(
-        input({ changed: ["docs/moved.md", "specs/old.md"], runs: undefined, candidates: [] }),
-      ),
-    );
+      // git diff --no-renames lists both paths of a rename.
+      ["docs/moved.md", "specs/old.md"],
+    ]) {
+      assert.deepEqual(nextCall(input({ changed, runs: undefined, candidates: [] })), {
+        kind: "runs",
+      });
+      const d = decided(input({ changed }));
+      assert.equal(d.reuse, true, JSON.stringify(changed));
+      assert.equal(d.runId, String(DRAFT_ID));
+    }
   });
 
   it("R40 item 18, the git failure: a changed-files list that cannot be read is a miss with its cause and no request", async () => {
@@ -656,28 +654,23 @@ describe("R40: the cases of decide() (spec 0287 R38, R40, issue #2492)", () => {
     assert.match(h.summary, /the changed files are unreadable/);
   });
 
-  it("R40 item 19: a selected that names skill-evals-attestation is a miss, before any request", () => {
+  it("accepts a selection that names skill-evals-attestation: the lookup is reached", () => {
     for (const selected of [
       ",skill-evals-attestation,",
-      ",docs-index,skill-evals-attestation,",
-      ",skill-evals-attestation,lint-markdown,",
       ",docs-index,skill-evals-attestation,lint-markdown,",
-    ])
-      assertMiss(
-        decided(input({ self: self({ selected }), runs: undefined, candidates: [] })),
-        /skill-evals-attestation/,
-      );
-    // The id is matched framed by commas: a longer or shorter id is another capability.
-    for (const selected of [
-      ",skill-evals-attestation-b,",
-      ",x-skill-evals-attestation,",
-      ",skill-evals,",
-    ])
+    ]) {
+      const annotations = annotationsOf(evidence({ selected }));
       assert.deepEqual(
         nextCall(input({ self: self({ selected }), runs: undefined, candidates: [] })),
         { kind: "runs" },
         selected,
       );
+      const d = decided(
+        input({ self: self({ selected }), candidates: [candidate({ annotations })] }),
+      );
+      assert.equal(d.reuse, true, selected);
+      assert.equal(d.runId, String(DRAFT_ID));
+    }
   });
 });
 
@@ -1007,6 +1000,143 @@ describe("R40 items 20 and 21 and the request order: the binding of a candidate 
   });
 });
 
+describe("R40 item 20: the base commit (issue #2639): a merge commit of the same tree but other parents is not reused", () => {
+  const mergeOf = (...parents: unknown[]): Obj => commitOf(MERGE_SHA, TREE, parentsOf(...parents));
+  const SECOND_MERGE = "a".repeat(40);
+  /** Parents that are not exactly [BASE, HEAD], all on a commit whose tree matches. */
+  const WRONG: [string, unknown][] = [
+    ["another first parent: the base advanced", parentsOf(OTHER_BASE, HEAD)],
+    ["another second parent", parentsOf(BASE, OTHER_HEAD)],
+    ["swapped parents", parentsOf(HEAD, BASE)],
+    ["no parent", []],
+    ["one parent, the base", parentsOf(BASE)],
+    ["one parent, the head", parentsOf(HEAD)],
+    ["three parents that start with the pair", parentsOf(BASE, HEAD, OTHER_BASE)],
+    ["three parents that end with the pair", parentsOf(OTHER_BASE, BASE, HEAD)],
+    ["null", null],
+    ["not a list", { sha: BASE }],
+    ["a string", `${BASE} ${HEAD}`],
+    ["entries that are bare strings", [BASE, HEAD]],
+    ["a null entry", [null, { sha: HEAD }]],
+    ["an entry with no sha", [{ sha: BASE }, {}]],
+    ["a sha that is not a string", parentsOf(BASE, 12)],
+    ["a sha that is not hex", parentsOf(BASE, "z".repeat(40))],
+    ["an uppercase sha", parentsOf(BASE.toUpperCase(), HEAD)],
+    ["the pair followed by a malformed entry", [...parentsOf(BASE, HEAD), null]],
+  ];
+
+  it("the happy commit merges exactly the base commit then the head SHA, in the shape of the fixture", () => {
+    assert.deepEqual(COMMIT["parents"] && (COMMIT["parents"] as Obj[])[0], { sha: BASE });
+    assert.equal((COMMIT["parents"] as Obj[]).length, 2);
+    assert.deepEqual(parentsOfCommit(commitOf(), MERGE_SHA), [BASE, HEAD]);
+  });
+
+  it("every other list of parents is a miss with the matching tree, and no further request is named for the candidate", () => {
+    for (const [label, parents] of WRONG) {
+      const commit = commitOf(MERGE_SHA, TREE, parents);
+      // With the jobs and the evidence at hand: nothing else would refuse this candidate.
+      const full = decide(input({ candidates: [candidate({ commit })] }));
+      assert.equal(full.done && full.decision.reuse, false, label);
+      // With the commit alone: the candidate is dropped before its jobs.
+      assert.equal(decide(input({ candidates: [{ commit }] })).done, true, label);
+    }
+    const { parents: _parents, ...absent } = commitOf();
+    assertMiss(decided(input({ candidates: [candidate({ commit: absent })] })), /no candidate run/);
+    assert.equal(decide(input({ candidates: [{ commit: absent }] })).done, true);
+  });
+
+  it("the base of this run is what is compared: the same commit answer is a miss for a run on another base", () => {
+    assertMiss(decided(input({ self: self({ base: OTHER_BASE }) })), /no candidate run/);
+    const d = decided(
+      input({
+        self: self({ base: OTHER_BASE }),
+        candidates: [candidate({ commit: mergeOf(OTHER_BASE, HEAD) })],
+      }),
+    );
+    assert.equal(d.reuse, true);
+  });
+
+  it("the next candidate is asked for and accepted after one is skipped for its parents", () => {
+    const runs = listing(runOf(401), runOf(402, { referenced_workflows: refsOf(SECOND_MERGE) }));
+    const skipped = { commit: mergeOf(OTHER_BASE, HEAD) };
+    assert.deepEqual(nextCall(input({ runs, candidates: [skipped] })), {
+      kind: "commit",
+      index: 1,
+      sha: SECOND_MERGE,
+    });
+    const good = candidate({ commit: commitOf(SECOND_MERGE) });
+    const d = decided(input({ runs, candidates: [skipped, good] }));
+    assert.deepEqual([d.reuse, d.runId], [true, "402"]);
+  });
+
+  it("main(): a skipped candidate costs its commit alone, and the next one is accepted", async () => {
+    const h = await drive(
+      worldOf({
+        listing: listing(runOf(401), runOf(402, { referenced_workflows: refsOf(SECOND_MERGE) })),
+        commits: {
+          [MERGE_SHA]: mergeOf(OTHER_BASE, HEAD),
+          [SECOND_MERGE]: commitOf(SECOND_MERGE),
+        },
+        jobs: { 402: jobsOf() },
+      }),
+    );
+    assert.deepEqual(h.urls, [
+      listingUrl(self()),
+      commitUrl(self(), MERGE_SHA),
+      commitUrl(self(), SECOND_MERGE),
+      jobsUrl(self(), 402),
+      annotationsUrl(self(), JOB_ID),
+    ]);
+    assert.deepEqual(h.outputWrites, ["reuse=true\nreuse-run-id=402\n"]);
+  });
+
+  it("an unreadable or malformed base is refused before any request", () => {
+    for (const base of [null, "", "HEAD^1", BASE.slice(0, 39), BASE.toUpperCase(), `${BASE}\n`])
+      assertMiss(
+        decided(input({ self: self({ base }), runs: undefined, candidates: [] })),
+        /base commit is unreadable/,
+      );
+  });
+
+  it("main(): a base that readBase cannot read, or reads as garbage, is a miss with its cause and zero API calls", async () => {
+    for (const readBase of [
+      (): string => {
+        throw new Error("fatal: ambiguous argument 'HEAD^1'");
+      },
+      () => "",
+      () => "not-a-sha",
+    ]) {
+      const h = await drive(worldOf(), {}, { readBase });
+      assert.equal(h.code, 0);
+      assert.deepEqual(h.urls, [], "zero API calls");
+      assert.deepEqual(h.outputWrites, ["reuse=false\nreuse-run-id=\n"]);
+      assert.match(h.summary, /base commit is unreadable/);
+    }
+  });
+
+  it("parentsOfCommit() gives the parent SHAs in order, or undefined for another commit or a malformed list", () => {
+    for (const shas of [[], [BASE], [BASE, HEAD], [HEAD, BASE], [BASE, HEAD, OTHER_BASE]])
+      assert.deepEqual(parentsOfCommit(mergeOf(...shas), MERGE_SHA), shas);
+    assert.equal(parentsOfCommit(commitOf(), "a".repeat(40)), undefined, "another commit");
+    const { parents: _parents, ...absent } = commitOf();
+    for (const body of [
+      absent,
+      undefined,
+      null,
+      "x",
+      {},
+      commitOf(MERGE_SHA, TREE, null),
+      commitOf(MERGE_SHA, TREE, { sha: BASE }),
+      commitOf(MERGE_SHA, TREE, [BASE, HEAD]),
+      commitOf(MERGE_SHA, TREE, [{ sha: BASE }, null]),
+      commitOf(MERGE_SHA, TREE, [{ sha: BASE }, {}]),
+      mergeOf(BASE, 12),
+      mergeOf(BASE, HEAD.toUpperCase()),
+    ])
+      assert.equal(parentsOfCommit(body, MERGE_SHA), undefined, JSON.stringify(body));
+  });
+});
+
 describe("R40 item 17: the evidence line over 4,096 bytes is refused by the encoder", () => {
   const PREFIX = `::notice title=${EVIDENCE_TITLE}::`;
   /** A selection that makes the whole line exactly `bytes` long (one long id is a valid list). */
@@ -1081,7 +1211,7 @@ describe("a bare `,` selection (a selection that names nothing)", () => {
     assert.match(bare, SELECTED_GRAMMAR);
     assert.doesNotThrow(() => encodeEvidence({ head: HEAD, tree: TREE, selected: bare }));
   });
-  it("is NOT refused by items 13 or 19: with a draft run of the same tree and the same `,` the lookup accepts it", () => {
+  it("is NOT refused by item 13: with a draft run of the same tree and the same `,` the lookup accepts it", () => {
     const ev = annotationsOf(evidence({ selected: bare }));
     const d = decided(
       input({ self: self({ selected: bare }), candidates: [candidate({ annotations: ev })] }),
@@ -1089,18 +1219,8 @@ describe("a bare `,` selection (a selection that names nothing)", () => {
     assert.equal(d.reuse, true, "reusable");
     assert.equal(d.runId, String(DRAFT_ID));
   });
-  it("is still refused when the draft carried another selection, or when the files changed under specs/", () => {
+  it("is still refused when the draft carried another selection", () => {
     assertMiss(decided(input({ self: self({ selected: bare }) })), undefined);
-    assertMiss(
-      decided(
-        input({
-          self: self({ selected: bare }),
-          changed: ["specs/x.md"],
-          runs: undefined,
-          candidates: [],
-        }),
-      ),
-    );
   });
 });
 
@@ -1199,6 +1319,7 @@ async function drive(
   };
   const deps: Deps = {
     readTree: () => TREE,
+    readBase: () => BASE,
     readChanged: () => ["docs/guide.md"],
     abortAfter: (ms) => {
       h.timers.push(ms);
@@ -1338,7 +1459,7 @@ describe("main(): the lookup end to end under injected dependencies", () => {
     assert.equal(h.urls.length, 1);
   });
 
-  it("the refusals of items 12, 13, 18 and 19 make no request at all and still write the outputs", async () => {
+  it("the refusals of items 12 and 13 make no request at all and still write the outputs", async () => {
     for (const env of [
       { TIER: "draft" },
       { TIER: "queue" },
@@ -1347,15 +1468,24 @@ describe("main(): the lookup end to end under injected dependencies", () => {
       { TIER: "" },
       { SELECTED: "" },
       { SELECTED: "all" },
-      { SELECTED: ",skill-evals-attestation," },
     ]) {
       const h = await drive(worldOf(), env);
       assert.deepEqual(h.urls, [], JSON.stringify(env));
       assert.deepEqual(h.outputWrites, ["reuse=false\nreuse-run-id=\n"], JSON.stringify(env));
     }
-    const specs = await drive(worldOf(), {}, { readChanged: () => ["specs/a.md"] });
-    assert.deepEqual(specs.urls, []);
-    assert.deepEqual(specs.outputWrites, ["reuse=false\nreuse-run-id=\n"]);
+  });
+
+  it("a change under specs/ and a selection naming skill-evals-attestation reuse, and the summary names the delta", async () => {
+    const selected = ",skill-evals-attestation,";
+    const h = await drive(
+      worldOf({ annotations: { [JOB_ID]: annotationsOf(evidence({ selected })) } }),
+      { SELECTED: selected },
+      { readChanged: () => ["specs/a.md"] },
+    );
+    assert.equal(h.urls.length, 4);
+    assert.deepEqual(h.outputWrites, [`reuse=true\nreuse-run-id=${DRAFT_ID}\n`]);
+    for (const check of ["lint-specs", "check-spec-id-reserved", "skill-evals-attestation"])
+      assert.ok(h.summary.includes(check), check);
   });
 
   it("an unusable input is a miss before any request: a missing repository, run id or head SHA, an unreadable tree", async () => {
@@ -1603,8 +1733,10 @@ const cleanEnv = (extra: Record<string, string | undefined>): NodeJS.ProcessEnv 
   for (const [k, v] of Object.entries(extra)) if (v !== undefined) base[k] = v;
   return base;
 };
-/** A temporary repository of two commits; the second writes `second`. Returns its dir and the tree of HEAD. */
-async function repoWith(second: Record<string, string>): Promise<{ dir: string; tree: string }> {
+/** A temporary repository of two commits; the second writes `second`. Returns its dir, the tree of HEAD and HEAD^1. */
+async function repoWith(
+  second: Record<string, string>,
+): Promise<{ dir: string; tree: string; base: string }> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-draft-reuse-"));
   const git = (...args: string[]) =>
     exec(
@@ -1632,7 +1764,8 @@ async function repoWith(second: Record<string, string>): Promise<{ dir: string; 
   await git("add", "-A");
   await git("commit", "-q", "-m", "change");
   const tree = (await git("rev-parse", "HEAD^{tree}")).stdout.trim();
-  return { dir, tree };
+  const base = (await git("rev-parse", "HEAD^1")).stdout.trim();
+  return { dir, tree, base };
 }
 /** A loopback API that answers the three requests from `world` and records each request. */
 async function serve(world: World, status = 200) {
@@ -1681,6 +1814,15 @@ const scriptEnv = (dir: string, extra: Record<string, string | undefined>): Node
   });
 const NODE = [process.execPath, "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", SCRIPT];
 const cleanup = (dir: string): void => fs.rmSync(dir, { recursive: true, force: true });
+/** git in `dir`, with a fixed identity and no signing; fails the test when git does. */
+const gitIn =
+  (dir: string) =>
+  async (...args: string[]): Promise<Proc> => {
+    const config = ["user.name=t", "user.email=t@example.com", "commit.gpgsign=false"];
+    const r = await exec("git", [...config.flatMap((c) => ["-c", c]), ...args], dir, cleanEnv({}));
+    assert.equal(r.code, 0, `git ${args.join(" ")}: ${r.stderr}`);
+    return r;
+  };
 
 describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", () => {
   it("--evidence prints the line of the tree of HEAD and exits 0; an oversized selection exits 1 and prints nothing", async () => {
@@ -1709,10 +1851,10 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
   });
 
   it("the lookup accepts a draft run of the same tree over real HTTP, with the token only in the Authorization header", async () => {
-    const { dir, tree } = await repoWith({ "docs/a.md": "a\n" });
+    const { dir, tree, base } = await repoWith({ "docs/a.md": "a\n" });
     const api = await serve(
       worldOf({
-        commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree) },
+        commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree, parentsOf(base, HEAD)) },
         annotations: { [JOB_ID]: annotationsOf(evidence({ tree })) },
       }),
     );
@@ -1742,11 +1884,11 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
     }
   });
 
-  it("R40 item 18 with real git: a commit that changes a file under specs/ is refused and the API is never called", async () => {
-    const { dir, tree } = await repoWith({ "specs/0001-x.md": "spec\n", "docs/a.md": "a\n" });
+  it("real git: a commit that changes a file under specs/ reaches the lookup and is accepted", async () => {
+    const { dir, tree, base } = await repoWith({ "specs/0001-x.md": "spec\n", "docs/a.md": "a\n" });
     const api = await serve(
       worldOf({
-        commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree) },
+        commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree, parentsOf(base, HEAD)) },
         annotations: { [JOB_ID]: annotationsOf(evidence({ tree })) },
       }),
     );
@@ -1760,19 +1902,18 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
       assert.equal(r.code, 0, r.stderr);
       assert.equal(
         fs.readFileSync(path.join(dir, "out.txt"), "utf8"),
-        "reuse=false\nreuse-run-id=\n",
+        `reuse=true\nreuse-run-id=${DRAFT_ID}\n`,
       );
-      assert.deepEqual(api.seen, [], "zero API calls");
-      assert.match(fs.readFileSync(path.join(dir, "summary.md"), "utf8"), /under specs\//);
+      assert.equal(api.seen.length, 4);
     } finally {
       await api.close();
       cleanup(dir);
     }
   });
 
-  it("R40 item 18, a rename out of specs/ with real git: the old path under specs/ still counts, so the lookup is refused with zero API calls", async () => {
-    // A spec file renamed to docs/: with rename detection `git diff --name-only` lists the destination only, which is
-    // outside specs/. The script passes --no-renames, so both paths are listed and the old one refuses (R40 item 18).
+  it("real git: a rename out of specs/ reaches the lookup and is accepted, and both paths are listed", async () => {
+    // A spec file renamed to docs/: with rename detection `git diff --name-only` lists the destination only. The script
+    // passes --no-renames, so both paths are listed (spec 0329 R38).
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-draft-reuse-"));
     const git = (...args: string[]) =>
       exec(
@@ -1801,9 +1942,10 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
     const detected = (await git("diff", "--name-only", "HEAD^1", "HEAD")).stdout.trim();
     assert.equal(detected, "docs/0001-x.md");
     const tree = (await git("rev-parse", "HEAD^{tree}")).stdout.trim();
+    const base = (await git("rev-parse", "HEAD^1")).stdout.trim();
     const api = await serve(
       worldOf({
-        commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree) },
+        commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree, parentsOf(base, HEAD)) },
         annotations: { [JOB_ID]: annotationsOf(evidence({ tree })) },
       }),
     );
@@ -1817,10 +1959,9 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
       assert.equal(r.code, 0, r.stderr);
       assert.equal(
         fs.readFileSync(path.join(dir, "out.txt"), "utf8"),
-        "reuse=false\nreuse-run-id=\n",
+        `reuse=true\nreuse-run-id=${DRAFT_ID}\n`,
       );
-      assert.deepEqual(api.seen, [], "zero API calls");
-      assert.match(fs.readFileSync(path.join(dir, "summary.md"), "utf8"), /under specs\//);
+      assert.equal(api.seen.length, 4);
       // defaultDeps lists both paths of the rename.
       const probe = `
         import { defaultDeps } from ${JSON.stringify(SCRIPT)};
@@ -1893,9 +2034,9 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
   });
 
   it("an HTTP error, a missing token and a refused connection are misses with exit 0 and no secret in the output", async () => {
-    const { dir, tree } = await repoWith({ "docs/a.md": "a\n" });
+    const { dir, tree, base } = await repoWith({ "docs/a.md": "a\n" });
     const world = worldOf({
-      commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree) },
+      commits: { [MERGE_SHA]: commitOf(MERGE_SHA, tree, parentsOf(base, HEAD)) },
       annotations: { [JOB_ID]: annotationsOf(evidence({ tree })) },
     });
     const bad = await serve(world, 500);
@@ -1971,5 +2112,110 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
       cleanup(dir);
     }
     assert.equal(typeof defaultDeps({}).fetchJson, "function");
+  });
+
+  it("real git: defaultDeps reads HEAD^1 as the base commit, and throws when HEAD has no parent", async () => {
+    const { dir, base } = await repoWith({ "docs/a.md": "a\n" });
+    const probe = `
+      import { defaultDeps } from ${JSON.stringify(SCRIPT)};
+      let base = null;
+      try { base = defaultDeps({}).readBase(); } catch {}
+      console.log(JSON.stringify({ base }));`;
+    const read = async (): Promise<unknown> => {
+      const r = await exec(
+        process.execPath,
+        ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", "--input-type=module", "-e", probe],
+        dir,
+        cleanEnv({}),
+      );
+      assert.equal(r.code, 0, r.stderr);
+      return JSON.parse(r.stdout);
+    };
+    try {
+      assert.deepEqual(await read(), { base });
+      await gitIn(dir)("checkout", "-q", base);
+      assert.deepEqual(await read(), { base: null }, "the root commit has no first parent");
+    } finally {
+      cleanup(dir);
+    }
+  });
+
+  it("real git: the base gained part of the same change, so the merged tree is identical and the draft result is not reused", async () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-draft-reuse-"));
+    const git = gitIn(dir);
+    const out = async (...args: string[]): Promise<string> => (await git(...args)).stdout.trim();
+    const write = (rel: string, text: string): void => fs.writeFileSync(path.join(dir, rel), text);
+    const commit = async (message: string): Promise<void> => {
+      await git("add", "-A");
+      await git("commit", "-q", "-m", message);
+    };
+    /** The merge ref of the pull request: detached at `base`, the head merged in. */
+    const mergeOnto = async (base: string): Promise<string> => {
+      await git("checkout", "-q", "--detach", base);
+      await git("merge", "-q", "--no-ff", "-m", "merge", "feature");
+      return out("rev-parse", "HEAD");
+    };
+    await git("init", "-q", "-b", "main");
+    write("version.txt", "1\n");
+    write("code.txt", "old\n");
+    await commit("base");
+    const draftBase = await out("rev-parse", "HEAD");
+    // The pull request bumps the version and changes the code.
+    await git("checkout", "-q", "-b", "feature");
+    write("version.txt", "2\n");
+    write("code.txt", "new\n");
+    await commit("change");
+    const head = await out("rev-parse", "HEAD");
+    const draftMerge = await mergeOnto(draftBase);
+    const tree = await out("rev-parse", "HEAD^{tree}");
+    // Between the draft run and the ready run, main gains the same version bump.
+    await git("checkout", "-q", "main");
+    write("version.txt", "2\n");
+    await commit("the same bump");
+    const readyBase = await out("rev-parse", "HEAD");
+
+    const world = worldOf({
+      listing: listing(
+        runOf(DRAFT_ID, { head_sha: head, referenced_workflows: refsOf(draftMerge) }),
+      ),
+      commits: { [draftMerge]: commitOf(draftMerge, tree, parentsOf(draftBase, head)) },
+      annotations: { [JOB_ID]: annotationsOf(evidence({ head, tree })) },
+    });
+    const api = await serve(world);
+    const lookupRun = async (): Promise<string> => {
+      fs.rmSync(path.join(dir, "out.txt"), { force: true });
+      api.seen.length = 0;
+      const r = await exec(
+        NODE[0] as string,
+        NODE.slice(1),
+        dir,
+        scriptEnv(dir, { GITHUB_API_URL: api.root, HEAD_SHA: head }),
+      );
+      assert.equal(r.code, 0, r.stderr);
+      return fs.readFileSync(path.join(dir, "out.txt"), "utf8");
+    };
+    try {
+      // The control: on the base of the draft run, the same answers are reused.
+      await git("checkout", "-q", "--detach", draftMerge);
+      assert.equal(await lookupRun(), `reuse=true\nreuse-run-id=${DRAFT_ID}\n`);
+
+      const readyMerge = await mergeOnto(readyBase);
+      // The premise of the case: the same head and the same merged tree, on another base commit.
+      assert.notEqual(readyMerge, draftMerge);
+      assert.equal(await out("rev-parse", "HEAD^{tree}"), tree);
+      assert.equal(await out("rev-parse", "HEAD^1"), readyBase);
+      assert.notEqual(readyBase, draftBase);
+      assert.equal(await out("rev-parse", "HEAD^2"), head);
+
+      assert.equal(await lookupRun(), "reuse=false\nreuse-run-id=\n");
+      assert.equal(
+        api.seen.length,
+        2,
+        "the listing and the commit: the candidate is dropped there",
+      );
+    } finally {
+      await api.close();
+      cleanup(dir);
+    }
   });
 });

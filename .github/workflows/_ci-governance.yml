@@ -14,6 +14,10 @@ on:
   workflow_call:
     # Spec 0287 R28: `selected` is paths-plan's decision (docs/ci-reference-format.md, the path decision section).
     inputs: {selected: {type: string, default: 'all'}}
+    # Spec 0329 R39 (issue #2639): the results of the delta jobs, written by GitHub and read by scripts/ci-result.ts.
+    outputs:
+      checks: {value: "${{ jobs.checks.result }}"}
+      check-spec-id-reserved: {value: "${{ jobs.check-spec-id-reserved.result }}"}
 
 jobs:
   # Lane G1 head (spec 0287 R43, issue #2517). Spec 0049 R33, spec 0287 R29: the members share node 24 and no yq, and all install ci. timeout-minutes:

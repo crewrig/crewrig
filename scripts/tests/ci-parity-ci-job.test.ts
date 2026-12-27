@@ -304,16 +304,17 @@ const DEDUPE = "push-dedupe";
 // Spec 0287 R32: the aggregate `ci-result` is the fifth top-level job, but it is no leaf: it needs every other job.
 const AGGREGATE = ["ci-result"];
 const ALL_TOP = [...TOP_LEVEL, DEDUPE, ...AGGREGATE];
-// Spec 0287 R28 (issue #2475): the required contexts gate the merge on their own. Spec 0287 R39 (issue #2492): the
-// Linux groups need gate and pr-scope, whose `reuse` output the last operand of their `if:` reads.
+// Spec 0287 R28 (issue #2475): the required contexts gate the merge on their own. Spec 0329 R39 (issue #2492): the
+// Linux groups need gate and pr-scope, whose `reuse` output the last operand of the `if:` of modules and extensions,
+// and the `with.selected` of governance and integration (spec 0329 R39), read.
 const LINUX_NEEDS = ["gate", "pr-scope"];
 // The needs of a Linux caller that its `if:` reads as an `== 'success'` operand (pr-scope is read by the reuse operand).
 const LINUX_RESULT_NEEDS = ["gate"];
-// Spec 0287 R39: the reuse operand, ANDed after the existing condition of ratchet, lint-typescript and the four Linux
-// callers. It sits inside a pull-request-guarded group (spec 0309 R6(c)); every other pr-scope state leaves the job to run.
+// Spec 0329 R39: the reuse operand, ANDed after the existing condition of ratchet, lint-typescript, modules and
+// extensions. It sits inside a pull-request-guarded group (spec 0309 R6(c)); every other pr-scope state leaves the job to run.
 const REUSE_OPERAND =
   "(github.event_name != 'pull_request' || needs.pr-scope.result != 'success' || needs.pr-scope.outputs.tier != 'ready' || needs.pr-scope.outputs.reuse != 'true')";
-// The six jobs that carry it, and the jobs that need pr-scope since issue #2492.
+// The six jobs that read the reuse output, and the jobs that need pr-scope since issue #2492.
 const REUSE_READERS = [
   "ratchet",
   "lint-typescript",
@@ -333,8 +334,19 @@ const WINDOWS_IF = `\${{ !cancelled() && (github.event_name != 'pull_request' ||
 // Spec 0287 R34 (issue #2424): the one explicit condition of the four Linux callers. A job without a status function
 // is skipped when an indirect ancestor (push-dedupe, off a push) is skipped, so each caller states its own.
 const LINUX_OPERANDS = LINUX_RESULT_NEEDS.map((n) => `needs.${n}.result == 'success'`);
+const LINUX_PLAIN_IF = `\${{ !cancelled() && ${LINUX_OPERANDS.join(" && ")} }}`;
 const LINUX_IF = `\${{ !cancelled() && ${LINUX_OPERANDS.join(" && ")} && ${REUSE_OPERAND} }}`;
 const LINUX_FOUR = [...LINUX_MIDDLE, "integration"];
+// Spec 0329 R39 (issue #2639): governance and integration carry no reuse operand; their `with.selected` is the delta on
+// a reused ready run, and their callees export the result of each delta job.
+const DELTA_CALLERS = ["governance", "integration"];
+const DELTA_WITH =
+  "${{ github.event_name == 'pull_request' && needs.pr-scope.result == 'success' && needs.pr-scope.outputs.tier == 'ready' && needs.pr-scope.outputs.reuse == 'true' && ',lint-specs,check-spec-id-reserved,skill-evals-attestation,' || needs.gate.outputs.selected }}";
+const DELTA_JOBS: Record<string, string[]> = {
+  governance: ["checks", "check-spec-id-reserved"],
+  integration: ["skill-evals-attestation"],
+};
+const linuxIfOf = (k: string): string => (DELTA_CALLERS.includes(k) ? LINUX_PLAIN_IF : LINUX_IF);
 // Spec 0287 R34: the callers whose needs name push-dedupe.
 const DEDUPE_READERS = ["gate", "windows", ...AGGREGATE];
 const AGGREGATE_STEP_ORDER = [
@@ -530,7 +542,7 @@ function assertStagedLayout(root: string): void {
         cond.includes(`needs.${n}.result == 'success'`),
         `${k} if: lacks the needs.${n}.result operand`,
       );
-    assert.equal(cond, LINUX_IF, `${k} if: text differs from the R34 condition`);
+    assert.equal(cond, linuxIfOf(k), `${k} if: text differs from the R34 condition`);
   }
   for (const [k, v] of Object.entries(callerJobs)) {
     const j = asMap(v);
@@ -661,6 +673,17 @@ function assertReuseWiring(root: string): void {
       reads,
       REUSE_READERS.includes(k),
       `${k}: reads the reuse output only if it is one of the six`,
+    );
+  }
+  for (const k of DELTA_CALLERS) {
+    const selected = norm(asMap(asMap(callerJobs[k])["with"])["selected"]);
+    assert.equal(selected, DELTA_WITH, `${k}: the delta selection`);
+    const callee = loadYaml(path.join(dir, `_ci-${k}.yml`));
+    const outputs = asMap(asMap(asMap(callee["on"])["workflow_call"])["outputs"]);
+    assert.deepEqual(
+      Object.fromEntries(Object.entries(outputs).map(([n, v]) => [n, asMap(v)["value"]])),
+      Object.fromEntries((DELTA_JOBS[k] ?? []).map((j) => [j, `\${{ jobs.${j}.result }}`])),
+      `${k}: the exported delta results`,
     );
   }
 }
@@ -900,7 +923,7 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
       assert.throws(() => assertStagedLayout(added), /modules: needs/);
     }
 
-    // Spec 0287 R39 (issue #2492): a Linux group needs gate and pr-scope, so losing pr-scope (the reuse operand would
+    // Spec 0329 R39 (issue #2492): a Linux group needs gate and pr-scope, so losing pr-scope (the reuse operand would
     // read an output of a job it does not need) fails, and so does a duplicated one. Before #2492 this mutation was the
     // inverse: pr-scope in a Linux group's needs failed the layout.
     for (const k of LINUX_FOUR) {
@@ -1275,13 +1298,43 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
       ],
     ];
     for (const job of LINUX_FOUR)
-      for (const [name, pattern, edit] of linuxEdits)
+      for (const [name, pattern, edit] of linuxEdits) {
+        // governance and integration carry no reuse operand: there is nothing to edit, and adding one is a mutant below.
+        if (DELTA_CALLERS.includes(job) && name.startsWith("reuse operand")) continue;
         assert.throws(
           () => assertStagedLayout(linuxIf(job, edit)),
           new RegExp(`${name === "Linux if removed" ? "" : `${job} `}${pattern}`),
           `${job}: ${name}`,
         );
-    // Spec 0287 R39: the required contexts carry the reuse operand after the selection predicate, after !cancelled().
+      }
+    // Spec 0329 R39: the operand back on a delta caller, the literal of one caller changed, one export removed.
+    for (const job of DELTA_CALLERS) {
+      assert.throws(
+        () => assertStagedLayout(linuxIf(job, (c) => c.replace(" }}", ` && ${REUSE_OPERAND} }}`))),
+        new RegExp(`${job} if: text differs`),
+        job,
+      );
+      const literal = jobEdit(job, (j) => {
+        const w = asMap(j["with"]);
+        w["selected"] = String(w["selected"]).replace(",check-spec-id-reserved,", ",");
+      });
+      assert.throws(
+        () => assertStagedLayout(literal),
+        new RegExp(`${job}: the delta selection`),
+        job,
+      );
+      for (const id of DELTA_JOBS[job] ?? []) {
+        const noExport = mutate(`_ci-${job}.yml`, (d) => {
+          delete asMap(asMap(asMap(d["on"])["workflow_call"])["outputs"])[id];
+        });
+        assert.throws(
+          () => assertStagedLayout(noExport),
+          new RegExp(`${job}: the exported delta results`),
+          id,
+        );
+      }
+    }
+    // Spec 0329 R39: the required contexts carry the reuse operand after the selection predicate, after !cancelled().
     for (const job of REQUIRED) {
       const edits: [string, (c: string) => string][] = [
         ["reuse operand dropped", (c) => c.replace(` && ${REUSE_OPERAND}`, "")],

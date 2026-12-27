@@ -11,6 +11,9 @@ on:
   workflow_call:
     # Spec 0287 R28: `selected` is paths-plan's decision (docs/ci-reference-format.md, the path decision section).
     inputs: {selected: {type: string, default: 'all'}}
+    # Spec 0329 R39 (issue #2639): the result of the delta job, written by GitHub and read by scripts/ci-result.ts.
+    outputs:
+      skill-evals-attestation: {value: "${{ jobs.skill-evals-attestation.result }}"}
 
 jobs:
   # Spec 0256 R40 (ticket #1335), PR A: the setup entry-point oracle. Linux only: the golden suites
