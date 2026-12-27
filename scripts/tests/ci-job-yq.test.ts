@@ -1,11 +1,18 @@
 // The pinned yq input of the ci-job action: it exists, takes its value through env only, verifies
-// the sha256 before installing, and every `yq:` value a workflow passes has a pin entry. Reads the
-// tracked tree only; nothing is written.
+// the sha256 before installing, retries every error within a bounded worst case, and every `yq:`
+// value has a pin entry. The behaviour tests run its real run block against an in-process server on
+// 127.0.0.1, with curl, sudo and yq stubbed in a temp dir removed at the end (skipped on win32).
 
 import assert from "node:assert/strict";
+import { execFileSync, spawn } from "node:child_process";
+import { createHash } from "node:crypto";
 import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+
+import yaml from "js-yaml";
 
 import {
   aptPackagesForTools,
@@ -19,6 +26,9 @@ const REPO = path.resolve(import.meta.dirname, "..", "..");
 const read = (rel: string): string => fs.readFileSync(path.join(REPO, rel), "utf8");
 const action = read(".github/actions/ci-job/action.yml");
 const pin = JSON.parse(read("ci/yq-pin.json")) as Record<string, string>;
+const steps = (yaml.load(action) as { runs: { steps: { run?: string }[] } }).runs.steps;
+const yqRun = steps.find((s) => s.run?.includes("yq_linux_amd64"))?.run ?? "";
+assert.ok(yqRun, "ci-job has a yq download step");
 
 /** The `run:` block of the action step whose `if` mentions inputs.yq. */
 function yqStep(): string {
@@ -163,4 +173,80 @@ test("the GitLab tesseract recipe installs exactly the apt packages the shared m
   for (const p of aptPackagesForTools(["tesseract"])) assert.ok(lines.includes(p), p);
   assert.deepEqual(aptPackagesForTools(["task", "jq", "tesseract"]), ["tesseract-ocr"]);
   assert.deepEqual(aptPackagesForTools(["task"]), []);
+});
+
+const flag = (name: string): number => Number(new RegExp(` ${name} (\\d+)`).exec(yqRun)?.[1]);
+
+test("the yq download retries on every error within a bounded worst case", () => {
+  assert.match(yqRun, / --retry-all-errors/);
+  const worst = flag("--max-time") + flag("--retry-delay") + flag("--retry-max-time");
+  assert.ok(worst <= 180, `worst case ${worst} s is at most 180 s`);
+});
+
+const posix = { skip: process.platform === "win32" ? "bash stubs, POSIX only" : false };
+const VERSION = "4.54.1";
+const SUM = createHash("sha256").update("fake yq\n").digest("hex");
+
+/** Runs the real yq run block in a temp dir; request n gets status `answer(n)`. */
+async function downloadYq(
+  answer: (n: number) => number,
+): Promise<{ status: number | null; out: string; requests: number }> {
+  let requests = 0;
+  const server = http.createServer((_req, res) => {
+    requests += 1;
+    res.statusCode = answer(requests);
+    res.end(res.statusCode === 200 ? "fake yq\n" : "denied");
+  });
+  await new Promise<void>((ok) => server.listen(0, "127.0.0.1", ok));
+  const { port } = server.address() as { port: number };
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-job-yq-"));
+  try {
+    fs.mkdirSync(path.join(dir, "ci"));
+    const pinFile = JSON.stringify({ [VERSION]: SUM }, null, 2);
+    fs.writeFileSync(path.join(dir, "ci", "yq-pin.json"), pinFile);
+    const realCurl = execFileSync("sh", ["-c", "command -v curl"], { encoding: "utf8" }).trim();
+    // The curl wrapper: github.com goes to the local server, and --retry-delay gets the value 1.
+    const curl = [
+      'prev=; args=(); for a in "$@"; do',
+      '  if [ "$prev" = --retry-delay ]; then a=1; fi; prev=$a',
+      `  case "$a" in https://github.com/*) a="http://127.0.0.1:${port}/\${a#https://github.com/}" ;; esac`,
+      `  args+=("$a"); done; exec ${realCurl} "\${args[@]}"`,
+    ].join("\n");
+    const stubs = { curl, sudo: 'echo "sudo-install $*"', yq: "echo fake-yq" };
+    for (const [name, body] of Object.entries(stubs))
+      fs.writeFileSync(path.join(dir, name), `#!/bin/bash\n${body}\n`, { mode: 0o755 });
+    const child = spawn("bash", ["--noprofile", "--norc", "-eo", "pipefail", "-c", yqRun], {
+      cwd: dir,
+      env: {
+        ...process.env,
+        PATH: `${dir}${path.delimiter}${process.env.PATH ?? ""}`,
+        TMPDIR: dir,
+        YQ_VERSION: VERSION,
+        no_proxy: "127.0.0.1",
+      },
+    });
+    let out = "";
+    for (const stream of [child.stdout, child.stderr]) stream.on("data", (c) => (out += c));
+    const status = await new Promise<number | null>((ok) => child.on("close", ok));
+    return { status, out, requests };
+  } finally {
+    server.closeAllConnections();
+    server.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test("403 twice then 200: retried, then installed", posix, async () => {
+  const r = await downloadYq((n) => (n < 3 ? 403 : 200));
+  assert.equal(r.status, 0, r.out);
+  assert.equal(r.requests, 3);
+  assert.match(r.out, /sudo-install install -m 0755 \S+ \/usr\/local\/bin\/yq/);
+});
+
+test("403 every time: six attempts, the error line, nothing installed", posix, async () => {
+  const r = await downloadYq(() => 403);
+  assert.equal(r.status, 1, r.out);
+  assert.equal(r.requests, 6);
+  assert.match(r.out, /::error title=ci-job-yq::download of yq 4\.54\.1 failed after its retries/);
+  assert.ok(!r.out.includes("sudo-install"), r.out);
 });
