@@ -304,7 +304,7 @@ const DEDUPE = "push-dedupe";
 // Spec 0287 R32: the aggregate `ci-result` is the fifth top-level job, but it is no leaf: it needs every other job.
 const AGGREGATE = ["ci-result"];
 const ALL_TOP = [...TOP_LEVEL, DEDUPE, ...AGGREGATE];
-// Spec 0287 R28 (issue #2475): the required contexts gate the merge on their own. Spec 0287 R39 (issue #2492): the
+// Spec 0287 R28 (issue #2475): the required contexts gate the merge on their own. Spec 0329 R39 (issue #2492): the
 // Linux groups need gate and pr-scope, whose `reuse` output the last operand of the `if:` of modules and extensions,
 // and the `with.selected` of governance and integration (spec 0329 R39), read.
 const LINUX_NEEDS = ["gate", "pr-scope"];
@@ -923,7 +923,7 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
       assert.throws(() => assertStagedLayout(added), /modules: needs/);
     }
 
-    // Spec 0287 R39 (issue #2492): a Linux group needs gate and pr-scope, so losing pr-scope (the reuse operand would
+    // Spec 0329 R39 (issue #2492): a Linux group needs gate and pr-scope, so losing pr-scope (the reuse operand would
     // read an output of a job it does not need) fails, and so does a duplicated one. Before #2492 this mutation was the
     // inverse: pr-scope in a Linux group's needs failed the layout.
     for (const k of LINUX_FOUR) {
@@ -1334,7 +1334,7 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
         );
       }
     }
-    // Spec 0287 R39: the required contexts carry the reuse operand after the selection predicate, after !cancelled().
+    // Spec 0329 R39: the required contexts carry the reuse operand after the selection predicate, after !cancelled().
     for (const job of REQUIRED) {
       const edits: [string, (c: string) => string][] = [
         ["reuse operand dropped", (c) => c.replace(` && ${REUSE_OPERAND}`, "")],

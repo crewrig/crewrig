@@ -1,4 +1,4 @@
-// Spec 0287 R38 and R40 (issue #2492): the draft evidence and the lookup of a reusable draft result.
+// Spec 0329 R38 and R40 (issue #2492): the draft evidence and the lookup of a reusable draft result.
 // (a) One NAMED case per item of R40 that the script decides, pinned through the pure decide() of
 // scripts/ci-draft-reuse.ts (items 1-11, 13, 15, 16 and 18, the git failure), the changes and selections that spec
 // 0329 R39 (issue #2639) no longer refuses, and
@@ -254,7 +254,7 @@ describe("the fixtures and the helpers are consistent", () => {
   });
 });
 
-describe("R40: the cases of decide() (spec 0287 R38, R40, issue #2492)", () => {
+describe("R40: the cases of decide() (spec 0329 R38, R40, issue #2492)", () => {
   it("R40 item 1: no run of the workflow with that head SHA is a miss, after the listing alone", () => {
     assert.deepEqual(nextCall(input({ runs: undefined, candidates: [] })), { kind: "runs" });
     assertMiss(

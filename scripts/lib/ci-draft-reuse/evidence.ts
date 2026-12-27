@@ -1,4 +1,4 @@
-// evidence.ts: the draft evidence of .github/workflows/build.yml (spec 0287 R38, issue #2492), its grammars,
+// evidence.ts: the draft evidence of .github/workflows/build.yml (spec 0329 R38, issue #2492), its grammars,
 // its encoder and its parser.
 //
 // Imported by scripts/ci-draft-reuse.ts (never run directly). encodeEvidence() builds the one workflow command line
@@ -52,7 +52,7 @@ function escapeMessage(text: string): string {
 }
 
 /**
- * The one evidence line of a draft run (spec 0287 R38), without its newline. The object is serialised by
+ * The one evidence line of a draft run (spec 0329 R38), without its newline. The object is serialised by
  * JSON.stringify from checked fields, then escaped for a workflow command message. Throws when a field fails its
  * grammar or when the line exceeds LINE_MAX_BYTES, so the evidence step fails and writes nothing.
  */
@@ -73,7 +73,7 @@ export function encodeEvidence(fields: EvidenceFields): string {
 }
 
 /**
- * The evidence object of an annotation message (spec 0287 R38). Exactly the fields v, tier, head, tree and selected;
+ * The evidence object of an annotation message (spec 0329 R38). Exactly the fields v, tier, head, tree and selected;
  * v 1; tier draft; head, tree and selected checked against their grammars. Throws on any other shape.
  */
 export function parseEvidence(message: string): Evidence {

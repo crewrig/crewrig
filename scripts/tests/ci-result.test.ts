@@ -52,7 +52,7 @@ interface Row {
   specOnly?: string;
   /** The `tier` output of `pr-scope` (spec 0287 R35); absent means none. */
   tier?: string;
-  /** The `reuse` and `reuse-run-id` outputs of `pr-scope` (spec 0287 R38, R39); absent means the output is not set. */
+  /** The `reuse` and `reuse-run-id` outputs of `pr-scope` (spec 0329 R38, R39); absent means the output is not set. */
   reuse?: string;
   reuseRunId?: string;
   /** The outputs of `push-dedupe` (spec 0287 R34); absent means none. */
@@ -940,7 +940,7 @@ describe("ratchet and lint-typescript skip only when the path selection leaves t
   }
 });
 
-// ---- Spec 0287 R39 (b), issue #2492: the skip rule of a reused ready run ----
+// ---- Spec 0329 R39 (b), issue #2492: the skip rule of a reused ready run ----
 
 const FOUR = ["ratchet", "lint-typescript", ...SKIPPABLE_LINUX];
 const reuseRows = TABLE.rows.filter((r) => r.name.startsWith("reuse R39:"));
@@ -1080,7 +1080,7 @@ describe("mutants of the reuse rule are caught by the R39 rows", () => {
   });
 });
 
-describe("a reused ready run cites the draft run (spec 0287 R39)", () => {
+describe("a reused ready run cites the draft run (spec 0329 R39)", () => {
   const RUN_ID = "50609686340";
   /** NEEDS_JSON of a reused ready run: the four jobs skipped, the delta callers green, pr-scope with the reuse outputs. */
   const reusedNeeds = (

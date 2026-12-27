@@ -34,7 +34,7 @@ jobs:
   # only and are continue-on-error: their failure leaves `selected` empty, which every consumer reads as all. The scope
   # step is not continue-on-error: a failed pr-scope runs Windows and the required contexts (R24). PR_DRAFT is the draft
   # flag of the pull request, empty on the other events.
-  # Spec 0287 R38 (issue #2492): at tier draft, the ci-draft-evidence step writes the evidence of this tree and selection;
+  # Spec 0329 R38 (issue #2492): at tier draft, the ci-draft-evidence step writes the evidence of this tree and selection;
   # at tier ready, the reuse step looks for a green draft run that carries it. Both are continue-on-error and time-boxed,
   # and the outputs of the reuse step are read only through the reuse operand of R39. The checkout does not persist the
   # job token (persist-credentials: false), so the steps before the lookup run without it in .git/config or in their
@@ -72,7 +72,7 @@ jobs:
         env:
           PR_DRAFT: ${{ github.event.pull_request.draft }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-pr-scope.ts
-      # Spec 0287 R38: the evidence of a draft run, one notice annotation on this job (its name is the anchor the lookup reads).
+      # Spec 0329 R38: the evidence of a draft run, one notice annotation on this job (its name is the anchor the lookup reads).
       - name: ci-draft-evidence
         if: github.event_name == 'pull_request' && steps.scope.outputs.tier == 'draft'
         continue-on-error: true
@@ -81,7 +81,7 @@ jobs:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           SELECTED: ${{ steps.plan.outputs.selected }}
         run: node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-draft-reuse.ts --evidence
-      # Spec 0287 R38: the lookup of a green draft run with the same tree and selection, at tier ready. GITHUB_TOKEN is
+      # Spec 0329 R38: the lookup of a green draft run with the same tree and selection, at tier ready. GITHUB_TOKEN is
       # given to this step alone (persist-credentials: false above). The outputs are empty unless the lookup accepts a run.
       - id: reuse
         if: github.event_name == 'pull_request' && steps.scope.outputs.tier == 'ready'
@@ -138,7 +138,7 @@ jobs:
   # Spec 0238 R1-R3: shell / JavaScript / Python footprint ratchet. Its paths: filter is the selection of R28
   # (issue #2475): on a pull request at tier draft or ready it runs when its files change, and otherwise it reports
   # skipped, which satisfies the required context. GATE_FORCE makes the runtime gate run it whatever its paths say
-  # at the other tiers and when the selection failed open. Full history for the merge-base. Spec 0287 R39 (issue #2492):
+  # at the other tiers and when the selection failed open. Full history for the merge-base. Spec 0329 R39 (issue #2492):
   # the last operand of its if: skips it on a reused ready run, whose draft run already ran it on the same tree.
   ratchet:
     needs: [pr-scope]

@@ -1,6 +1,6 @@
 // ci-result.ts: the aggregate required check `ci-result` of .github/workflows/build.yml (spec 0287
 // R32, issue #2420; the push dedupe of R34, issue #2424; the draft skip of `windows` under R35, issue #2423;
-// the reuse of a green draft result by a ready run, R39, issue #2492; the skip of `windows` at tier `ready` when the
+// the reuse of a green draft result by a ready run, 0329 R39, issue #2492; the skip of `windows` at tier `ready` when the
 // path selection picks no ready-set Windows job, R32 and R36 as of 4.10.0, issue #2522; the delta of a reused ready run
 // and the closed rule of the `reuse` output, spec 0329 R39, issue #2639).
 //
@@ -9,7 +9,7 @@
 // the gate stage). The `selected`, `tier`, `reuse` and `reuse-run-id` outputs of pr-scope come from NEEDS_JSON, for the
 // skips of ratchet, lint-typescript and the four Linux callers. A needed job passes when it succeeded, or when it was
 // skipped and SKIP_RULES permits that skip: GitHub counts a skipped required check as passing, so only the skips named
-// there are allowed. A reused ready run (R39) permits the skip of ratchet, lint-typescript, modules and extensions, and a
+// there are allowed. A reused ready run (0329 R39) permits the skip of ratchet, lint-typescript, modules and extensions, and a
 // Linux caller also needs gate to succeed. On that run, governance and integration must succeed, each with the result of
 // its delta jobs (REUSE_DELTA) `success`, whatever a skip rule permits. On a passing deduplicated push, or a passing
 // reused ready run, it cites the run id on its standard output
@@ -183,7 +183,7 @@ function dedupeSkipPermitted(input: VerdictInput): boolean {
 }
 
 /**
- * The run id of a reused ready run (spec 0287 R39, issue #2492): on a pull request whose pr-scope succeeded at tier
+ * The run id of a reused ready run (spec 0329 R39, issue #2492): on a pull request whose pr-scope succeeded at tier
  * `ready` with `reuse` `true` and a `reuse-run-id` of the digits grammar. Undefined on any other state.
  */
 export function reuseRunId(input: VerdictInput): string | undefined {
@@ -196,7 +196,7 @@ export function reuseRunId(input: VerdictInput): string | undefined {
 }
 
 /**
- * The reuse skip of ratchet, lint-typescript, modules and extensions (spec 0287 R39): a reused ready run. A Linux
+ * The reuse skip of ratchet, lint-typescript, modules and extensions (spec 0329 R39): a reused ready run. A Linux
  * caller also needs gate to have succeeded, because its reuse operand is ANDed to the gate condition. governance and
  * integration have no reuse skip: REUSE_DELTA judges them.
  */
@@ -218,7 +218,7 @@ function either(
 /**
  * The permitted skips, by job. `windows` carries the spec-only and draft rows (R23, R35), the ready selection row
  * (R32, R36) and the dedupe rule of R34.
- * `ratchet` and `lint-typescript` carry the selection row of R32 (issue #2475) and the reuse rule of R39 (issue
+ * `ratchet` and `lint-typescript` carry the selection row of R32 (issue #2475) and the reuse rule of 0329 R39 (issue
  * #2492). The four Linux callers carry the selection row and the dedupe rule; `modules` and `extensions` carry the reuse
  * rule too. `governance` and `integration` carry no reuse rule (spec 0329 R39): REUSE_DELTA judges them. A job without
  * a row never skips green. `push-dedupe` is skipped on every event but a push; the callers of R34 are skipped on a push
@@ -390,14 +390,14 @@ async function groupIdsOf(repo: string): Promise<Record<string, string[]>> {
   return groups;
 }
 
-/** The run a passing run cites: the merge_group run of a deduplicated push (R34), or the draft run a reused ready run took (R39). */
+/** The run a passing run cites: the merge_group run of a deduplicated push (R34), or the draft run a reused ready run took (0329 R39). */
 function citationOf(input: VerdictInput): string | undefined {
   const deduped = dedupeRunId(input);
   if (deduped !== undefined)
     return `this push was deduplicated: its tree passed merge_group run ${deduped} (spec 0287 R34)`;
   const reused = reuseRunId(input);
   if (reused !== undefined)
-    return `this ready run reused draft run ${reused}: its tree and selection are those of that run (spec 0287 R38), and the delta of spec 0329 R39 (lint-specs, check-spec-id-reserved, skill-evals-attestation) ran in this run`;
+    return `this ready run reused draft run ${reused}: its base commit, tree and selection are those of that run (spec 0329 R38), and the delta of spec 0329 R39 (lint-specs, check-spec-id-reserved, skill-evals-attestation) ran in this run`;
   return undefined;
 }
 
