@@ -1,5 +1,6 @@
 // ci-launcher-shards.test.ts — the launcher suites run in shards (ticket #2156): two Linux tasks (`crewrig-launcher-ts` and
-// `crewrig-launcher-ts-b`, taskfiles/ci/modules.yml) and three Windows tasks (`windows-crewrig-launcher`, `-b` and `-c`,
+// `crewrig-launcher-ts-b`, taskfiles/ci/modules.yml; `release-framework-modules-ts` runs their hook runner and install record
+// suites, to balance the lanes, issue #2641) and three Windows tasks (`windows-crewrig-launcher`, `-b` and `-c`,
 // taskfiles/ci/windows.yml). `windows-crewrig-author` holds the author suites and some launcher suites, which it took to
 // balance the four tasks (issue #2641). Asserted here: each task runs one test command with no flag, so a shard keeps the
 // flags of the single task it came from; no file is named twice, and no file is in two tasks of a platform; the four Windows
@@ -26,6 +27,9 @@ const LINUX = {
   taskfile: "taskfiles/ci/modules.yml",
   ids: ["crewrig-launcher-ts", "crewrig-launcher-ts-b"],
 };
+/** The Linux launcher suites that `release-framework-modules-ts` runs next to its own, by the start of their name. */
+const MOVED = /^crewrig-(?:org-hook-runner|install-record)-/;
+const FRAMEWORK = "release-framework-modules-ts";
 const WINDOWS = {
   taskfile: "taskfiles/ci/windows.yml",
   ids: ["windows-crewrig-launcher", "windows-crewrig-launcher-b", "windows-crewrig-launcher-c"],
@@ -89,14 +93,29 @@ function checkShards(platform: { taskfile: string; ids: string[] }): Map<string,
 }
 
 describe("the Linux launcher shards", () => {
-  checkShards(LINUX);
+  const linux = checkShards({ ...LINUX, ids: [...LINUX.ids, FRAMEWORK] });
+
+  it(`the hook runner and install record suites run in ${FRAMEWORK} only`, () => {
+    const named = fs.readdirSync(TESTS).filter((file) => MOVED.test(file));
+    assert.ok(named.length > 0);
+    assert.deepEqual(
+      linux
+        .get(FRAMEWORK)
+        ?.filter((file) => MOVED.test(file))
+        .sort(),
+      named.sort(),
+    );
+  });
 });
 
 describe("the Windows launcher and author tasks", () => {
   const windows = checkShards(WINDOWS_HOLDERS);
 
   it("hold the files of the Linux shards, but the floor case, the authoring skill suite and the POSIX-only suite", () => {
-    const linux = LINUX.ids.flatMap((id) => shardFiles(LINUX.taskfile, id));
+    const linux = [
+      ...LINUX.ids.flatMap((id) => shardFiles(LINUX.taskfile, id)),
+      ...shardFiles(LINUX.taskfile, FRAMEWORK).filter((file) => MOVED.test(file)),
+    ];
     assert.deepEqual(
       LINUX_ONLY.filter((file) => !linux.includes(file)),
       [],
