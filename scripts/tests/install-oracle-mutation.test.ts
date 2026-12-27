@@ -44,6 +44,9 @@ const AGY = named([
   "print-manage-declarations", // G17/G18: the declarations the sandbox suite does not read
 ]);
 const SUITES: Readonly<Record<string, readonly string[]>> = { tier: TIER, agy: AGY };
+const DECLARATIONS = "scripts/tests/tier-resolution-declarations.test.ts";
+const SANDBOX = "scripts/tests/antigravity-manage-sandbox.test.ts";
+const PRINT = "scripts/tests/print-manage-declarations.test.ts";
 const DESCRIPTORS = "scripts/lib/manage/descriptors.ts";
 const ROOTS = "scripts/lib/component-roots.ts";
 const OVERLAY = "scripts/lib/manage/overlay-loop.ts";
@@ -51,15 +54,22 @@ const HELPER = "scripts/tests/lib/print-manage-declarations.ts";
 const GUARD = "deps.place.placed.length > 0";
 const CALL = '"skills",\n      deps.place.placed,';
 
+/** The files that hold the expected red tests of one suite, and the lowercase label parts that must go red. */
+interface Expected {
+  readonly files: readonly string[];
+  readonly tests: readonly string[];
+}
+
 interface Mutant extends Mutation {
-  /** suite -> lowercase substrings of the test labels that must go red. */
-  readonly red: Readonly<Record<string, readonly string[]>>;
+  /** suite -> the expected red tests. The mutant runs the files of each entry, not the whole suite. */
+  readonly red: Readonly<Record<string, Expected>>;
 }
 
 /**
  * Every mutant changes what the TypeScript implementation really installs, and the declaration
  * tests of other files read the same sources, so other tests may legitimately go red too: only
- * the named ones are required.
+ * the named ones are required. A mutant whose named test is not in its files stays green there
+ * and fails the check below.
  */
 const MUTANTS: readonly Mutant[] = [
   {
@@ -67,42 +77,45 @@ const MUTANTS: readonly Mutant[] = [
     file: DESCRIPTORS,
     from: 'staged("skills", ".gemini/skills", ".gemini/skills", "gemini")',
     to: 'staged("skills", ".gemini/skills-x", ".gemini/skills", "gemini")',
-    red: { tier: ["r20/r2+r5"] },
+    red: { tier: { files: [DECLARATIONS], tests: ["r20/r2+r5"] } },
   },
   {
     id: "2 org tier dropped",
     file: ROOTS,
     from: '["library", "community", "org"]',
     to: '["library", "community"]',
-    red: { tier: ["r20/r2+r5"] },
+    red: { tier: { files: [DECLARATIONS], tests: ["r20/r2+r5"] } },
   },
   {
     id: "3 antigravity skills destination",
     file: DESCRIPTORS,
     from: '".agents/skills", ".gemini/config/skills", "antigravity"',
     to: '".agents/skills", ".gemini/config/skills-x", "antigravity"',
-    red: { tier: ["r20/r1"], agy: ["g19/g20"] },
+    red: {
+      tier: { files: [DECLARATIONS], tests: ["r20/r1"] },
+      agy: { files: [SANDBOX], tests: ["g19/g20"] },
+    },
   },
   {
     id: "4 antigravity customization root",
     file: DESCRIPTORS,
     from: 'customizationRoot: ".gemini/config",',
     to: 'customizationRoot: ".gemini/config-x",',
-    red: { agy: ["destinations and roots are in sentinel form"] },
+    red: { agy: { files: [PRINT], tests: ["destinations and roots are in sentinel form"] } },
   },
   {
     id: "5 migration guard unreachable (placed.length > 99)",
     file: OVERLAY,
     from: GUARD,
     to: "deps.place.placed.length > 99",
-    red: { agy: ["g19/g20"] },
+    red: { agy: { files: [SANDBOX], tests: ["g19/g20"] } },
   },
   {
     id: "6 migration called with no names (every served name)",
     file: OVERLAY,
     from: CALL,
     to: '"skills",\n      [],',
-    red: { agy: ["g19/g20"] },
+    red: { agy: { files: [SANDBOX], tests: ["g19/g20"] } },
   },
   {
     id: "7 empty helper output",
@@ -110,8 +123,11 @@ const MUTANTS: readonly Mutant[] = [
     from: null,
     to: "",
     red: {
-      tier: ["the manage declaration helper prints facts", "r20/r1", "r20/r2+r5"],
-      agy: ["print-manage-declarations.test.ts"],
+      tier: {
+        files: [DECLARATIONS],
+        tests: ["the manage declaration helper prints facts", "r20/r1", "r20/r2+r5"],
+      },
+      agy: { files: [PRINT], tests: ["print-manage-declarations.test.ts"] },
     },
   },
 ];
@@ -125,15 +141,18 @@ const passed = (out: string): number => Number(/^# pass (\d+)/m.exec(out)?.[1] ?
 describe("install oracle mutation", { skip: !hasBash }, () => {
   test("every mutant turns its named tests red, in the suite it concerns", async () => {
     const template = stageTemplate();
-    const jobs: { mutant: Mutant | null; suite: string }[] = [];
-    for (const suite of Object.keys(SUITES)) jobs.push({ mutant: null, suite });
+    // The baseline of a suite runs all its files; a mutant runs only the files that hold its expected red tests.
+    const jobs: { mutant: Mutant | null; suite: string; files: readonly string[] }[] = [];
+    for (const suite of Object.keys(SUITES)) {
+      jobs.push({ mutant: null, suite, files: SUITES[suite] ?? [] });
+    }
     for (const mutant of MUTANTS) {
-      for (const suite of Object.keys(mutant.red)) jobs.push({ mutant, suite });
+      for (const [suite, expected] of Object.entries(mutant.red)) {
+        jobs.push({ mutant, suite, files: expected.files });
+      }
     }
     const results = await Promise.all(
-      jobs.map(async ({ mutant, suite }) =>
-        runFiles(stageCopy(template, mutant), SUITES[suite] ?? []),
-      ),
+      jobs.map(async ({ mutant, files }) => runFiles(stageCopy(template, mutant), files)),
     );
     const problems: string[] = [];
     jobs.forEach((job, i) => {
@@ -147,7 +166,7 @@ describe("install oracle mutation", { skip: !hasBash }, () => {
         }
         return;
       }
-      for (const want of mutant.red[suite] ?? []) {
+      for (const want of mutant.red[suite]?.tests ?? []) {
         if (!run.fails.some((f) => f.toLowerCase().includes(want))) {
           problems.push(`mutant ${mutant.id}: ${suite} stayed green on "${want}"`);
         }
