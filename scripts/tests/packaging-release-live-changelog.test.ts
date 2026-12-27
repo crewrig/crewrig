@@ -1,9 +1,12 @@
 // packaging-release-live-changelog.test.ts — no committed test stores the live changelog of
 // hello-world (issue #2638). A release rewrites CHANGELOG.md, so a golden or a test that holds its
 // hash or its first release heading breaks at the next release. The positive control obtains each
-// stored form of the live file through the real observation path and asserts that a needle holds
-// it, so a needle set that misses a form fails here rather than letting the guard pass unnoticed.
-// It also holds the unit tests of pinHelloWorld, the remedy that the guard's failure message names.
+// form that a golden stores for the live file through the real observation path (the build/ digest,
+// the archive entry digest, the <VERSION> heading and the raw heading) and asserts that a needle
+// holds it, so a needle set that misses a form fails here. The raw sha256 has no writer: a golden
+// holds the normalised text of a text file and the hashes of that text, so only the git grep
+// covers it. It also holds the unit tests of pinHelloWorld, the remedy that the guard's failure
+// message names.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -43,6 +46,22 @@ function liveNames(): Names {
   return { root: REPO, version: manifest.version };
 }
 
+/** The first release heading of the changelog, up to the bracket that closes its version. */
+const HEADING = /^## \[hello-world-extension-v[^\]\n]*\]/m;
+
+/** The text that the golden of the live changelog holds, observed with `names`. */
+function storedChangelog(names: Names): string {
+  const stored = goldenFiles({
+    status: 0,
+    stdout: "",
+    stderr: "",
+    files: { "CHANGELOG.md": observeFile(CHANGELOG, names) },
+  });
+  const golden = stored.get("files/CHANGELOG.md.golden");
+  assert.ok(golden !== undefined, "the golden writer stores no text golden for the changelog");
+  return golden;
+}
+
 /**
  * What a stored golden would hold for the live changelog of hello-world: its sha256 raw, the digest
  * a `build/` file stores and the digest an archive entry stores (both computed by the golden
@@ -51,7 +70,7 @@ function liveNames(): Names {
 function liveChangelogNeedles(): string[] {
   const names = liveNames();
   const raw = fs.readFileSync(CHANGELOG);
-  const heading = /^## \[hello-world-extension-v[^\]\n]*\]/m.exec(raw.toString("utf8"))?.[0];
+  const heading = HEADING.exec(raw.toString("utf8"))?.[0];
   assert.ok(heading !== undefined, "CHANGELOG.md of hello-world has no release heading");
   return [
     crypto.createHash("sha256").update(raw).digest("hex"),
@@ -124,6 +143,23 @@ describe("the guard's needles hold the live changelog as the goldens store it (i
     } finally {
       fs.rmSync(work, { recursive: true, force: true });
     }
+  });
+
+  it("the <VERSION> heading that a golden stores for a text file is a needle", () => {
+    const heading = HEADING.exec(storedChangelog(names))?.[0];
+    assert.ok(
+      heading !== undefined && needles.includes(heading),
+      `${heading} is not among the needles`,
+    );
+  });
+
+  it("the raw heading that a golden stores when it replaces no version is a needle", () => {
+    // The docs and sync kinds observe with no version (makeBox), so their golden keeps the heading.
+    const heading = HEADING.exec(storedChangelog({ root: REPO, version: "" }))?.[0];
+    assert.ok(
+      heading !== undefined && needles.includes(heading),
+      `${heading} is not among the needles`,
+    );
   });
 });
 
