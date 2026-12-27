@@ -70,6 +70,11 @@ const ctx = (event: string, selected: string | undefined, extra: Partial<IfConte
   ...extra,
 });
 const PR = "pull_request";
+/** The `with.selected` of a later-stage caller: the gate output, or the delta on a reused ready run (spec 0329 R39). */
+const passedSelected = (group: string): string =>
+  group === "governance" || group === "integration"
+    ? "${{ github.event_name == 'pull_request' && needs.pr-scope.result == 'success' && needs.pr-scope.outputs.tier == 'ready' && needs.pr-scope.outputs.reuse == 'true' && ',lint-specs,check-spec-id-reserved,skill-evals-attestation,' || needs.gate.outputs.selected }}"
+    : "${{ needs.gate.outputs.selected }}";
 
 /** The truth table of S, written out independently of selectionPredicate: the oracle of every row. */
 const oracle = (event: string, selected: string, members: string[]): boolean =>
@@ -320,15 +325,14 @@ describe("workflow shape of the path decision (spec 0287 R28)", () => {
     assert.equal(must(load("_ci-gate.yml").jobs, "paths-plan").if, undefined);
   });
 
-  it("the four later-stage callers pass selected from the gate output; windows passes it from pr-scope (spec 0287 R28)", () => {
+  it("the four later-stage callers pass selected from the gate output, the delta callers except on a reused ready run; windows passes it from pr-scope (spec 0287 R28, spec 0329 R39)", () => {
     const build = load("build.yml").jobs;
     const passing = Object.entries(build)
       .filter(([, j]) => j.with !== undefined && "selected" in j.with)
       .map(([k]) => k)
       .sort();
     assert.deepEqual(passing, [...CALLEES, "windows"].sort());
-    for (const g of CALLEES)
-      assert.equal(must(build, g).with?.["selected"], "${{ needs.gate.outputs.selected }}", g);
+    for (const g of CALLEES) assert.equal(must(build, g).with?.["selected"], passedSelected(g), g);
     assert.equal(
       must(build, "windows").with?.["selected"],
       "${{ needs.pr-scope.outputs.selected }}",

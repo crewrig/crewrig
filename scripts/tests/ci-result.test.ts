@@ -4,7 +4,8 @@
 // REAL capability reference, and the exit codes of the script (0 pass, 1 offender, 2 bad input or unreadable
 // reference). The reference reader is loaded lazily: the spawn tests pin that it is read only when a Linux caller
 // is skipped on a pull_request. The last block pins the ready-tier `windows` skip under the path selection (spec 0287
-// R32, R36 as of 4.10.0, issue #2522).
+// R32, R36 as of 4.10.0, issue #2522). The delta of a reused ready run and the closed rule on `reuse` (spec 0329 R39,
+// issue #2639) are pinned by rows generated here.
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -21,6 +22,7 @@ import {
   QUEUE_ONLY_WINDOWS,
   reuseRunId,
   REQUIRED_JOBS,
+  REUSE_DELTA,
   SKIP_RULES,
   verdict,
   type NeedResult,
@@ -33,6 +35,13 @@ const REPO = path.resolve(import.meta.dirname, "..", "..");
 const SCRIPT = path.join(REPO, "scripts", "ci-result.ts");
 const FIXTURES = path.join(import.meta.dirname, "fixtures");
 const LINUX = ["modules", "governance", "extensions", "integration"];
+/** Spec 0329 R39, typed by hand: the delta jobs by caller. REUSE_DELTA is held to this text below. */
+const DELTA: Record<string, string[]> = {
+  governance: ["checks", "check-spec-id-reserved"],
+  integration: ["skill-evals-attestation"],
+};
+/** The callers a reused ready run may skip (spec 0329 R39); governance and integration run the delta. */
+const SKIPPABLE_LINUX = ["modules", "extensions"];
 
 interface Row {
   name: string;
@@ -48,6 +57,8 @@ interface Row {
   reuseRunId?: string;
   /** The outputs of `push-dedupe` (spec 0287 R34); absent means none. */
   dedupe?: Record<string, string>;
+  /** Delta outputs by `<caller> / <job>`, over the default `success` of a successful caller; null removes the output. */
+  delta?: Record<string, string | null>;
   offenders: string[];
 }
 const TABLE = JSON.parse(fs.readFileSync(path.join(FIXTURES, "ci-result.json"), "utf8")) as {
@@ -56,7 +67,10 @@ const TABLE = JSON.parse(fs.readFileSync(path.join(FIXTURES, "ci-result.json"), 
 };
 const GROUPS = TABLE.groups;
 
-/** `toJSON(needs)` of a run: every required job succeeded, `row.results` overrides, pr-scope carries spec-only. */
+/**
+ * `toJSON(needs)` of a run: every required job succeeded, `row.results` overrides, pr-scope carries spec-only, and a
+ * successful delta caller exports the result of its delta jobs, as the callee outputs of GitHub do.
+ */
 function needsOf(row: Row): Record<string, NeedResult> {
   const needs: Record<string, NeedResult> = {};
   for (const job of REQUIRED_JOBS) needs[job] = { result: "success" };
@@ -83,6 +97,17 @@ function needsOf(row: Row): Record<string, NeedResult> {
         ...(row.reuseRunId === undefined ? {} : { "reuse-run-id": row.reuseRunId }),
       },
     };
+  for (const [caller, jobs] of Object.entries(DELTA)) {
+    const need = needs[caller];
+    if (need === undefined) continue;
+    const outputs: Record<string, string> = {};
+    for (const job of jobs) {
+      const given = row.delta?.[`${caller} / ${job}`];
+      const value = given === undefined ? (need.result === "success" ? "success" : null) : given;
+      if (value !== null) outputs[job] = value;
+    }
+    needs[caller] = { ...need, outputs };
+  }
   const dedupe = needs["push-dedupe"];
   if (dedupe !== undefined && row.dedupe !== undefined)
     needs["push-dedupe"] = { ...dedupe, outputs: row.dedupe };
@@ -212,8 +237,13 @@ function linuxRule(
 ): Rule {
   return (i) => {
     if (dedupeRunId(i) !== undefined) return true;
-    // Spec 0287 R39 (issue #2492): the reuse rule, which a Linux caller permits only with gate green.
-    if (reuseRunId(i) !== undefined && i.needs["gate"]?.result === "success") return true;
+    // Spec 0329 R39: the reuse rule of modules and extensions only, and only with gate green.
+    if (
+      SKIPPABLE_LINUX.includes(job) &&
+      reuseRunId(i) !== undefined &&
+      i.needs["gate"]?.result === "success"
+    )
+      return true;
     if (!prGateOk(i)) return false;
     const set = selectedOf(i.selected);
     if (set === null) return false;
@@ -912,12 +942,12 @@ describe("ratchet and lint-typescript skip only when the path selection leaves t
 
 // ---- Spec 0287 R39 (b), issue #2492: the skip rule of a reused ready run ----
 
-const SIX = ["ratchet", "lint-typescript", ...LINUX];
+const FOUR = ["ratchet", "lint-typescript", ...SKIPPABLE_LINUX];
 const reuseRows = TABLE.rows.filter((r) => r.name.startsWith("reuse R39:"));
 
 describe("the reuse skip rule of R39 (b): the table rows", () => {
-  it("accepts each of the six jobs skipped on a reused ready run, and refuses every row that differs by one part", () => {
-    for (const job of SIX) {
+  it("accepts each of the four skippable jobs skipped on a reused ready run, and refuses every row that differs by one part", () => {
+    for (const job of FOUR) {
       const accept = reuseRows.filter(
         (r) => r.name === `reuse R39: ${job} skipped on a reused ready run passes`,
       );
@@ -948,6 +978,13 @@ describe("the reuse skip rule of R39 (b): the table rows", () => {
       "with gate skipped",
     ])
       assert.ok(names.includes(part), part);
+  });
+  it("refuses a skipped governance or integration on a reused ready run", () => {
+    for (const job of ["governance", "integration"]) {
+      const rows = reuseRows.filter((r) => r.name.startsWith(`reuse R39: ${job} skipped `));
+      assert.ok(rows.length >= 18, `${job}: ${rows.length} rows`);
+      for (const r of rows) assert.ok(r.offenders.includes(job), r.name);
+    }
   });
   for (const row of reuseRows)
     it(row.name, () => {
@@ -995,11 +1032,11 @@ describe("mutants of the reuse rule are caught by the R39 rows", () => {
       },
     },
   });
-  /** Every skip rule of the six jobs, evaluated on `transform(input)` in place of the input. */
+  /** Every skip rule of the four skippable jobs, evaluated on `transform(input)` in place of the input. */
   const via = (transform: Transform): Record<string, Rule> => ({
     ...original,
     ...Object.fromEntries(
-      SIX.map((j) => [j, (i: VerdictInput) => (original[j] as Rule)(transform(i))]),
+      FOUR.map((j) => [j, (i: VerdictInput) => (original[j] as Rule)(transform(i))]),
     ),
   });
   const mutants: [string, Transform][] = [
@@ -1039,16 +1076,17 @@ describe("mutants of the reuse rule are caught by the R39 rows", () => {
       () => wrong(offendersOf),
     );
     assert.ok(red.includes("reuse R39: ratchet skipped on a reused ready run passes"));
-    assert.ok(red.includes("reuse R39: integration skipped on a reused ready run passes"));
+    assert.ok(red.includes("reuse R39: extensions skipped on a reused ready run passes"));
   });
 });
 
 describe("a reused ready run cites the draft run (spec 0287 R39)", () => {
   const RUN_ID = "50609686340";
-  /** NEEDS_JSON of a reused ready run: the six jobs skipped, pr-scope carrying the reuse outputs. */
+  /** NEEDS_JSON of a reused ready run: the four jobs skipped, the delta callers green, pr-scope with the reuse outputs. */
   const reusedNeeds = (
     outputs: Record<string, string>,
     over: Record<string, string> = {},
+    delta: Record<string, string> = {},
   ): string =>
     JSON.stringify(
       Object.fromEntries(
@@ -1061,8 +1099,14 @@ describe("a reused ready run cites the draft run (spec 0287 R39)", () => {
               }
             : {
                 result:
-                  over[j] ??
-                  (SIX.includes(j) ? "skipped" : j === "push-dedupe" ? "skipped" : "success"),
+                  over[j] ?? (FOUR.includes(j) || j === "push-dedupe" ? "skipped" : "success"),
+                ...(DELTA[j] === undefined
+                  ? {}
+                  : {
+                      outputs: Object.fromEntries(
+                        (DELTA[j] as string[]).map((d) => [d, delta[d] ?? "success"]),
+                      ),
+                    }),
               },
         ]),
       ),
@@ -1071,8 +1115,9 @@ describe("a reused ready run cites the draft run (spec 0287 R39)", () => {
     outputs: Record<string, string>,
     summary?: string,
     over: Record<string, string> = {},
+    delta: Record<string, string> = {},
   ) => ({
-    NEEDS_JSON: reusedNeeds(outputs, over),
+    NEEDS_JSON: reusedNeeds(outputs, over, delta),
     GITHUB_EVENT_NAME: "pull_request",
     SELECTED: "all",
     GITHUB_STEP_SUMMARY: summary,
@@ -1098,6 +1143,42 @@ describe("a reused ready run cites the draft run (spec 0287 R39)", () => {
       assert.equal(r.code, 0, r.err);
       assert.match(r.err, /the job summary is not written/);
     }));
+  it("0: the citation names the delta", () =>
+    withTmp((dir) => {
+      const summary = path.join(dir, "summary.md");
+      const r = run(prEnv(reused, summary));
+      assert.equal(r.code, 0, r.err);
+      for (const text of [r.out, fs.readFileSync(summary, "utf8")])
+        for (const check of ["lint-specs", "check-spec-id-reserved", "skill-evals-attestation"])
+          assert.ok(text.includes(check), check);
+    }));
+  it("1: a skipped delta job behind a green caller is red, names it and writes no summary", () =>
+    withTmp((dir) => {
+      const summary = path.join(dir, "summary.md");
+      const r = run(prEnv(reused, summary, {}, { "check-spec-id-reserved": "skipped" }));
+      assert.equal(r.code, 1, r.err);
+      assert.match(r.err, /ci-result: governance \/ check-spec-id-reserved skipped/);
+      assert.ok(!fs.existsSync(summary));
+    }));
+  it("1: a skipped governance caller is red although its selection names no member of the group", () => {
+    const r = run({ ...prEnv(reused, undefined, { governance: "skipped" }), SELECTED: ",x," });
+    assert.equal(r.code, 1, r.err);
+    assert.match(r.err, /ci-result: governance skipped/);
+  });
+  it("1: reuse TRUE with every job success is red on pr-scope", () => {
+    const r = run({
+      ...envOf("pull_request", "all"),
+      NEEDS_JSON: JSON.stringify({
+        ...(JSON.parse(needsJson()) as Record<string, NeedResult>),
+        "pr-scope": {
+          result: "success",
+          outputs: { tier: "ready", reuse: "TRUE", "reuse-run-id": RUN_ID },
+        },
+      }),
+    });
+    assert.equal(r.code, 1, r.err);
+    assert.match(r.err, /ci-result: pr-scope /);
+  });
   it("the Linux callers are skipped on a pull_request, so the real reference is read and the verdict still passes", () => {
     const r = run(prEnv(reused));
     assert.match(r.out, /reader: loaded/);
@@ -1126,7 +1207,7 @@ describe("a reused ready run cites the draft run (spec 0287 R39)", () => {
     assert.equal(r.code, 1);
     assert.match(r.err, /ci-result: gate failure/);
     assert.match(r.err, /ci-result: modules skipped/);
-    assert.match(r.err, /ci-result: integration skipped/);
+    assert.match(r.err, /ci-result: extensions skipped/);
   });
   it("1: the same outputs on a push are refused and cite nothing", () => {
     const r = run({ ...prEnv(reused), GITHUB_EVENT_NAME: "push" });
@@ -1142,6 +1223,232 @@ describe("a reused ready run cites the draft run (spec 0287 R39)", () => {
       assert.ok(!fs.existsSync(summary));
     }));
 });
+
+// ---- spec 0329 R39, issue #2639: the delta of a reused ready run, and the closed rule on `reuse` ----
+
+const RUN = "50609686340";
+const REUSED_ROW = {
+  event: "pull_request",
+  selected: "all",
+  specOnly: "false",
+  tier: "ready",
+  reuse: "true",
+  reuseRunId: RUN,
+};
+/** A reused ready run: the four skippable jobs skipped, the delta callers green, plus `over`. */
+const reusedRow = (over: Partial<Row> = {}): Row => ({
+  ...REUSED_ROW,
+  name: "",
+  offenders: [],
+  ...over,
+  results: {
+    ratchet: "skipped",
+    "lint-typescript": "skipped",
+    modules: "skipped",
+    extensions: "skipped",
+    ...over.results,
+  },
+});
+const DELTA_JOBS = Object.entries(DELTA).flatMap(([caller, jobs]) =>
+  jobs.map((job) => [caller, job] as const),
+);
+/** The rows of the delta, each with the offenders it must yield. */
+const DELTA_ROWS: Row[] = [
+  reusedRow({ name: "every delta job success passes" }),
+  ...DELTA_JOBS.flatMap(([caller, job]) =>
+    (
+      [
+        ["failure", "failure"],
+        ["cancelled", "cancelled"],
+        ["skipped", "skipped"],
+        ["empty", ""],
+        ["absent", null],
+        ["success in another case", "Success"],
+      ] as const
+    ).map(([label, value]) =>
+      reusedRow({
+        name: `${caller} / ${job} ${label} behind a green caller`,
+        delta: { [`${caller} / ${job}`]: value },
+        offenders: [`${caller} / ${job}`],
+      }),
+    ),
+  ),
+  ...Object.keys(DELTA).flatMap((caller) =>
+    ["skipped", "failure", "cancelled", "missing"].flatMap((result) =>
+      // With the delta outputs green, only the check on the caller refuses; with none, as GitHub writes them for a job
+      // that did not run, the caller is still the one offender.
+      (
+        [
+          ["delta outputs success", "success"],
+          ["no delta output", null],
+        ] as const
+      ).map(([label, value]) =>
+        reusedRow({
+          name: `${caller} ${result}, ${label}`,
+          results: { [caller]: result },
+          delta: Object.fromEntries(
+            (DELTA[caller] as string[]).map((j) => [`${caller} / ${j}`, value]),
+          ),
+          offenders: [caller],
+        }),
+      ),
+    ),
+  ),
+  ...Object.keys(DELTA).map((caller) =>
+    reusedRow({
+      name: `${caller} skipped where its selection would permit it`,
+      selected: ",x,",
+      results: { [caller]: "skipped" },
+      offenders: [caller],
+    }),
+  ),
+];
+/** Every job success: the closed rule alone decides. */
+const green = (over: Partial<Row>): Row => ({ ...REUSED_ROW, name: "", offenders: [], ...over });
+const CLOSED_REFUSED: Row[] = [
+  ...["TRUE", "True", "yes", "1", "true "].map((reuse) =>
+    green({ name: `reuse ${JSON.stringify(reuse)} at ready`, reuse }),
+  ),
+  green({ name: "tier Ready with reuse true", tier: "Ready" }),
+  ...["draft", "queue", "push", "full", ""].map((tier) =>
+    green({ name: `reuse true at tier "${tier}"`, tier }),
+  ),
+  ...["", "0", "12x", "-5", " 5"].map((reuseRunId) =>
+    green({ name: `reuse true with run id ${JSON.stringify(reuseRunId)}`, reuseRunId }),
+  ),
+  { ...green({ name: "reuse true with no run id output" }), reuseRunId: undefined } as Row,
+  { ...green({ name: "reuse true with no tier output" }), tier: undefined } as Row,
+  green({ name: "reuse TRUE at draft", tier: "draft", reuse: "TRUE" }),
+].map((r) => ({ ...r, offenders: ["pr-scope"] }));
+const CLOSED_ACCEPTED: Row[] = [
+  green({ name: "reuse true at ready with a run id" }),
+  ...["draft", "ready", "queue", "push", "full", ""].flatMap((tier) => [
+    { ...green({ name: `reuse absent at tier "${tier}"`, tier }), reuse: undefined } as Row,
+    green({ name: `reuse empty at tier "${tier}"`, tier, reuse: "" }),
+    green({ name: `reuse false at tier "${tier}"`, tier, reuse: "false" }),
+  ]),
+  ...["push", "merge_group"].map((event) =>
+    green({ name: `reuse TRUE on ${event} is not read`, event, reuse: "TRUE" }),
+  ),
+];
+/** A run that is not reused, with every delta output red: the outputs are not read. */
+const BAD_DELTA = Object.fromEntries(DELTA_JOBS.map(([c, j]) => [`${c} / ${j}`, "failure"]));
+const NOT_REUSED: Row[] = [
+  green({ name: "reuse false", reuse: "false" }),
+  green({ name: "reuse empty", reuse: "" }),
+  green({ name: "tier full", tier: "full", reuse: "" }),
+  green({ name: "tier draft", tier: "draft", reuse: "" }),
+  green({ name: "merge_group", event: "merge_group" }),
+  green({ name: "push", event: "push" }),
+].map((r) => ({ ...r, delta: BAD_DELTA }));
+
+const ALL_DELTA_ROWS = [...DELTA_ROWS, ...CLOSED_REFUSED, ...CLOSED_ACCEPTED, ...NOT_REUSED];
+const wrongDelta = (run: (i: VerdictInput) => string[]): string[] =>
+  ALL_DELTA_ROWS.filter((r) => run(inputOf(r)).join() !== [...r.offenders].sort().join()).map(
+    (r) => r.name,
+  );
+
+describe("the delta of a reused ready run (spec 0329 R39)", () => {
+  it("REUSE_DELTA is the two callers and their three delta jobs", () => {
+    assert.deepEqual(REUSE_DELTA, DELTA);
+  });
+  for (const row of DELTA_ROWS)
+    it(row.name, () => {
+      assert.deepEqual(offendersOf(inputOf(row)), [...row.offenders].sort());
+    });
+  it("a delta offender carries the exported value, or missing when there is none", () => {
+    const resultOf = (value: string | null): string | undefined =>
+      verdict(inputOf(reusedRow({ delta: { "governance / checks": value } })))[0]?.result;
+    assert.equal(resultOf("cancelled"), "cancelled");
+    assert.equal(resultOf(""), "missing");
+    assert.equal(resultOf(null), "missing");
+  });
+  it("a delta caller with no outputs object at all is red for each of its jobs", () => {
+    const input = inputOf(reusedRow());
+    input.needs["governance"] = { result: "success" };
+    assert.deepEqual(offendersOf(input), [
+      "governance / check-spec-id-reserved",
+      "governance / checks",
+    ]);
+  });
+  for (const row of NOT_REUSED)
+    it(`delta outputs are ignored on a run that is not reused: ${row.name}`, () => {
+      assert.deepEqual(offendersOf(inputOf(row)), []);
+    });
+});
+
+describe("the closed rule on reuse (spec 0329 R39)", () => {
+  for (const row of CLOSED_REFUSED)
+    it(`${row.name} is red on pr-scope with every job success`, () => {
+      assert.deepEqual(offendersOf(inputOf(row)), ["pr-scope"]);
+    });
+  for (const row of CLOSED_ACCEPTED)
+    it(`${row.name} passes`, () => {
+      assert.deepEqual(offendersOf(inputOf(row)), []);
+    });
+  it("is not applied when pr-scope did not succeed: the result is the one offender", () => {
+    const row = green({ reuse: "TRUE", results: { "pr-scope": "failure" } });
+    assert.deepEqual(offendersOf(inputOf(row)), ["pr-scope"]);
+    assert.equal(verdict(inputOf(row))[0]?.result, "failure");
+  });
+});
+
+describe("mutants of the delta are caught by its rows", () => {
+  it("the unmutated verdict agrees with every row", () => {
+    assert.deepEqual(wrongDelta(offendersOf), []);
+  });
+  for (const [caller, job] of DELTA_JOBS)
+    it(`mutant: ${job} dropped from REUSE_DELTA.${caller}`, () => {
+      const jobs = (REUSE_DELTA as unknown as Record<string, string[]>)[caller] as string[];
+      const kept = [...jobs];
+      jobs.splice(jobs.indexOf(job), 1);
+      try {
+        assert.ok(
+          wrongDelta(offendersOf).includes(`${caller} / ${job} skipped behind a green caller`),
+        );
+      } finally {
+        jobs.splice(0, jobs.length, ...kept);
+      }
+      assert.deepEqual(REUSE_DELTA, DELTA);
+    });
+  it("mutant: reuse compared without case", () => {
+    const run = (i: VerdictInput): string[] => {
+      const out = i.needs["pr-scope"]?.outputs ?? {};
+      return offendersOf(
+        scopeOutputsOf(i, {
+          ...(out["reuse"] === undefined ? {} : { reuse: out["reuse"].toLowerCase() }),
+          ...(out["tier"] === undefined ? {} : { tier: out["tier"].toLowerCase() }),
+        }),
+      );
+    };
+    const red = wrongDelta(run);
+    for (const name of [
+      'reuse "TRUE" at ready',
+      'reuse "True" at ready',
+      "tier Ready with reuse true",
+    ])
+      assert.ok(red.includes(name), name);
+  });
+  it("mutant: the check on the delta callers dropped", () => {
+    const run = (i: VerdictInput): string[] =>
+      offendersOf(i).filter((job) => !Object.keys(DELTA).includes(job));
+    const red = wrongDelta(run);
+    for (const caller of Object.keys(DELTA))
+      for (const result of ["skipped", "failure", "cancelled", "missing"])
+        assert.ok(
+          red.includes(`${caller} ${result}, delta outputs success`),
+          `${caller} ${result}`,
+        );
+  });
+});
+/** `i` with `outputs` of pr-scope forced over its own. */
+function scopeOutputsOf(i: VerdictInput, outputs: Record<string, string>): VerdictInput {
+  const scope = i.needs["pr-scope"] as NeedResult;
+  return {
+    ...i,
+    needs: { ...i.needs, "pr-scope": { ...scope, outputs: { ...scope.outputs, ...outputs } } },
+  };
+}
 
 // ---- the ready-tier windows skip under the path selection (spec 0287 R32, R36 as of 4.10.0, issue #2522) ----
 

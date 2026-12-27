@@ -1,6 +1,7 @@
 // Spec 0287 R38 and R40 (issue #2492): the draft evidence and the lookup of a reusable draft result.
 // (a) One NAMED case per item of R40 that the script decides, pinned through the pure decide() of
-// scripts/ci-draft-reuse.ts (items 1-11, 13, 15, 16, 18 and 19, and the git failure of item 18 as its own case), and
+// scripts/ci-draft-reuse.ts (items 1-11, 13, 15, 16 and 18, the git failure), the changes and selections that spec
+// 0329 R39 (issue #2639) no longer refuses, and
 // item 17 through the encoder of scripts/lib/ci-draft-reuse/evidence.ts. Items 12 and 14 are pinned by the step `if:`
 // and the truth tables of R39 in ci-draft-reuse-condition.test.ts. (b) main() under injected dependencies: the happy
 // path, newest wins, the 7-request bound, the single last write of the outputs, a missing GITHUB_OUTPUT, the deadline.
@@ -605,35 +606,20 @@ describe("R40: the cases of decide() (spec 0287 R38, R40, issue #2492)", () => {
     assert.equal(d.runId, "202");
   });
 
-  it("R40 item 18: a changed file under specs/ is a miss, before any request", () => {
+  it("accepts a change under specs/ and a rename out of specs/: the lookup is reached", () => {
     for (const changed of [
       ["specs/0287-staged-reusable-workflows.md"],
       ["docs/a.md", "specs/new/nested/file.md"],
-      ["specs/"],
-      ["README.md", "scripts/x.ts", "specs/0001-x.md"],
-    ])
-      assertMiss(decided(input({ changed, runs: undefined, candidates: [] })), /under specs\//);
-    // Only a path that starts with specs/ counts; a path that merely contains or resembles it does not.
-    for (const changed of [
-      ["docs/specs/a.md"],
-      ["specsheet.md"],
-      ["specs-extra/a.md"],
-      ["spec/a.md"],
-      ["Specs/a.md"],
-      ["./specs/a.md"],
-      [],
-    ])
-      assert.deepEqual(
-        nextCall(input({ changed, runs: undefined, candidates: [] })),
-        { kind: "runs" },
-        JSON.stringify(changed),
-      );
-    // A rename out of specs/ lists both paths (git diff --no-renames), so it is refused through its old path.
-    assertMiss(
-      decided(
-        input({ changed: ["docs/moved.md", "specs/old.md"], runs: undefined, candidates: [] }),
-      ),
-    );
+      // git diff --no-renames lists both paths of a rename.
+      ["docs/moved.md", "specs/old.md"],
+    ]) {
+      assert.deepEqual(nextCall(input({ changed, runs: undefined, candidates: [] })), {
+        kind: "runs",
+      });
+      const d = decided(input({ changed }));
+      assert.equal(d.reuse, true, JSON.stringify(changed));
+      assert.equal(d.runId, String(DRAFT_ID));
+    }
   });
 
   it("R40 item 18, the git failure: a changed-files list that cannot be read is a miss with its cause and no request", async () => {
@@ -656,28 +642,23 @@ describe("R40: the cases of decide() (spec 0287 R38, R40, issue #2492)", () => {
     assert.match(h.summary, /the changed files are unreadable/);
   });
 
-  it("R40 item 19: a selected that names skill-evals-attestation is a miss, before any request", () => {
+  it("accepts a selection that names skill-evals-attestation: the lookup is reached", () => {
     for (const selected of [
       ",skill-evals-attestation,",
-      ",docs-index,skill-evals-attestation,",
-      ",skill-evals-attestation,lint-markdown,",
       ",docs-index,skill-evals-attestation,lint-markdown,",
-    ])
-      assertMiss(
-        decided(input({ self: self({ selected }), runs: undefined, candidates: [] })),
-        /skill-evals-attestation/,
-      );
-    // The id is matched framed by commas: a longer or shorter id is another capability.
-    for (const selected of [
-      ",skill-evals-attestation-b,",
-      ",x-skill-evals-attestation,",
-      ",skill-evals,",
-    ])
+    ]) {
+      const annotations = annotationsOf(evidence({ selected }));
       assert.deepEqual(
         nextCall(input({ self: self({ selected }), runs: undefined, candidates: [] })),
         { kind: "runs" },
         selected,
       );
+      const d = decided(
+        input({ self: self({ selected }), candidates: [candidate({ annotations })] }),
+      );
+      assert.equal(d.reuse, true, selected);
+      assert.equal(d.runId, String(DRAFT_ID));
+    }
   });
 });
 
@@ -1081,7 +1062,7 @@ describe("a bare `,` selection (a selection that names nothing)", () => {
     assert.match(bare, SELECTED_GRAMMAR);
     assert.doesNotThrow(() => encodeEvidence({ head: HEAD, tree: TREE, selected: bare }));
   });
-  it("is NOT refused by items 13 or 19: with a draft run of the same tree and the same `,` the lookup accepts it", () => {
+  it("is NOT refused by item 13: with a draft run of the same tree and the same `,` the lookup accepts it", () => {
     const ev = annotationsOf(evidence({ selected: bare }));
     const d = decided(
       input({ self: self({ selected: bare }), candidates: [candidate({ annotations: ev })] }),
@@ -1089,18 +1070,8 @@ describe("a bare `,` selection (a selection that names nothing)", () => {
     assert.equal(d.reuse, true, "reusable");
     assert.equal(d.runId, String(DRAFT_ID));
   });
-  it("is still refused when the draft carried another selection, or when the files changed under specs/", () => {
+  it("is still refused when the draft carried another selection", () => {
     assertMiss(decided(input({ self: self({ selected: bare }) })), undefined);
-    assertMiss(
-      decided(
-        input({
-          self: self({ selected: bare }),
-          changed: ["specs/x.md"],
-          runs: undefined,
-          candidates: [],
-        }),
-      ),
-    );
   });
 });
 
@@ -1338,7 +1309,7 @@ describe("main(): the lookup end to end under injected dependencies", () => {
     assert.equal(h.urls.length, 1);
   });
 
-  it("the refusals of items 12, 13, 18 and 19 make no request at all and still write the outputs", async () => {
+  it("the refusals of items 12 and 13 make no request at all and still write the outputs", async () => {
     for (const env of [
       { TIER: "draft" },
       { TIER: "queue" },
@@ -1347,15 +1318,24 @@ describe("main(): the lookup end to end under injected dependencies", () => {
       { TIER: "" },
       { SELECTED: "" },
       { SELECTED: "all" },
-      { SELECTED: ",skill-evals-attestation," },
     ]) {
       const h = await drive(worldOf(), env);
       assert.deepEqual(h.urls, [], JSON.stringify(env));
       assert.deepEqual(h.outputWrites, ["reuse=false\nreuse-run-id=\n"], JSON.stringify(env));
     }
-    const specs = await drive(worldOf(), {}, { readChanged: () => ["specs/a.md"] });
-    assert.deepEqual(specs.urls, []);
-    assert.deepEqual(specs.outputWrites, ["reuse=false\nreuse-run-id=\n"]);
+  });
+
+  it("a change under specs/ and a selection naming skill-evals-attestation reuse, and the summary names the delta", async () => {
+    const selected = ",skill-evals-attestation,";
+    const h = await drive(
+      worldOf({ annotations: { [JOB_ID]: annotationsOf(evidence({ selected })) } }),
+      { SELECTED: selected },
+      { readChanged: () => ["specs/a.md"] },
+    );
+    assert.equal(h.urls.length, 4);
+    assert.deepEqual(h.outputWrites, [`reuse=true\nreuse-run-id=${DRAFT_ID}\n`]);
+    for (const check of ["lint-specs", "check-spec-id-reserved", "skill-evals-attestation"])
+      assert.ok(h.summary.includes(check), check);
   });
 
   it("an unusable input is a miss before any request: a missing repository, run id or head SHA, an unreadable tree", async () => {
@@ -1742,7 +1722,7 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
     }
   });
 
-  it("R40 item 18 with real git: a commit that changes a file under specs/ is refused and the API is never called", async () => {
+  it("real git: a commit that changes a file under specs/ reaches the lookup and is accepted", async () => {
     const { dir, tree } = await repoWith({ "specs/0001-x.md": "spec\n", "docs/a.md": "a\n" });
     const api = await serve(
       worldOf({
@@ -1760,19 +1740,18 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
       assert.equal(r.code, 0, r.stderr);
       assert.equal(
         fs.readFileSync(path.join(dir, "out.txt"), "utf8"),
-        "reuse=false\nreuse-run-id=\n",
+        `reuse=true\nreuse-run-id=${DRAFT_ID}\n`,
       );
-      assert.deepEqual(api.seen, [], "zero API calls");
-      assert.match(fs.readFileSync(path.join(dir, "summary.md"), "utf8"), /under specs\//);
+      assert.equal(api.seen.length, 4);
     } finally {
       await api.close();
       cleanup(dir);
     }
   });
 
-  it("R40 item 18, a rename out of specs/ with real git: the old path under specs/ still counts, so the lookup is refused with zero API calls", async () => {
-    // A spec file renamed to docs/: with rename detection `git diff --name-only` lists the destination only, which is
-    // outside specs/. The script passes --no-renames, so both paths are listed and the old one refuses (R40 item 18).
+  it("real git: a rename out of specs/ reaches the lookup and is accepted, and both paths are listed", async () => {
+    // A spec file renamed to docs/: with rename detection `git diff --name-only` lists the destination only. The script
+    // passes --no-renames, so both paths are listed (spec 0329 R38).
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), "ci-draft-reuse-"));
     const git = (...args: string[]) =>
       exec(
@@ -1817,10 +1796,9 @@ describe("scripts/ci-draft-reuse.ts as a process (real git, a loopback API)", ()
       assert.equal(r.code, 0, r.stderr);
       assert.equal(
         fs.readFileSync(path.join(dir, "out.txt"), "utf8"),
-        "reuse=false\nreuse-run-id=\n",
+        `reuse=true\nreuse-run-id=${DRAFT_ID}\n`,
       );
-      assert.deepEqual(api.seen, [], "zero API calls");
-      assert.match(fs.readFileSync(path.join(dir, "summary.md"), "utf8"), /under specs\//);
+      assert.equal(api.seen.length, 4);
       // defaultDeps lists both paths of the rename.
       const probe = `
         import { defaultDeps } from ${JSON.stringify(SCRIPT)};
