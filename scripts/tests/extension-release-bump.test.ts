@@ -4,8 +4,9 @@
 // those values, so this test makes such a change in a sandbox copy of the tracked tree and runs, in
 // that sandbox, the four sites that read the live extension: the render suite, the golden, the
 // provenance render and the Windows proof script; and the release and package cases of the packaging
-// differential suite, which read it too. Each must pass, and each suite must run a test. A last test
-// fails when a committed test stores the live changelog, which the next release would rewrite.
+// differential suite, which read it too. Each must pass, and each suite must run a test. The guard
+// that fails when a committed test stores the live changelog is packaging-release-live-changelog.test.ts.
+// This file also holds the version-drift tests; that one holds the unit tests of pinHelloWorld.
 //
 // The nested runs get a minimal environment, never a copy of this run's: a GIT_* variable (a hook
 // exports them) would point git at the real repository, NODE_TEST_CONTEXT would change the reporter
@@ -14,7 +15,6 @@
 
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -28,13 +28,7 @@ import {
   extensionRoot,
   outputDirs,
 } from "./lib/extension-run.ts";
-import {
-  type FileMap,
-  HELLO_WORLD_CHANGELOG,
-  HELLO_WORLD_VERSION,
-  pinHelloWorld,
-  realHelloWorld,
-} from "./lib/extension-trees.ts";
+import { type FileMap, pinHelloWorld, realHelloWorld } from "./lib/extension-trees.ts";
 
 const REPO = path.resolve(import.meta.dirname, "..", "..");
 const GOLDEN = path.resolve(import.meta.dirname, "fixtures", "extension-golden");
@@ -181,46 +175,6 @@ describe("a release of hello-world keeps the build proofs green (spec 0254 R22, 
   });
 });
 
-/** A manifest of the subject that declares `version`, in the shape of the tracked ones. */
-const manifest = (version: string): string =>
-  `${JSON.stringify({ name: "hello-world", version, description: "A fixture." }, null, 2)}\n`;
-
-describe("pinHelloWorld pins the version only when the manifests agree (issue #2638)", () => {
-  it("pins the version in both manifests when they declare the same one", () => {
-    const files: FileMap = {
-      "extension.json": manifest("4.5.6"),
-      "package.json": manifest("4.5.6"),
-      "CHANGELOG.md": "Release notes.\n",
-    };
-    const out = pinHelloWorld(files);
-    assert.equal(out["extension.json"], manifest(HELLO_WORLD_VERSION));
-    assert.equal(out["package.json"], manifest(HELLO_WORLD_VERSION));
-    assert.equal(out["CHANGELOG.md"], HELLO_WORLD_CHANGELOG);
-    assert.equal(files["extension.json"], manifest("4.5.6"), "the input is not changed");
-  });
-
-  it("pins neither manifest when they disagree, and pins the changelog", () => {
-    const out = pinHelloWorld({
-      "extension.json": manifest("5.0.0"),
-      "package.json": manifest("2.1.1"),
-      "CHANGELOG.md": "Release notes.\n",
-    });
-    assert.equal(out["extension.json"], manifest("5.0.0"));
-    assert.equal(out["package.json"], manifest("2.1.1"));
-    assert.equal(out["CHANGELOG.md"], HELLO_WORLD_CHANGELOG);
-  });
-
-  it("pins extension.json alone when there is no package.json", () => {
-    const out = pinHelloWorld({
-      "extension.json": manifest("4.5.6"),
-      "CHANGELOG.md": "Release notes.\n",
-    });
-    assert.equal(out["extension.json"], manifest(HELLO_WORLD_VERSION));
-    assert.equal(out["package.json"], undefined);
-    assert.equal(out["CHANGELOG.md"], HELLO_WORLD_CHANGELOG);
-  });
-});
-
 /** `files` with the version line of `name` set to `version`, the rest unchanged: one manifest drifts. */
 function drift(files: FileMap, name: string, version: string): FileMap {
   const text = files[name];
@@ -304,46 +258,5 @@ describe("a version drift between the manifests fails the golden (issue #2638)",
   it("package.json declaring another version: the golden names its outputs", () => {
     const subject = pinHelloWorld(drift(real, "package.json", "5.0.0"));
     assert.deepEqual(buildDiffs(subject), PACKAGE_DRIFT);
-  });
-});
-
-/**
- * What a stored golden would hold for the live changelog of hello-world: its sha256 raw and with its
- * version written as `<VERSION>` (the packaging goldens), and its first release heading in both forms.
- */
-function liveChangelogNeedles(): string[] {
-  const dir = path.join(REPO, EXT);
-  const raw = fs.readFileSync(path.join(dir, "CHANGELOG.md"));
-  const { version } = JSON.parse(fs.readFileSync(path.join(dir, "extension.json"), "utf8")) as {
-    version: string;
-  };
-  const normal = raw.toString("latin1").replaceAll(version, "<VERSION>");
-  const heading = /^## \[hello-world-extension-v[^\]\n]*\]/m.exec(raw.toString("utf8"))?.[0];
-  assert.ok(heading !== undefined, "CHANGELOG.md of hello-world has no release heading");
-  return [
-    crypto.createHash("sha256").update(raw).digest("hex"),
-    crypto.createHash("sha256").update(normal, "latin1").digest("hex"),
-    heading,
-    heading.replaceAll(version, "<VERSION>"),
-  ];
-}
-
-describe("no committed test stores the live changelog of hello-world (issue #2638)", () => {
-  it("no tracked file under scripts/tests holds its sha256 or its first release heading", () => {
-    const needles = liveChangelogNeedles();
-    const found = spawnSync(
-      "git",
-      ["grep", "-l", "-F", ...needles.flatMap((needle) => ["-e", needle]), "--", "scripts/tests"],
-      { cwd: REPO, env: nestedEnv(), encoding: "utf8" },
-    );
-    assert.ok(found.status === 0 || found.status === 1, found.stderr);
-    const holders = found.status === 0 ? found.stdout.trim().split("\n") : [];
-    assert.equal(
-      holders.length,
-      0,
-      `${holders.join(", ")} stores the live CHANGELOG.md of hello-world (or its first release heading), ` +
-        "which the next release rewrites: pin the subject with pinHelloWorld (scripts/tests/lib/extension-trees.ts) " +
-        "and regenerate the stored value from the pinned subject instead",
-    );
   });
 });
