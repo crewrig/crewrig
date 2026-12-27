@@ -463,11 +463,12 @@ how to restore it.
     stray in a source; each `--check` arm failing and passing; a legacy-shape tree
     for the migration tool, converted, already migrated and conflicting. The
     subject of the golden tree taken from the real extension pins what a release
-    writes: the `version` that its `extension.json` declares becomes a fixed value
-    in that file and in `package.json`, and its `CHANGELOG.md` becomes a fixed
-    text. No other byte of that subject differs from the tracked extension, so a
-    release commit leaves the golden equality of this requirement and of
-    requirement 23 true.
+    writes: its `CHANGELOG.md` becomes a fixed text and, when `package.json` is
+    absent or declares the same version as `extension.json`, that version becomes
+    a fixed value in both. When the two disagree, neither version is pinned, so
+    the drift fails the golden equality. No other byte of that subject differs
+    from the tracked extension, so a release commit leaves the golden equality of
+    this requirement and of requirement 23 true.
 
 23. **`windows-latest` job.** A job running on `windows-latest` from PowerShell
     SHALL, after the production dependency install and the floor guard, run each of

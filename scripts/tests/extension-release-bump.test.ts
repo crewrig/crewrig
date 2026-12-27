@@ -17,7 +17,24 @@ import os from "node:os";
 import path from "node:path";
 import { after, before, describe, it } from "node:test";
 
+import { runTs } from "./lib/extension-run-ts.ts";
+import {
+  collectFiles,
+  diffFiles,
+  expectedGolden,
+  extensionRoot,
+  outputDirs,
+} from "./lib/extension-run.ts";
+import {
+  type FileMap,
+  HELLO_WORLD_CHANGELOG,
+  HELLO_WORLD_VERSION,
+  pinHelloWorld,
+  realHelloWorld,
+} from "./lib/extension-trees.ts";
+
 const REPO = path.resolve(import.meta.dirname, "..", "..");
+const GOLDEN = path.resolve(import.meta.dirname, "fixtures", "extension-golden");
 const EXT = "extensions/core/hello-world";
 const RELEASE = "999.0.0";
 /** Not copied: nothing the four sites read, and the bulk of the tree. */
@@ -84,13 +101,12 @@ function release(root: string): void {
   }
   const changelog = path.join(dir, "CHANGELOG.md");
   const text = fs.readFileSync(changelog, "utf8");
-  fs.writeFileSync(
-    changelog,
-    text.replace(
-      "# Changelog\n",
-      `# Changelog\n\n## hello-world-extension-v${RELEASE}\n\n- A release-shaped entry.\n`,
-    ),
+  const next = text.replace(
+    "# Changelog\n",
+    `# Changelog\n\n## hello-world-extension-v${RELEASE}\n\n- A release-shaped entry.\n`,
   );
+  assert.notEqual(next, text, "CHANGELOG.md has no heading to add the release entry under");
+  fs.writeFileSync(changelog, next);
 }
 
 function nestedNode(root: string, args: string[]): { status: number | null; output: string } {
@@ -146,5 +162,131 @@ describe("a release of hello-world keeps the build proofs green (spec 0254 R22, 
     const run = nestedNode(root, [path.join(root, PROOF)]);
     assert.equal(run.status, 0, run.output.slice(-4000));
     assert.match(run.output, /^windows-extension-proof: OK$/m);
+  });
+});
+
+/** A manifest of the subject that declares `version`, in the shape of the tracked ones. */
+const manifest = (version: string): string =>
+  `${JSON.stringify({ name: "hello-world", version, description: "A fixture." }, null, 2)}\n`;
+
+describe("pinHelloWorld pins the version only when the manifests agree (issue #2638)", () => {
+  it("pins the version in both manifests when they declare the same one", () => {
+    const files: FileMap = {
+      "extension.json": manifest("4.5.6"),
+      "package.json": manifest("4.5.6"),
+      "CHANGELOG.md": "Release notes.\n",
+    };
+    const out = pinHelloWorld(files);
+    assert.equal(out["extension.json"], manifest(HELLO_WORLD_VERSION));
+    assert.equal(out["package.json"], manifest(HELLO_WORLD_VERSION));
+    assert.equal(out["CHANGELOG.md"], HELLO_WORLD_CHANGELOG);
+    assert.equal(files["extension.json"], manifest("4.5.6"), "the input is not changed");
+  });
+
+  it("pins neither manifest when they disagree, and pins the changelog", () => {
+    const out = pinHelloWorld({
+      "extension.json": manifest("5.0.0"),
+      "package.json": manifest("2.1.1"),
+      "CHANGELOG.md": "Release notes.\n",
+    });
+    assert.equal(out["extension.json"], manifest("5.0.0"));
+    assert.equal(out["package.json"], manifest("2.1.1"));
+    assert.equal(out["CHANGELOG.md"], HELLO_WORLD_CHANGELOG);
+  });
+
+  it("pins extension.json alone when there is no package.json", () => {
+    const out = pinHelloWorld({
+      "extension.json": manifest("4.5.6"),
+      "CHANGELOG.md": "Release notes.\n",
+    });
+    assert.equal(out["extension.json"], manifest(HELLO_WORLD_VERSION));
+    assert.equal(out["package.json"], undefined);
+    assert.equal(out["CHANGELOG.md"], HELLO_WORLD_CHANGELOG);
+  });
+});
+
+/** `files` with the version line of `name` set to `version`, the rest unchanged: one manifest drifts. */
+function drift(files: FileMap, name: string, version: string): FileMap {
+  const text = files[name];
+  assert.ok(text !== undefined, `${name} is missing`);
+  const next = text.replace(/^ {2}"version": "[^"]+"/m, `  "version": "${version}"`);
+  assert.notEqual(next, text, `${name} has no top-level version to drift`);
+  return { ...files, [name]: next };
+}
+
+/** Per golden output of hello-world, the files that differ from the golden when `files` is built. */
+function buildDiffs(files: FileMap): Record<string, string[]> {
+  const tree = extensionRoot({ "hello-world": files });
+  try {
+    const run = runTs(tree, "build-extension", ["--target", "all", "hello-world"]);
+    assert.equal(run.status, 0, run.stderr);
+    const diffs: Record<string, string[]> = {};
+    for (const [label, dir] of Object.entries(outputDirs(tree, "hello-world"))) {
+      const golden = expectedGolden(path.join(GOLDEN, "hello-world", label), process.platform);
+      diffs[label] = diffFiles(golden, collectFiles(dir));
+    }
+    return diffs;
+  } finally {
+    tree.dispose();
+  }
+}
+
+/** The golden outputs that differ when extension.json declares another version (package.json fixed). */
+const EXTENSION_DRIFT: Readonly<Record<string, readonly string[]>> = {
+  gemini: ["differs: extension.json", "differs: gemini-extension.json"],
+  "claude-plugin": ["differs: .claude-plugin/plugin.json"],
+  "copilot-plugin": ["differs: plugin.json"],
+  "antigravity-plugin": ["differs: plugin.json"],
+  gaps: [],
+};
+
+/** The golden outputs that differ when package.json declares another version (extension.json fixed). */
+const PACKAGE_DRIFT: Readonly<Record<string, readonly string[]>> = {
+  gemini: [
+    "differs: GEMINI.md",
+    "differs: agents/reference-guide/AGENT.md",
+    "differs: commands/hello.toml",
+    "differs: crewrig-provenance.json",
+    "differs: package.json",
+    "differs: skills/greeter/SKILL.md",
+  ],
+  "claude-plugin": [
+    "differs: CLAUDE.md",
+    "differs: agents/reference-guide.md",
+    "differs: crewrig-provenance.json",
+    "differs: package.json",
+    "differs: skills/greeter/SKILL.md",
+    "differs: skills/hello/SKILL.md",
+  ],
+  "copilot-plugin": [
+    "differs: agents/reference-guide.agent.md",
+    "differs: crewrig-provenance.json",
+    "differs: package.json",
+    "differs: skills/greeter/SKILL.md",
+    "differs: skills/hello-world-context/SKILL.md",
+    "differs: skills/hello/SKILL.md",
+  ],
+  "antigravity-plugin": [
+    "differs: agents/reference-guide.md",
+    "differs: crewrig-provenance.json",
+    "differs: package.json",
+    "differs: rules/AGENTS.md",
+    "differs: skills/greeter/SKILL.md",
+    "differs: skills/hello/SKILL.md",
+  ],
+  gaps: [],
+};
+
+describe("a version drift between the manifests fails the golden (issue #2638)", () => {
+  const real = realHelloWorld();
+
+  it("extension.json declaring another version: the golden names its outputs", () => {
+    const subject = pinHelloWorld(drift(real, "extension.json", "5.0.0"));
+    assert.deepEqual(buildDiffs(subject), EXTENSION_DRIFT);
+  });
+
+  it("package.json declaring another version: the golden names its outputs", () => {
+    const subject = pinHelloWorld(drift(real, "package.json", "5.0.0"));
+    assert.deepEqual(buildDiffs(subject), PACKAGE_DRIFT);
   });
 });

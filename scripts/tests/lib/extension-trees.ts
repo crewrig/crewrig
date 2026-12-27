@@ -27,7 +27,7 @@ export function writeTree(dir: string, files: FileMap): void {
 }
 
 // The tree it lists is a patternScans entry of gap-declarations.json, not a directive (spec 0325 R15 (b)).
-/** The tracked files of `extensions/core/hello-world` (the real extension), as a map; its version (when its manifests agree) and changelog are pinned (see below). */
+/** The tracked files of `extensions/core/hello-world` (the real extension), as a map, with the release-shaped fields pinned (see pinHelloWorld). */
 export function realHelloWorld(): FileMap {
   const base = "extensions/core/hello-world";
   const listed = spawnSync("git", ["ls-files", "-z", "--", base], { cwd: REPO, encoding: "utf8" });
@@ -36,10 +36,28 @@ export function realHelloWorld(): FileMap {
   for (const rel of listed.stdout.split("\0").filter(Boolean)) {
     out[rel.slice(base.length + 1)] = fs.readFileSync(path.join(REPO, rel), "utf8");
   }
-  // A release changes the version that the manifests declare, and the changelog; the golden must not
-  // follow it. The version is pinned in extension.json and in package.json when package.json is absent
-  // or declares the same version as extension.json. When the two disagree (a drift), neither is pinned,
-  // so the drift reaches the golden and fails it. The changelog is always pinned.
+  return pinHelloWorld(out);
+}
+
+/** The version that `pinHelloWorld` pins the manifests to when they agree on a version. */
+export const HELLO_WORLD_VERSION = "2.1.1";
+
+/** The fixed changelog of the subject: a release rewrites the tracked one, the golden keeps this. */
+export const HELLO_WORLD_CHANGELOG = lines(
+  "# Changelog",
+  "",
+  "The build proofs read this fixed text, not the release changelog.",
+);
+
+/**
+ * The subject of `files` with the fields a release changes pinned; `files` itself is not changed. A
+ * release changes the version that the manifests declare, and the changelog, and the golden must not
+ * follow it. The version is pinned in extension.json and in package.json when package.json is absent or
+ * declares the same version as extension.json. When the two disagree (a drift), neither is pinned, so the
+ * drift reaches the golden and fails it. The changelog is always pinned.
+ */
+export function pinHelloWorld(files: FileMap): FileMap {
+  const out: Record<string, string> = { ...files };
   const manifest = out["extension.json"] ?? "";
   const declared = (JSON.parse(manifest) as { version?: string }).version ?? "";
   const pkg = out["package.json"];
@@ -51,20 +69,11 @@ export function realHelloWorld(): FileMap {
   return out;
 }
 
-/** The version that `realHelloWorld` pins its manifests to when they agree on a version. */
-export const HELLO_WORLD_VERSION = "2.1.1";
-
-const HELLO_WORLD_CHANGELOG = lines(
-  "# Changelog",
-  "",
-  "The build proofs read this fixed text, not the release changelog.",
-);
-
 /** `text` with its top-level `"version": "<declared>"` line set to HELLO_WORLD_VERSION (a text edit). */
 function pinVersion(text: string, declared: string): string {
   const line = `\n  "version": "${declared}"`;
   if (!text.includes(line))
-    throw new Error(`realHelloWorld: no top-level version "${declared}" to pin`);
+    throw new Error(`pinHelloWorld: no top-level version "${declared}" to pin`);
   return text.replace(line, `\n  "version": "${HELLO_WORLD_VERSION}"`);
 }
 
