@@ -156,3 +156,10 @@ Issue #2444, [spec 0147](../../specs/0147-ci-execution-speed.md) 4.0.0 (R40, R43
 ## Amendment (2026-12-21, #2466): the O1 end values of the code and artifact classes are accepted
 
 Issue #2466, [spec 0147](../../specs/0147-ci-execution-speed.md) 4.1.0 (R47). Decisions 1 to 12 keep their text; where they differ, this amendment is the current reading. Decision 11 bounds the per-class maxima by owner decision O1 of #2466. For the code and artifact classes the owner replaced those maxima by the measured counts on 2026-12-21: grouping was declined in #2487, tier placement of the artifact-reading suites breaks the draft/ready reuse of [spec 0287](../../specs/0287-staged-reusable-workflows.md) R38 and moves real defects into queue ejections (R43, rejected alternative 6), and the import closure has no authority on any tier (spec 0325 R17). The values stay in `ci/ci-budget.yml`, which only lowers them. **No new decision.**
+
+## Amendment (2026-12-27, #2642): the weekly job reports the measured SLOs
+
+Issue #2642, [spec 0147](../../specs/0147-ci-execution-speed.md) 4.2.0 (R1, R48). Decisions 1 to 12 keep their text; where they differ, this amendment is the current reading.
+
+- **Decision 9, measurement.** The weekly durations job reports the p50 and p90 of each tier and the runner-minutes per merged pull request. A breach prints a warning and fails nothing. The alert of #2425 stays not planned.
+- **Decision 11, weekly job.** The weekly job computes the measured p90 per tier over 7 days again. A breached SLO or per-merged-PR budget opens and updates no issue.

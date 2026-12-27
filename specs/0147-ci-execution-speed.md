@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 906
-version: 4.1.1
+version: 4.2.0
 ---
 
 # CI execution speed
@@ -29,8 +29,8 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
    - `draft`: p90 SLO 4 minutes (target 3 minutes); runner-minute budget 55 per run.
    - `ready`: p90 SLO 7 minutes (target 6 minutes); runner-minute budget 71 per run.
    - `queue`: p90 SLO 13 minutes (target 12 minutes); runner-minute budget 100 per run.
-   - Per merged pull request: a runner-minute budget of 240, as a weekly mean; no check
-     measures it today.
+   - Per merged pull request: a runner-minute budget of 240, as a weekly mean; the weekly
+     report of requirement 48 measures it.
 
    The numeric values live in `ci/ci-budget.yml` (requirement 40). This
    requirement states the rule and the initial values as of adoption; once the
@@ -39,9 +39,9 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
    `draft` and `ready` tiers distinguishable), every pull request runs the queue
    set, so only the `queue` budget is meaningful: the `draft` and `ready` budgets
    are declared in the file and are checked, by requirement 43, once tier
-   detection lands. The SLO applies to completed runs; the weekly measurement of the
-   SLO and its alert were decided against (owner decision, 2026-12-21; see
-   *Out of scope*).
+   detection lands. The SLO applies to completed runs; the weekly report of requirement
+   48 measures it and warns on a breach (owner decision, 2026-12-27); no alert is raised
+   for a breach.
 2. The `check-components` job SHALL be decomposed into multiple focused jobs, each responsible for a single concern.
 3. Each focused job SHALL run independently and in parallel with the other focused jobs.
 4. A focused job SHALL run only when the changeset touches a path that the job's checks exercise; a changeset that touches no such path SHALL NOT trigger the job.
@@ -495,6 +495,40 @@ The CI pipeline for pull requests and pushes is held to an enforced per-tier tim
       maxima, where the trigger that held the gap read no file of the class; a trigger whose read is real
       stays.
 
+48. The weekly job of requirement 46 SHALL report in its job summary the measured
+    SLOs of the `build.yml` runs created in the 7 days before it, whatever the
+    result of the refresh.
+    - The rows are `draft`, `ready` (full set), `ready` (draft result reused) and
+      `queue`. A `merge_group` run is `queue`. A `pull_request` run is `draft` when
+      its draft-evidence step ran and `ready` when its reuse lookup ran. A ready run
+      is reused when the `ci-draft-reused` step of its `pr-scope` job succeeded. For
+      a run whose `pr-scope` job has no such step, it is reused when its gate
+      succeeded and its four Linux stage callers (`modules`, `governance`,
+      `extensions`, `integration`) were all skipped. A `pull_request` run whose tier
+      cannot be read SHALL be counted apart. A run of any other event counts only in
+      the runner-minutes.
+    - Each run SHALL take the class of `scripts/ci-run-outcomes.ts`: a run cancelled
+      by `cancel-on-failure` is failed, and a superseded run is left out, including
+      one whose only failed job is `ci-result`.
+    - Each row SHALL give the number of completed runs (passed and failed), the
+      number failed, the nearest-rank p50 and p90 of their wall time
+      (`run_started_at` to `updated_at`) and the p90 SLO of `ci/ci-budget.yml` (both
+      `ready` rows use the `ready` SLO). A row with no run SHALL say "no run" and
+      SHALL give no duration.
+    - The summary SHALL give the runner-minutes of every `build.yml` run it reads,
+      whatever its event and outcome, divided by the pull requests merged in the
+      same span, against `per_merged_pr_runner_minutes`. Only the latest attempt of
+      a re-run is counted. With no merged pull request the summary SHALL say so and
+      SHALL give no mean.
+    - A p90 above its SLO, or a mean above that budget, SHALL print a `::warning::`
+      and SHALL NOT fail the job. A read that still fails after its retries SHALL
+      fail the job, and any figure the report prints then SHALL be marked
+      incomplete.
+    - The report SHALL read at most 500 runs, and the summary SHALL state the span
+      it covers. When the window holds more runs, the report SHALL read the newest
+      500, count the merged pull requests over the span they cover and say so in a
+      line of the summary, without a warning.
+
 ### Rationale: per-class job-count guard (requirement 47)
 
 The draft-tier run of pull request #2465, which changed only documentation,
@@ -542,8 +576,8 @@ Alternatives considered:
   projection of the committed graph, so a pull request that adds a job would not
   move it before the next weekly refresh; it carries slot contention; and the
   draft and ready worst-case sets are never observed on a real run. Not adopted
-  as the budget model; the weekly measurement that would have run it was decided
-  against by the owner on 2026-12-21, so it is not planned.
+  as the budget model. Requirement 48 reports the measured p90 per tier each
+  week (owner decision of 2026-12-27), and no budget check reads it.
 - **Monte Carlo or bootstrap.** Best calibrated (a mean gap of 2.5 % to the
   replay p90, against 4.0 % for the old model and 4.9 % for the chosen one), but
   the file holds p50, p90, `n` and run ids, not samples, so it needs a schema
@@ -1203,6 +1237,37 @@ Given a refresh pull request of `ci/ci-durations.json` is still open
 When the weekly refresh finds a drift again
 Then it updates that pull request and opens no other
 
+**Scenario:** a measured p90 above its SLO only warns
+
+Given a window in which the p90 of the queue runs is above the `slo_p90_s` of the `queue` tier
+When the weekly report runs
+Then the job summary shows that p90 beside its SLO
+And the report prints a `::warning::` and exits 0
+
+**Scenario:** a tier with no run in the window
+
+Given a window with no reused ready run
+When the weekly report runs
+Then that row says "no run" and gives no duration
+
+**Scenario:** a read of the report fails
+
+Given a forge that still answers an error after the retries
+When the weekly report runs
+Then the job fails
+
+**Scenario:** a run superseded by a push is left out
+
+Given a draft run cancelled by a newer push, whose only failed job is `ci-result`
+When the weekly report runs
+Then that run is in no percentile and is not counted as failed
+
+**Scenario:** a narrow full ready run is not read as reused
+
+Given a ready run whose path selection names no `modules` capability and that reused no draft result
+When the weekly report runs
+Then the run is counted in the `ready` (full set) row
+
 **Scenario:** the guard passes on a consistent reference
 
 Given a reference in which `changeset-coverage` declares every tool of the gated union
@@ -1406,9 +1471,9 @@ Then `ratchet` is skipped at pull-request time and runs in the `merge_group` run
 - Hand edits of `.gitlab-ci.yml` (requirement 34).
 - Fixing any unrelated check that the dispatch run reveals (requirement 38).
 - Changing the schedule, the triggers, the alerting or the visibility rules of the exhaustive run.
-- The weekly measured p90 per tier against the SLOs of requirement 1, the per-merged-pull-request
-  runner-minute measurement and the alert that either breach raises (decided against by the owner on 2026-12-21; not planned). Requirements 39 to 46
-  declare and project the budget; they measure no run.
+- Failing the weekly run, or opening an alert issue, on a measured breach (owner decision of
+  2026-12-27 on #2642; the alert of #2425 stays not planned). Requirements 39 to 46 project the
+  budget; requirement 48 alone measures it.
 - Detecting the tier of a pull request and tiering Build & Validate (issue #2423), the `ci-result`
   aggregate and the merge queue (issues #2419 and #2420). Requirement 1 states the tiers' budgets;
   the mechanism that selects a tier is not specified here.

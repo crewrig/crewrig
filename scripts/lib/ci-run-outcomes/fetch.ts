@@ -1,9 +1,10 @@
 // fetch.ts — the gh api client of the run-outcome reader (ticket #2414, Part A).
 //
-// Usage: imported by scripts/ci-run-outcomes.ts (never run directly); readRuns() is the entry.
+// Usage: imported by scripts/ci-run-outcomes.ts and scripts/ci-durations-refresh.ts (never run directly); readRuns()
+//   is the entry, readJson() the retried read of one JSON endpoint, mapPool() the bounded parallel map.
 // Endpoints, JSON only (never a log endpoint):
-//   repos/<repo>/actions/workflows/<id|file>/runs?event=&created=&per_page=100&page=N  newest first
-//   repos/<repo>/actions/runs/<id>/jobs?per_page=50|25&filter=latest&page=N            completed runs only
+//   repos/<repo>/actions/workflows/<id|file>/runs?event=&created=&per_page=100&page=N  newest first; event optional
+//   repos/<repo>/actions/runs/<id>/jobs?per_page=<schedule>&filter=latest&page=N        completed runs only
 // Retry: an HTTP 5xx answer or a network failure is retried with exponential backoff (1 s, 2 s, 4 s)
 //   over four attempts. A job listing takes per_page 50 on the first two attempts and 25 on the last two:
 //   HTTP 502 persists on a 119-job run at 100 (evidence on #2414). A job listing that still fails becomes a
@@ -38,11 +39,14 @@ export interface Observed {
 export interface ReadOptions {
   readonly repo: string;
   readonly workflow: string;
-  readonly event: string;
+  /** The event filter; omitted, the listing covers every event, newest first. */
+  readonly event?: string;
   readonly since?: string;
   readonly until?: string;
   readonly limit: number;
   readonly concurrency?: number;
+  /** The job page sizes of the attempts (default 50, 50, 25, 25; the report reads 100, 100, 50, 25). */
+  readonly jobSchedule?: readonly number[];
   readonly runner?: GhRunner;
   readonly sleep?: (ms: number) => Promise<void>;
   readonly baseDelayMs?: number;
@@ -51,6 +55,8 @@ export interface ReadOptions {
 export interface ReadResult {
   readonly observed: readonly Observed[];
   readonly gaps: readonly Gap[];
+  /** The total the run listing reports for the query; above `limit`, the window holds runs not read. */
+  readonly total: number;
 }
 
 type Endpoint = Pick<ReadOptions, "repo" | "workflow" | "event" | "since" | "until">;
@@ -135,6 +141,32 @@ async function ghJson(runner: GhRunner, endpoint: string): Promise<unknown> {
   }
 }
 
+/** How a JSON read is sent and waited on: the gh runner, the sleep and the first backoff (doubled per retry). */
+export interface JsonIo {
+  readonly runner: GhRunner;
+  readonly sleep: (ms: number) => Promise<void>;
+  readonly baseDelayMs: number;
+}
+
+/**
+ * One gh api JSON read, retried on an HTTP 5xx or a network failure over the four attempts of the run listing. A 4xx,
+ * an invalid body or the last failure throws (ReadError when the retries are exhausted).
+ */
+export async function readJson(io: JsonIo, endpoint: string): Promise<unknown> {
+  const outcome = await attempt(
+    RUN_SCHEDULE,
+    () => ghJson(io.runner, endpoint),
+    io.sleep,
+    io.baseDelayMs,
+  );
+  if (!outcome.ok) {
+    throw new ReadError(
+      `cannot read ${endpoint.split("?")[0]} after ${outcome.attempts} attempts: ${outcome.lastError}`,
+    );
+  }
+  return outcome.value;
+}
+
 function pageOf<T>(
   body: unknown,
   key: "workflow_runs" | "jobs",
@@ -161,11 +193,10 @@ function createdFilter(since: string | undefined, until: string | undefined): st
 
 /** The runs endpoint of one page, with the event and created filters. */
 export function runsEndpoint(options: Endpoint, page: number): string {
-  const params = new URLSearchParams({
-    event: options.event,
-    per_page: String(RUNS_PAGE_SIZE),
-    page: String(page),
-  });
+  const params = new URLSearchParams();
+  if (options.event !== undefined) params.set("event", options.event);
+  params.set("per_page", String(RUNS_PAGE_SIZE));
+  params.set("page", String(page));
   const created = createdFilter(options.since, options.until);
   if (created !== undefined) params.set("created", created);
   const workflow = encodeURIComponent(options.workflow);
@@ -177,8 +208,9 @@ async function listRuns(
   runner: GhRunner,
   sleep: (ms: number) => Promise<void>,
   baseDelayMs: number,
-): Promise<RunRecord[]> {
+): Promise<{ readonly runs: RunRecord[]; readonly total: number }> {
   const runs: RunRecord[] = [];
+  let total = 0;
   for (let page = 1; runs.length < options.limit; page += 1) {
     const endpoint = runsEndpoint(options, page);
     const outcome = await attempt(
@@ -192,10 +224,11 @@ async function listRuns(
         `cannot list the runs (page ${page}) after ${outcome.attempts} attempts: ${outcome.lastError}`,
       );
     }
+    total = outcome.value.total;
     runs.push(...outcome.value.items);
-    if (outcome.value.items.length === 0 || runs.length >= outcome.value.total) break;
+    if (outcome.value.items.length === 0 || runs.length >= total) break;
   }
-  return runs.slice(0, options.limit);
+  return { runs: runs.slice(0, options.limit), total };
 }
 
 async function listJobs(
@@ -243,7 +276,8 @@ export async function readRuns(options: ReadOptions): Promise<ReadResult> {
   const runner = options.runner ?? ghRunner;
   const sleep = options.sleep ?? pause;
   const baseDelayMs = options.baseDelayMs ?? DEFAULT_BASE_DELAY_MS;
-  const runs = await listRuns(options, runner, sleep, baseDelayMs);
+  const { runs, total } = await listRuns(options, runner, sleep, baseDelayMs);
+  const schedule = options.jobSchedule ?? JOB_SCHEDULE;
   const results = await mapPool(
     runs,
     options.concurrency ?? DEFAULT_CONCURRENCY,
@@ -251,7 +285,7 @@ export async function readRuns(options: ReadOptions): Promise<ReadResult> {
       // A run in progress is pending whatever its jobs say: its jobs are not read.
       if (run.status !== "completed") return { observed: { run, jobs: [] } };
       const outcome = await attempt(
-        JOB_SCHEDULE,
+        schedule,
         (perPage) => listJobs(runner, options.repo, run.id, perPage),
         sleep,
         baseDelayMs,
@@ -264,6 +298,7 @@ export async function readRuns(options: ReadOptions): Promise<ReadResult> {
   return {
     observed: results.map((result) => result.observed),
     gaps: results.flatMap((result) => (result.gap === undefined ? [] : [result.gap])),
+    total,
   };
 }
 

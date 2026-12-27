@@ -5,7 +5,7 @@ name: CI durations refresh
 # (drift or age); otherwise none is opened. When the pull request is refused, build.yml is still dispatched and the
 # run then fails, so the alert below reports it (spec 0147 R46). The job key is the capability id `ci-durations-refresh`
 # (ci/capabilities/standalone-other.yml). The refresh pull request is reviewed like any other change, and the CI time
-# budget check (spec 0147 R43) runs on it.
+# budget check (spec 0147 R43) runs on it. Spec 0147 R48: the same job reports the measured SLOs in its summary.
 on:
   schedule:
     - cron: "41 5 * * 1"
@@ -46,6 +46,13 @@ jobs:
       - run: node scripts/lib/node-floor-guard.js
       - uses: ./.github/actions/setup-task
       - run: task ci:ci-durations-refresh -- --pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # Spec 0147 R48: the measured SLOs in the job summary. It runs after a refused refresh pull request too, so that
+      # the table is never hidden. A breach is a warning; a read that fails fails the job.
+      - name: Report the measured CI SLOs
+        if: ${{ !cancelled() }}
+        run: task ci:ci-durations-refresh -- --slo-report
         env:
           GH_TOKEN: ${{ github.token }}
   # Spec 0284: a red scheduled refresh opens, or comments on, one issue. A manual dispatch does not alert. The key is

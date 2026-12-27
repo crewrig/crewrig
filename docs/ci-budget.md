@@ -8,7 +8,7 @@
 
 `tiers.draft`, `tiers.ready` and `tiers.queue` each hold `critical_path_s` and `runner_minutes`. The check projects both from the committed needs graph of `build.yml` and its reusable workflows. The critical path is the p50 chain of the jobs plus the root sum of squares of their spreads (p90 minus p50, from `ci/ci-durations.json`), with a 19 s start per job; the runner-minutes are the sum of the p50 durations. It fails when a projection is over its value. The model is spec 0147 R43.
 
-`slo_p90_s`, `slo_target_s` and `per_merged_pr_runner_minutes` are validated and carried with their reasons. This check compares only `critical_path_s` and `runner_minutes`.
+`slo_p90_s`, `slo_target_s` and `per_merged_pr_runner_minutes` are validated and carried with their reasons. This check compares only `critical_path_s` and `runner_minutes`. The [weekly SLO report](#weekly-slo-report) measures `slo_p90_s` and `per_merged_pr_runner_minutes` on real runs.
 
 Every value carries `value`, a one-line `reason` and the `issue` that set it.
 
@@ -26,6 +26,25 @@ The architect measured the two ends of the delta on a scratch copy. They are not
 | Empty delta (no Windows head selected) | 68 s | 0.48 |
 
 The four Linux callers need `[gate, pr-scope]`, so the end-time skew of `pr-scope` can lengthen the path to them (median 4 s, maximum 19 s in 15 of 24 runs); the model of the critical path does not see it. Lowering the `ready` budget to the delta is a later option, not part of this change.
+
+## Weekly SLO report
+
+The `ci-durations-refresh` workflow writes the measured SLOs to its job summary, every Monday and on each manual dispatch (spec 0147 R48). The step runs whatever the result of the refresh step. It reads the `build.yml` runs of the last 7 days; to read another window, run it locally with a token:
+
+```sh
+GH_TOKEN="$(gh auth token)" task ci:ci-durations-refresh -- --slo-report --since 2026-12-22 --until 2026-12-27T12:45:00Z
+```
+
+| Row or line | What it holds |
+| --- | --- |
+| `draft`, `ready` (full set), `ready` (draft result reused), `queue` | Completed runs (passed and failed), failed runs, p50 and p90 of the wall time, p90 SLO of the tier. |
+| Runner-minutes per merged pull request | The runner-minutes of every run read, over the pull requests merged in the same span, against `per_merged_pr_runner_minutes`. |
+
+- A run takes its outcome class from [`ci-run-outcomes`](ci-run-outcomes.md). Superseded runs and manual cancellations enter no percentile.
+- A p90 above its SLO, or a mean above the budget, prints a `::warning::`. The job stays green (owner decision of 2026-12-27, #2642).
+- A read that still fails after its retries fails the job, and the scheduled-failure alert reports it.
+- The report reads at most 500 runs, so that one weekly run leaves room in the 1,000 requests per hour of the workflow token. A busy week holds more: the report then covers a shorter span, and says which.
+- Only the latest attempt of a re-run is counted.
 
 ## Per-class job maxima
 

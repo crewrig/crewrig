@@ -5,9 +5,11 @@
 //   failed           a job or a step with conclusion failure or timed_out, whatever the run conclusion.
 //                    A run cancelled by cancel-on-failure carries a failing composite step
 //                    (`Run ./.github/actions/ci-job`) while its jobs read `cancelled`.
-//   superseded       cancelled, no failing unit, and a newer run of the same workflow on the same head
-//                    branch and head repository started after this run started and before this run's
-//                    updated_at (a push replaced it).
+//                    Exception (issue #2642): a replaced run whose only failing unit sits in the job
+//                    `ci-result` is superseded, since ci-result fails on the cancelled jobs it needs.
+//   superseded       cancelled, no failing unit other than in `ci-result`, and a newer run of the same
+//                    workflow on the same head branch and head repository started after this run started
+//                    and before this run's updated_at (a push replaced it).
 //   cancelled-other  any other cancellation (a manual cancel, a timeout of the cancel itself).
 //   passed           conclusion success and no failing unit.
 //   pending          status is not completed; excluded from every rate.
@@ -47,6 +49,7 @@ export interface JobRecord {
 export interface RunRecord {
   readonly id: number;
   readonly workflow_id: number;
+  readonly event?: string;
   readonly status: string | null;
   readonly conclusion: string | null;
   readonly head_branch: string | null;
@@ -97,13 +100,18 @@ function repoOf(run: RunRecord): string {
   return run.head_repository?.full_name ?? "";
 }
 
+const AGGREGATE_JOB = "ci-result";
+
+function failingJob(job: JobRecord): boolean {
+  return (
+    FAILING.has(job.conclusion ?? "") ||
+    (job.steps ?? []).some((step) => FAILING.has(step.conclusion ?? ""))
+  );
+}
+
 function hasFailingUnit(run: RunRecord, jobs: readonly JobRecord[]): boolean {
   if (FAILING_RUN.has(run.conclusion ?? "")) return true;
-  return jobs.some(
-    (job) =>
-      FAILING.has(job.conclusion ?? "") ||
-      (job.steps ?? []).some((step) => FAILING.has(step.conclusion ?? "")),
-  );
+  return jobs.some(failingJob);
 }
 
 function supersededBy(run: RunRecord, sameBranchRuns: readonly RunRecord[]): boolean {
@@ -124,6 +132,20 @@ function supersededBy(run: RunRecord, sameBranchRuns: readonly RunRecord[]): boo
   });
 }
 
+/**
+ * A cancelled run that a newer run replaced, whose only failing units sit in `ci-result` (issue #2642). The job
+ * fails on the cancelled jobs it needs, so its failure alone is the cancellation's, not a defect.
+ */
+function replacedWithAggregateFailure(
+  run: RunRecord,
+  jobs: readonly JobRecord[],
+  sameBranchRuns: readonly RunRecord[],
+): boolean {
+  if (run.conclusion !== "cancelled" || !supersededBy(run, sameBranchRuns)) return false;
+  const failing = jobs.filter(failingJob);
+  return failing.length > 0 && failing.every((job) => job.name === AGGREGATE_JOB);
+}
+
 /** The class of one run. `sameBranchRuns` is the listed window; the same-branch filter is applied here too. */
 export function classifyRun(
   run: RunRecord,
@@ -132,7 +154,9 @@ export function classifyRun(
 ): RunClass {
   if (run.status !== "completed") return "pending";
   if (jobs === null) return "unknown";
-  if (hasFailingUnit(run, jobs)) return "failed";
+  if (hasFailingUnit(run, jobs) && !replacedWithAggregateFailure(run, jobs, sameBranchRuns)) {
+    return "failed";
+  }
   if (run.conclusion === "success") return "passed";
   if (run.conclusion === "cancelled") {
     return supersededBy(run, sameBranchRuns) ? "superseded" : "cancelled-other";
@@ -140,7 +164,8 @@ export function classifyRun(
   return "unknown";
 }
 
-function runnerMillis(jobs: readonly JobRecord[]): number {
+/** Runner milliseconds of a job list: completed_at minus started_at per job, skipping zero-time stamps. */
+export function runnerMillis(jobs: readonly JobRecord[]): number {
   let total = 0;
   for (const job of jobs) {
     const start = millis(job.started_at);
