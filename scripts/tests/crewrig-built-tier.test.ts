@@ -13,6 +13,7 @@ import path from "node:path";
 import { describe, test, type TestContext } from "node:test";
 
 import { REMOVE_OPTIONS } from "./lib/build-fixture-tree.ts";
+import { BUILDS, probeSource, readProbe, runNodeTest } from "./lib/built-tier-probe.ts";
 import { ensureTierAt, NO_TYPELESS_WARNING, TIER_MARKER } from "./lib/launcher-rig.ts";
 
 /** The argument that makes this file a helper child (one process of a run) instead of a test file. */
@@ -27,8 +28,7 @@ const TIER_FILES = [
   "dist/library/skills/alpha/SKILL.md",
   "dist/library/skills/beta/SKILL.md",
 ];
-/** Files of the root that the helpers write: one line per build, and the file that releases a held build. */
-const BUILDS = "builds.log";
+/** The file that the parent writes to release a held build. */
 const RELEASE = "release";
 /** The cell that `Atomics.wait` blocks on, so a helper's wait is synchronous. */
 const PAUSE = new Int32Array(new SharedArrayBuffer(4));
@@ -142,7 +142,7 @@ function runTierChild(spec: ChildSpec): void {
     if (spec.fail) throw new Error("the fixture build failed on purpose");
   };
   process.stdout.write("entered\n");
-  ensureTierAt(spec.root, spec.runId, build, spec.waitMs);
+  ensureTierAt(spec.root, build, spec.runId, spec.waitMs);
   const complete = TIER_FILES.every((file) => fs.existsSync(path.join(spec.root, file)));
   process.stdout.write(`${JSON.stringify({ complete })}\n`);
 }
@@ -154,55 +154,6 @@ function awaitRelease(root: string): void {
     if (Date.now() >= limit) throw new Error("no release file: the parent of this build is gone");
     Atomics.wait(PAUSE, 0, 0, 20);
   }
-}
-
-/** What a probe test file records: the run id of its test run and the pid of its own process. */
-interface Probe {
-  runId: number;
-  pid: number;
-}
-
-/** The source of a test file that writes its run id and its own pid to `out`, in its own process. */
-function probeSource(rigUrl: string, out: string): string {
-  return [
-    `import fs from "node:fs";`,
-    `import { testRunId } from ${JSON.stringify(rigUrl)};`,
-    `fs.writeFileSync(${JSON.stringify(out)}, JSON.stringify({ runId: testRunId(), pid: process.pid }));`,
-    "",
-  ].join("\n");
-}
-
-/**
- * Runs `node --test` over `files` in `cwd`, so each file is a child of this runner. Resolves with the runner's pid, its exit
- * code and its output. NODE_TEST_CONTEXT is removed: when it is set, the runner acts as a child of an outer runner and runs
- * no file.
- */
-function runNodeTest(
-  cwd: string,
-  files: readonly string[],
-): Promise<{ pid: number | undefined; code: number | null; output: string }> {
-  const env = { ...process.env };
-  delete env.NODE_TEST_CONTEXT;
-  return new Promise((resolve, reject) => {
-    const child = spawn(process.execPath, [NO_TYPELESS_WARNING, "--test", ...files], {
-      cwd,
-      env,
-      stdio: ["ignore", "pipe", "pipe"],
-    });
-    let output = "";
-    child.stdout.setEncoding("utf8").on("data", (chunk: string) => {
-      output += chunk;
-    });
-    child.stderr.setEncoding("utf8").on("data", (chunk: string) => {
-      output += chunk;
-    });
-    child.on("error", reject);
-    child.on("close", (code) => resolve({ pid: child.pid, code, output }));
-  });
-}
-
-function readProbe(root: string, file: string): Probe {
-  return JSON.parse(fs.readFileSync(path.join(root, file), "utf8")) as Probe;
 }
 
 if (process.argv[2] === CHILD) {
@@ -279,10 +230,10 @@ if (process.argv[2] === CHILD) {
         () =>
           ensureTierAt(
             root,
-            RUN_A,
             () => {
               built = true;
             },
+            RUN_A,
             0,
           ),
         (error: Error) =>
@@ -296,11 +247,11 @@ if (process.argv[2] === CHILD) {
       );
     });
 
-    test("the files of one node --test run record one run id, the runner's pid, and not their own pid", async (t) => {
+    test("the files of one node --test run record one run id, the runner's pid, and not their own pid, and share one tier", async (t) => {
       const root = tempRoot(t);
       const rig = new URL("./lib/launcher-rig.ts", import.meta.url).href;
-      fs.writeFileSync(path.join(root, "first.test.ts"), probeSource(rig, "first.json"));
-      fs.writeFileSync(path.join(root, "second.test.ts"), probeSource(rig, "second.json"));
+      fs.writeFileSync(path.join(root, "first.test.ts"), probeSource(rig, root, "first.json"));
+      fs.writeFileSync(path.join(root, "second.test.ts"), probeSource(rig, root, "second.json"));
       const run = await runNodeTest(root, ["first.test.ts", "second.test.ts"]);
       assert.equal(run.code, 0, run.output);
       const first = readProbe(root, "first.json");
@@ -309,6 +260,8 @@ if (process.argv[2] === CHILD) {
       assert.equal(first.runId, run.pid);
       assert.notEqual(first.runId, first.pid);
       assert.notEqual(second.runId, second.pid);
+      assert.equal(buildCount(root), 1);
+      assert.equal(fs.readFileSync(path.join(root, TIER_MARKER), "utf8"), String(run.pid));
     });
   });
 }

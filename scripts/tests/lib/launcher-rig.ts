@@ -119,7 +119,7 @@ export function writeVersionRoot(root: string, version: string): void {
 
 /** The built library tier of this checkout (git-ignored `dist/library`), which every archive builder needs first. */
 export function ensureBuiltTier(): void {
-  ensureTierAt(REPO, testRunId(), () => {
+  ensureTierAt(REPO, () => {
     const run = spawnSync(
       process.execPath,
       [NO_TYPELESS_WARNING, path.join(REPO, "scripts", "build-components.ts"), "--tier", "library"],
@@ -142,14 +142,14 @@ export function testRunId(): number {
 }
 
 /**
- * Makes `root` hold the library tier that `build` builds for the run `runId`: complete when the marker names `runId` and
- * `dist/library/.claude` exists. An incomplete tier is built under the run's lock, created exclusively. A process that finds
- * the lock held polls until the tier is complete or the lock is free, and fails past `waitMs` (a build takes seconds).
+ * Makes `root` hold the library tier that `build` builds for the run `runId` (default: testRunId()): complete when the marker
+ * names `runId` and `dist/library/.claude` exists. An incomplete tier is built under the run's lock, created exclusively. A
+ * process that finds the lock held polls until the tier is complete or the lock is free, and fails past `waitMs`.
  */
 export function ensureTierAt(
   root: string,
-  runId: number,
   build: () => void,
+  runId = testRunId(),
   waitMs = 60_000,
 ): void {
   const marker = path.join(root, TIER_MARKER);
