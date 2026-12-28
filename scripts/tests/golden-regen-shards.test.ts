@@ -43,6 +43,28 @@ describe("SHARDS covers FAMILIES", () => {
   });
 });
 
+describe("the setup golden suites: one regenerated, all eight checked", () => {
+  const EIGHT = ["claude", "gemini", "copilot", "antigravity"].flatMap((cli) => [
+    `scripts/tests/setup-golden-${cli}.test.ts`,
+    `scripts/tests/setup-golden-${cli}-b.test.ts`,
+  ]);
+
+  it("the setup-golden family regenerates exactly one suite, and it is one of the eight", () => {
+    const family = FAMILIES.find((entry) => entry.id === "setup-golden");
+    assert.ok(family !== undefined, "the setup-golden family is missing");
+    const suites = family.args.filter((arg) => arg.endsWith(".test.ts"));
+    assert.equal(suites.length, 1);
+    assert.ok(EIGHT.includes(suites[0] ?? ""), `${suites[0]} is not one of the eight suites`);
+  });
+
+  it("ci:setup-oracle names all eight setup golden suites", () => {
+    const commands = ciTaskCommands("setup-oracle").join("\n");
+    for (const suite of EIGHT) {
+      assert.ok(commands.includes(suite), `ci:setup-oracle does not name ${suite}`);
+    }
+  });
+});
+
 describe("shardProblems", () => {
   const families = ["a", "b", "c"];
 

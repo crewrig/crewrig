@@ -32,10 +32,9 @@ import {
 } from "./golden-regen-copies.ts";
 
 const NODE = ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"];
-const SETUP_SUITES = ["claude", "gemini", "copilot", "antigravity"].flatMap((cli) => [
-  `scripts/tests/setup-golden-${cli}.test.ts`,
-  `scripts/tests/setup-golden-${cli}-b.test.ts`,
-]);
+// The one setup suite this family regenerates end to end. The other seven setup golden suites run in
+// compare mode in setup-oracle, where each case also has to pass assertRegenWritesNothing.
+const SETUP_SUITE = "scripts/tests/setup-golden-claude.test.ts";
 
 export const FAMILIES: readonly Family[] = [
   { id: "taskfile-tree", env: {}, args: [...NODE, "scripts/regen-taskfile-tree.ts"] },
@@ -47,7 +46,7 @@ export const FAMILIES: readonly Family[] = [
   {
     id: "setup-golden",
     env: { SETUP_GOLDEN_REGEN: "1" },
-    args: [...NODE, "--test", ...SETUP_SUITES],
+    args: [...NODE, "--test", SETUP_SUITE],
   },
   {
     id: "resolve",
