@@ -295,9 +295,17 @@ describe("R2: each row of the table is pinned against the usage text of the entr
   const NETWORK = new Set(["--refresh-pricelist", "--refresh-fx", "--fx-mirror", "--cross-check"]);
   const UNRECOGNISED =
     /unrecogni[sz]ed|unknown (option|argument|flag)|unexpected argument|invalid option|bad option/i;
+  /** An option that no module knows: the module refuses it by name. */
+  const SENTINEL = "--not-an-option-of-any-module";
+  /**
+   * The modules that do not refuse an unknown option (prune.js, mirror.js and backfill.js look for their own options in
+   * argv and ignore the rest): each of their options keeps its own call, since SENTINEL would not be refused there.
+   */
+  const NAMES_NOTHING = new Set(["prune", "mirror", "backfill"]);
 
   test("every option of the table is accepted by the module it reaches: the module never calls it unrecognised", async () => {
     const { world, env } = await usageWorld(rigs, servers);
+    const batches: Array<{ label: string; script: string; options: string[]; args: string[] }> = [];
     const probes: Array<{ label: string; script: string; args: string[] }> = [];
     for (const sub of USAGE_SUBCOMMANDS) {
       const script = MODULES[sub.name];
@@ -309,26 +317,45 @@ describe("R2: each row of the table is pinned against the usage text of the entr
       for (const shape of shapes) {
         if (shape.module === "serve") continue; // a server: module level, with a timeout, in its own test
         const head = [...(shape.module === undefined ? [] : [shape.module]), ...positionals];
+        const label = `${sub.name} ${shape.module ?? ""}`.replace(/\s+/g, " ").trim();
+        const batch = { label, script, options: [] as string[], args: [...head] };
         for (const option of shape.options) {
           if (NETWORK.has(option.name)) continue;
           // The launcher's worker takes a launcher-only option out before the module runs (crewrig-usage-price-org.test.ts).
           if (LAUNCHER_ONLY.has(option.name)) continue;
           const value = option.takesValue ? [VALUES[option.name] ?? "x"] : [];
-          probes.push({
-            label: `${sub.name} ${shape.module ?? ""} ${option.name}`.replace(/\s+/g, " "),
-            script,
-            args: [
-              ...head,
-              option.name,
-              ...value,
-              ...(sub.name === "dashboard" && option.name === "--out" ? [] : []),
-            ],
-          });
+          if (NAMES_NOTHING.has(sub.name)) {
+            probes.push({
+              label: `${label} ${option.name}`,
+              script,
+              args: [...head, option.name, ...value],
+            });
+          } else {
+            batch.options.push(option.name);
+            batch.args.push(option.name, ...value);
+          }
         }
+        if (batch.options.length > 0) batches.push(batch);
       }
     }
 
-    assert.ok(probes.length > 60, `only ${probes.length} probes`);
+    // A refusal of SENTINEL proves that every option before it was read: the parsers read from left to right and stop at
+    // the first refusal, so an earlier refusal, for any reason, leaves SENTINEL out of stderr and fails the batch.
+    const count = probes.length + batches.reduce((n, batch) => n + batch.options.length, 0);
+    assert.ok(count > 60, `only ${count} options`);
+    for (const batch of batches) {
+      const args = [...batch.args, SENTINEL].map((arg, index, all) =>
+        // a page `--out` is written into the rig, never beside the checkout
+        all[index - 1] === "--out" ? path.join(world.rig.root, "page.html") : arg,
+      );
+      const run = await runUsageModuleFile(world, batch.script, args, env);
+
+      assert.equal(run.code, 2, `${batch.label}: ${run.out}`);
+      assert.ok(
+        run.stderr.includes(SENTINEL),
+        `${batch.label}: the module stopped before the end of ${batch.options.join(" ")}: ${run.out}`,
+      );
+    }
     for (const probe of probes) {
       const args = probe.args.map((arg, index, all) =>
         // a page `--out` is written into the rig, never beside the checkout
