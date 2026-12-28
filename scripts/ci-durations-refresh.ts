@@ -27,9 +27,9 @@
 //   complete, or a graph the projection cannot read (named by job).
 
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { pathToFileURL } from "node:url";
 import { ghRunner, repoFromRemote } from "./lib/ci-run-outcomes/fetch.ts";
 import { GraphError, loadGraph, runningIds } from "./lib/ci-budget/graph.ts";
 import {
@@ -327,7 +327,11 @@ async function main(argv: readonly string[], env: NodeJS.ProcessEnv): Promise<nu
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+const invokedPath = process.argv[1];
+if (
+  invokedPath !== undefined &&
+  import.meta.url === pathToFileURL(realpathSync(invokedPath)).href
+) {
   try {
     process.exitCode = await main(process.argv.slice(2), process.env);
   } catch (error) {
