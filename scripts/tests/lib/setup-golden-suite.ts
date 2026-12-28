@@ -35,6 +35,35 @@ export function halfOf(cli: Cli, half: GoldenHalf): readonly GoldenCase[] {
   return casesFor(cli).filter((_, index) => (index % 2 === 0) === (half === "a"));
 }
 
+/** The three steps of one case on one leg. The suite runs the real ones (REAL_STEPS); a test may pass stubs. */
+export interface CaseSteps {
+  readonly run: typeof runSetupCase;
+  readonly golden: typeof checkGolden;
+  readonly regenWritesNothing: typeof assertRegenWritesNothing;
+}
+
+export const REAL_STEPS: CaseSteps = {
+  run: runSetupCase,
+  golden: checkGolden,
+  regenWritesNothing: assertRegenWritesNothing,
+};
+
+/**
+ * One case on one leg: the golden check, then, in compare mode only (`regen` false), the check that a
+ * regeneration of the case writes nothing. Exported so setup-golden-suite-check.test.ts can run it on any
+ * platform, where the suites above skip.
+ */
+export async function checkCase(
+  c: GoldenCase,
+  leg: Leg,
+  regen: boolean,
+  steps: CaseSteps = REAL_STEPS,
+): Promise<void> {
+  const result = await steps.run(c, leg);
+  steps.golden(c, result, leg);
+  if (!regen) steps.regenWritesNothing(c, result, leg);
+}
+
 export function defineGoldenSuite(cli: Cli, half: GoldenHalf): void {
   const skip = skipReason();
   describe(`setup golden: ${cli}`, skip === undefined ? {} : { skip }, () => {
@@ -57,9 +86,7 @@ export function defineGoldenSuite(cli: Cli, half: GoldenHalf): void {
       for (const leg of legs) {
         test(`${c.id} [${leg}]`, async () => {
           try {
-            const result = await runSetupCase(c, leg);
-            checkGolden(c, result, leg);
-            if (!isRegen()) assertRegenWritesNothing(c, result, leg);
+            await checkCase(c, leg, isRegen());
           } finally {
             guard?.assertUnchanged();
           }
