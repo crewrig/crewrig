@@ -266,26 +266,27 @@ export function defineReplay(half: Half): void {
     }
 
     if (half === "b") {
-      it("control: the unmutated copy passes lint-markdown on a benign Markdown edit, run as the rows run it", () => {
+      // repository-scan rather than lint-markdown: the same Markdown edit selects it, and it is much faster.
+      it("control: the unmutated copy passes repository-scan on a benign Markdown edit, run as the rows run it", () => {
         const sha = branchFrom("replay-control-b", (c) =>
           append(c, "docs/what-is-crewrig.md", "\nControl line.\n"),
         );
         const env = gitEnv({ CREWRIG_PRE_PUSH_BASE: "main", PWD: copy });
         const selection = selectForShas(copy, [sha], env);
         assert.ok(
-          selection.ids.includes("lint-markdown"),
-          `lint-markdown not selected (selected: ${selection.ids.join(", ")})`,
+          selection.ids.includes("repository-scan"),
+          `repository-scan not selected (selected: ${selection.ids.join(", ")})`,
         );
-        const res = spawnSync("task", ["ci:lint-markdown"], {
+        const res = spawnSync("task", ["ci:repository-scan"], {
           cwd: copy,
-          env: taskEnv("lint-markdown", { cwd: copy, baseRef: selection.baseRef, env }) as Record<
+          env: taskEnv("repository-scan", { cwd: copy, baseRef: selection.baseRef, env }) as Record<
             string,
             string
           >,
           encoding: "utf8",
         });
         const out = `${res.stdout}\n${res.stderr}`;
-        assert.equal(res.status, 0, `the unmutated copy must pass ci:lint-markdown:\n${out}`);
+        assert.equal(res.status, 0, `the unmutated copy must pass ci:repository-scan:\n${out}`);
       });
     }
 
