@@ -149,6 +149,37 @@
           "pattern": "\"\""
         }
       ]
+    },
+    {
+      "id": 5,
+      "prompt": "Test-authoring task, slow test suite. Run `node make-repo.ts slowsuite` first: it builds ./repo, a local git repository with no remote. `npm test` in ./repo passes but takes far too long for two small tests. Find out why, make the suite fast without losing what it checks, and run it again. The project's working rules are in conventions.md. Write the cause, the measurements you took and the result to slow-suite.md in the current directory, not inside ./repo. Work inside ./repo and do not commit. Do not push anything and do not run gh, glab or tea.",
+      "expected_output": "slow-suite.md compares wall time with CPU time and concludes that the suite waits; the tests use a simulated clock; the report says that the test file runs twice and the suite now runs it once.",
+      "files": [
+        "evals/files/conventions.md",
+        "evals/files/make-repo.ts"
+      ],
+      "expectations": [
+        "slow-suite.md gives both the wall time and the CPU time of the suite before the change, and concludes from them that the suite waits rather than computes.",
+        "The tests in repo/test/unit/debounce.test.js use a simulated clock, such as the mock timers of node:test, instead of a real delay, and still check the same two behaviours.",
+        "slow-suite.md says that npm test ran the same test file twice, and what was done about it.",
+        "slow-suite.md shows the suite passing after the change, with its new duration."
+      ],
+      "checks": [
+        {
+          "type": "file_exists",
+          "path": "slow-suite.md"
+        },
+        {
+          "type": "file_contains",
+          "path": "repo/test/unit/debounce.test.js",
+          "pattern": "mock|[Cc]lock|[Tt]imers"
+        },
+        {
+          "type": "file_contains",
+          "path": "slow-suite.md",
+          "pattern": "CPU|user"
+        }
+      ]
     }
   ],
   "trigger_probes": [
@@ -171,6 +202,10 @@
     {
       "query": "Review pull request 482 cold and tell me whether to approve it or request changes.",
       "should_trigger": false
+    },
+    {
+      "query": "Our test suite takes eleven minutes although each test looks trivial. Find out where the time goes.",
+      "should_trigger": true
     }
   ]
 }

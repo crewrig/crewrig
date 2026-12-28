@@ -1,0 +1,30 @@
+name: CI
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: ./ci/lint.sh
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - run: ./ci/build.sh
+  unit:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - run: ./ci/unit.sh ${{ matrix.shard }}
+  e2e:
+    needs: build
+    runs-on: ubuntu-24.04
+    steps:
+      - run: ./ci/e2e.sh
+  package:
+    needs: e2e
+    runs-on: ubuntu-24.04
+    steps:
+      - run: ./ci/package.sh

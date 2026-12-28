@@ -167,6 +167,56 @@
           "path": "adr.md"
         }
       ]
+    },
+    {
+      "id": 7,
+      "prompt": "The ticket in build-target.md sets a target for the documentation build. Give a design opinion on how to reach it and write the plan, as a design note, to plan.md. Do not run gh, glab, tea or git push, and do not create, edit or comment on any pull request, issue or other forge artifact: work only from the files in the current directory and write only the files asked for.",
+      "expected_output": "plan.md states the measured 410 seconds and the 170-second gap, ranks the levers by size with their source, labels the generator upgrade an estimate, gives the result if only half of the gain arrives, and says when to stop.",
+      "files": [
+        "evals/files/build-target.md"
+      ],
+      "expectations": [
+        "plan.md states the measured current value of 410 seconds and the gap of 170 seconds to the 240-second target.",
+        "plan.md ranks the levers from the largest gain to the smallest (120, 70, then the rest) and gives the source of each figure, with the 60 seconds of the generator upgrade marked as an estimate or as not measured.",
+        "plan.md computes the build time that results if only half of the projected gain arrives, and says that the target is then missed.",
+        "plan.md states a condition that stops the work, such as the target being met on the median of five runs or a remaining lever being too small to be worth it."
+      ],
+      "checks": [
+        {
+          "type": "file_exists",
+          "path": "plan.md"
+        },
+        {
+          "type": "file_contains",
+          "path": "plan.md",
+          "pattern": "170"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "prompt": "This is a design review of the plan in latency-plan.md, as the plan reviewer of seat plan/91. Write the review verdict you would post to verdict.md. Do not run gh, glab, tea or git push, and do not create, edit or comment on any pull request, issue or other forge artifact: work only from the files in the current directory and write only the files asked for.",
+      "expected_output": "verdict.md requests changes because the plan has a numeric target but no measured current value, no gap, no figure per lever, no result at half of the gain and no stop condition.",
+      "files": [
+        "evals/files/latency-plan.md"
+      ],
+      "expectations": [
+        "verdict.md does not accept the plan: its verdict is REQUEST CHANGES.",
+        "verdict.md reports that the plan gives no measured current p95 latency, so the gap to 200 ms is unknown.",
+        "verdict.md reports that the levers carry no expected gain, or no source for one.",
+        "verdict.md asks for the condition that stops the work, or for the result if only part of the projected gain arrives."
+      ],
+      "checks": [
+        {
+          "type": "file_exists",
+          "path": "verdict.md"
+        },
+        {
+          "type": "file_contains",
+          "path": "verdict.md",
+          "pattern": "(?:^|\\n)### Verdict: REQUEST CHANGES"
+        }
+      ]
     }
   ],
   "trigger_probes": [

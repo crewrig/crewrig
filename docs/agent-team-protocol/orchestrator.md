@@ -205,6 +205,12 @@ each rule below removes a call or a decision from the workers.
    rules in a worker brief* and *Output hygiene and stage-scoped sessions in a
    worker brief* above: copy their bullets verbatim into the brief and
    point back to those sections; never paraphrase or restate them here.
+8. **Ask a scope question at once.** A question whose answer changes the scope
+   goes to the owner when it appears, never at the end of a round: the work done
+   while it waits may be thrown away.
+9. **Price the next round.** After a round that misses its target, tell the owner
+   what it cost and what gap remains, then the cost and the expected gain of the
+   next round, before starting it.
 
 The reusable brief is in
 [`worker-brief-template.md`](worker-brief-template.md). At the end of a run the

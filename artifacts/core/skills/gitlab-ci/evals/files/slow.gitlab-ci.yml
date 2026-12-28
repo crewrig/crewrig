@@ -1,0 +1,28 @@
+stages: [check, verify, package]
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+
+lint:
+  stage: check
+  script: ./ci/lint.sh
+
+build:
+  stage: check
+  script: ./ci/build.sh
+
+unit:
+  stage: check
+  parallel: 3
+  script: ./ci/unit.sh "$CI_NODE_INDEX"
+
+e2e:
+  stage: verify
+  needs: [build]
+  script: ./ci/e2e.sh
+
+package:
+  stage: package
+  needs: [e2e]
+  script: ./ci/package.sh

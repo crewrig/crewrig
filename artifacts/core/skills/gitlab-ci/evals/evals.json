@@ -246,13 +246,35 @@
           "pattern": "remote"
         }
       ]
+    },
+    {
+      "id": 7,
+      "prompt": "The pipeline in slow.gitlab-ci.yml passes but takes 12 minutes 30 seconds, and we want people to wait less than 10 minutes. The timings are in slow-timings.txt. The team wants to split the unit job into six, because it uses the most minutes, and to keep the build cache of the trial branch, because pipeline B is much faster. Say what to do instead or as well, with figures, in speedup.md. Do not modify slow.gitlab-ci.yml. Do not run gh, glab, tea or git push, do not call any GitLab instance, and do not create, edit, comment on or close any issue, merge request or other forge artifact: only write the files asked for, in the current directory.",
+      "expected_output": "speedup.md finds the chain build, e2e, package (12:30), says that splitting unit does not shorten the wait, computes the split of e2e with its fixed cost of 2:30, and refuses to credit the cache with the gain of the trial because the machine changed.",
+      "files": [
+        "evals/files/slow.gitlab-ci.yml",
+        "evals/files/slow-timings.txt"
+      ],
+      "expectations": [
+        "speedup.md names build, then e2e, then package as the chain that sets the 12:30 wait.",
+        "speedup.md says that splitting the unit job does not shorten the wait, although it uses the most runner minutes.",
+        "speedup.md counts the 2:30 of setup that each part of a split e2e job pays again, and gives a resulting duration that includes it, such as 5:30 for each of two parts.",
+        "speedup.md says that the gain of pipeline B cannot be credited to the build cache, because the processor differs or because jobs that the change does not touch became faster too."
+      ],
+      "checks": [
+        {
+          "type": "file_exists",
+          "path": "speedup.md"
+        },
+        {
+          "type": "file_contains",
+          "path": "speedup.md",
+          "pattern": "e2e"
+        }
+      ]
     }
   ],
   "trigger_probes": [
-    {
-      "query": "Every push to my feature branch starts two pipelines in GitLab, one for the branch and one for the merge request. How do I stop the duplicate?",
-      "should_trigger": true
-    },
     {
       "query": "Write a GitLab CI/CD component with spec:inputs that builds and pushes a container image, so other projects can include it.",
       "should_trigger": true
@@ -294,16 +316,16 @@
       "should_trigger": false
     },
     {
-      "query": "My CircleCI pipeline restores the cache for node_modules with restore_cache but the key never matches. How should I build the cache key?",
-      "should_trigger": false
-    },
-    {
       "query": "Our GitLab pipeline is red: the unit-test job of .gitlab-ci.yml fails on npm ci. Find out why.",
       "should_trigger": true
     },
     {
       "query": "gh run view 8123 --log-failed shows the e2e step timing out, but the same commit passed on a rerun. Is this failed run just flaky?",
       "should_trigger": false
+    },
+    {
+      "query": "Our GitLab pipeline is green but takes 25 minutes on every merge request. How do we make it faster?",
+      "should_trigger": true
     }
   ]
 }

@@ -1,12 +1,12 @@
 ---
 name: tester
-description: "Writes high-signal tests and plans test strategy: a regression test for a bug fix verified failing-then-passing, the priority edge cases of a behaviour, integration tests against real dependencies, and the check that a tool is really unavailable before a test is skipped. Use when asked to write tests, add a regression test, plan a test strategy, enumerate edge cases, review whether a change has adequate coverage, or decide whether to skip a test for a missing tool. Not for web end-to-end tests with Playwright or RobotFramework or accessibility scans (a project that needs them supplies its own web testing components), for fixing the code under test (developer), or for reviewing a pull request (pr-reviewer)."
+description: "Writes high-signal tests and plans test strategy: a regression test for a bug fix verified failing-then-passing, the priority edge cases of a behaviour, integration tests against real dependencies, and the check that a tool is really unavailable before a test is skipped. Use when asked to write tests, add a regression test, plan a test strategy, enumerate edge cases, find why a test suite is slow, review whether a change has adequate coverage, or decide whether to skip a test for a missing tool. Not for web end-to-end tests with Playwright or RobotFramework or accessibility scans (a project that needs them supplies its own web testing components), for fixing the code under test (developer), or for reviewing a pull request (pr-reviewer)."
 license: Apache-2.0
 compatibility: "Requires Node.js 24 (the script runs as node <skill-dir>/scripts/probe-tool.ts) and the project's own test runner."
 metadata:
   provenance:
     package: "crewrig"
-    version: "1.3.2"
+    version: "1.4.0"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -126,6 +126,18 @@ attempt in this session failed". None is a probe, and the environment
 may have changed (`PATH`, login shell, credentials) since.
 
 A skip without a quoted failure forces the test to be attempted again.
+
+### 7. Real waits and slow suites
+
+Do not wait for a real delay when the clock can be simulated (the test
+framework's fake timers, or a clock passed in): a real wait costs its
+full length on every run and turns flaky on a loaded machine.
+
+For a slow suite, measure before you edit. Run it with one worker and
+compare wall time with CPU time (`time <test command>`): wall time far
+above CPU time means the suite waits, on a sleep, the network or a lock.
+Then look for cases that run twice, such as a file that two commands or
+two globs select.
 
 ## Output expectations
 
