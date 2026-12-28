@@ -7,7 +7,8 @@
 // entry-commands.ts for `init` and the families).
 //
 // What a worker cannot do, so a case that depends on one of them stays in a child process (cli-thread.ts): os.homedir() reads
-// the real home, process.umask() cannot be set, process.chdir() is refused, and the process.env of a worker is case-sensitive
+// the real home, process.umask() cannot be set, process.chdir() is refused (the test thread enters the call's directory for it,
+// cli-thread.ts), and the process.env of a worker is case-sensitive
 // on Windows, where a child's is not. The modules are loaded once and stay loaded, so a module that reads the environment
 // when it is imported keeps the value of the first call that imports it.
 //
@@ -15,6 +16,7 @@
 // the environment and what a call that never answers does to the test process.
 
 import { spawnSync } from "node:child_process";
+import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { format } from "node:util";
@@ -137,6 +139,17 @@ async function run(call: ThreadCall): Promise<number> {
     return 0;
   }
   if (kind === "hang-thread") return new Promise<number>(() => {});
+  if (kind === "write" || kind === "write-then-fail") {
+    // `argv` names two files: one written by a relative path, one by a child started without `cwd`.
+    fs.writeFileSync(argv[0] ?? "", "relative\n");
+    spawnSync(
+      process.execPath,
+      ["-e", "require('node:fs').writeFileSync(process.argv[1], 'child\\n')", argv[1] ?? ""],
+      { stdio: "ignore" },
+    );
+    if (kind === "write-then-fail") throw new Error("the call fails after its writes");
+    return 0;
+  }
   if (isAuthor(kind)) {
     const [file, entry] = AUTHOR[kind];
     const module = await load<Record<string, AuthorEntry>>(

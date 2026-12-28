@@ -1,8 +1,9 @@
 // crewrig-cli-thread.test.ts — the warm thread of cli-thread.ts answers a command as the child that it replaces would (#2641).
 //
-// Four claims. The thread and a child give the same exit code and the same bytes for each command and exit code that the
+// Five claims. The thread and a child give the same exit code and the same bytes for each command and exit code that the
 // refusal tables move: the author modules (check, evals, promote), the refusals of `init`, and a family. No variable of one call
-// survives into the next. A call that never answers fails at its limit: the test process names the call and is killed, also when
+// survives into the next. A call runs in its own working directory: a relative write and a child started without `cwd` land
+// there, not in the checkout, and the test process keeps its directory after an answer or an error. A call that never answers fails at its limit: the test process names the call and is killed, also when
 // the thread is blocked in a child process of its own. The glue of the entry point (env-strip.ts, entry-commands.ts) is shared
 // with the thread, not copied; a fault in it is proved red by a mutation, recorded in the pull request, not by this file.
 
@@ -181,4 +182,94 @@ describe("a call that never answers", () => {
       }
     });
   }
+});
+
+describe("a call runs in its own working directory, and the test process keeps its own", () => {
+  // The directory of the test process as the file loads: the checkout, where a write that leaked would land.
+  const checkout = process.cwd();
+
+  /** Runs `test` in a fresh directory; the names a call may have leaked into the checkout are removed afterwards. */
+  function scratch(names: readonly string[], test: (dir: string) => void): void {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), "crewrig-cwd-"));
+    try {
+      test(dir);
+    } finally {
+      for (const name of names) fs.rmSync(path.join(checkout, name), { force: true });
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  const clearFailure = (error: unknown, dir: string): boolean =>
+    error instanceof Error &&
+    /cannot be entered/.test(error.message) &&
+    error.message.includes(dir);
+
+  test("a relative write and a child started without cwd land in the call's directory, not in the checkout", () => {
+    const names = ["relative-write.txt", "child-write.txt"];
+    scratch(names, (dir) => {
+      const answer = inThread({ kind: "write", versionRoot: REPO, cwd: dir, argv: names, env: {} });
+
+      assert.equal(answer.code, 0, answer.out);
+      for (const name of names) {
+        assert.ok(fs.existsSync(path.join(dir, name)), `${name} is not in the call's directory`);
+        assert.ok(!fs.existsSync(path.join(checkout, name)), `${name} landed in the checkout`);
+      }
+      assert.equal(process.cwd(), checkout, "the test process kept another directory");
+    });
+  });
+
+  test("the directory of the test process is back after a normal answer", () => {
+    scratch([], (dir) => {
+      inThread({ kind: "probe", versionRoot: REPO, cwd: dir, argv: [], env: {} });
+
+      assert.equal(process.cwd(), checkout);
+    });
+  });
+
+  test("the directory of the test process is back after an error, and the writes before it are in the call's directory", () => {
+    const names = ["failed-write.txt", "failed-child.txt"];
+    scratch(names, (dir) => {
+      const answer = inThread({
+        kind: "write-then-fail",
+        versionRoot: REPO,
+        cwd: dir,
+        argv: names,
+        env: {},
+      });
+
+      assert.equal(answer.code, 1, answer.out);
+      assert.match(answer.stderr, /the call fails after its writes/);
+      for (const name of names) {
+        assert.ok(fs.existsSync(path.join(dir, name)), `${name} is not in the call's directory`);
+        assert.ok(!fs.existsSync(path.join(checkout, name)), `${name} landed in the checkout`);
+      }
+      assert.equal(process.cwd(), checkout, "the test process kept another directory");
+    });
+  });
+
+  test("a call whose directory does not exist fails clearly, and the test process keeps its directory", () => {
+    scratch([], (dir) => {
+      const missing = path.join(dir, "missing");
+
+      assert.throws(
+        () => inThread({ kind: "probe", versionRoot: REPO, cwd: missing, argv: [], env: {} }),
+        (error: unknown) => clearFailure(error, missing),
+      );
+      assert.equal(process.cwd(), checkout);
+    });
+  });
+
+  test("a call whose directory was removed fails clearly, and the test process keeps its directory", () => {
+    scratch([], (dir) => {
+      const removed = path.join(dir, "removed");
+      fs.mkdirSync(removed);
+      fs.rmdirSync(removed);
+
+      assert.throws(
+        () => inThread({ kind: "probe", versionRoot: REPO, cwd: removed, argv: [], env: {} }),
+        (error: unknown) => clearFailure(error, removed),
+      );
+      assert.equal(process.cwd(), checkout);
+    });
+  });
 });

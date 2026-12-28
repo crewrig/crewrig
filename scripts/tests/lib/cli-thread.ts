@@ -3,9 +3,11 @@
 // The worker (cli-thread-worker.ts) gives each call the environment, the working directory, the arguments and the glue of
 // the child the call replaces, and captures what the child would write.
 //
-// The cases that stay in a child process are chosen by their caller, and the reasons are the limits of a worker: os.homedir()
-// reads the real home, process.umask() cannot be set, the working directory cannot be changed, and the process.env of a worker
-// is case-sensitive on Windows. Another version root, a module root, a case with its own environment, a hang limit, a successful
+// The working directory of a call is the call's: the test process enters `cwd` before the call is posted and leaves it after the
+// answer or the error, so a relative path and a child started without `cwd` act in the call's directory. The worker cannot change
+// its directory itself (process.chdir is refused there). The cases that stay in a child process are chosen by their caller, and
+// the reasons are the limits of a worker: os.homedir() reads the real home, process.umask() cannot be set, and the process.env of
+// a worker is case-sensitive on Windows. Another version root, a module root, a case with its own environment, a hang limit, a successful
 // `init`, and a case marked `spawned` therefore keep their process. A call that does not answer within its limit prints which
 // call hung and kills the test process with SIGKILL: a worker blocked in a child process cannot be ended from here.
 
@@ -19,7 +21,8 @@ import {
 
 /**
  * What a call runs: an author module (`check`, `evals`, `promote`), `init`, or a family (`argv` is the whole command line).
- * The last three are the seams of crewrig-cli-thread.test.ts: what a call left in the environment, and a call that never answers.
+ * The last five are the seams of crewrig-cli-thread.test.ts: what a call left in the environment, a call that never answers,
+ * and a call that writes relatively and through a child started without `cwd`, with or without a failure after the writes.
  */
 export type ThreadKind =
   | "check"
@@ -29,7 +32,9 @@ export type ThreadKind =
   | "family"
   | "probe"
   | "hang-child"
-  | "hang-thread";
+  | "hang-thread"
+  | "write"
+  | "write-then-fail";
 
 export interface ThreadCall {
   readonly kind: ThreadKind;
@@ -90,23 +95,45 @@ function definedOnly(env: ThreadCall["env"]): Record<string, string> {
 export function inThread(call: ThreadCall): ThreadOutcome {
   const thread = warm ?? (warm = start());
   const limit = call.limitMs ?? DEFAULT_LIMIT_MS;
-  Atomics.store(thread.flag, 0, 0);
-  thread.port.postMessage({ ...call, env: definedOnly(call.env) });
-  if (Atomics.wait(thread.flag, 0, 0, limit) === "timed-out") {
-    fs.writeSync(
-      2,
-      `crewrig thread: the ${call.kind} call ${JSON.stringify(call.argv)} did not answer within ${limit} ms; the test process is killed\n`,
-    );
-    process.kill(process.pid, "SIGKILL");
+  const previous = process.cwd();
+  enter(call);
+  try {
+    Atomics.store(thread.flag, 0, 0);
+    thread.port.postMessage({ ...call, env: definedOnly(call.env) });
+    if (Atomics.wait(thread.flag, 0, 0, limit) === "timed-out") {
+      fs.writeSync(
+        2,
+        `crewrig thread: the ${call.kind} call ${JSON.stringify(call.argv)} did not answer within ${limit} ms; the test process is killed\n`,
+      );
+      process.kill(process.pid, "SIGKILL");
+    }
+    const reply = receiveMessageOnPort(thread.port)?.message as
+      | { code: number; stdout: string; stderr: string }
+      | undefined;
+    if (reply === undefined) throw new Error(`crewrig thread: no answer to the ${call.kind} call`);
+    return {
+      code: reply.code,
+      stdout: reply.stdout,
+      stderr: reply.stderr,
+      out: `${reply.stdout}${reply.stderr}`,
+    };
+  } finally {
+    process.chdir(previous);
   }
-  const reply = receiveMessageOnPort(thread.port)?.message as
-    | { code: number; stdout: string; stderr: string }
-    | undefined;
-  if (reply === undefined) throw new Error(`crewrig thread: no answer to the ${call.kind} call`);
-  return {
-    code: reply.code,
-    stdout: reply.stdout,
-    stderr: reply.stderr,
-    out: `${reply.stdout}${reply.stderr}`,
-  };
+}
+
+/**
+ * Makes `call.cwd` the working directory of this process for the call. The worker cannot change it (process.chdir is refused in
+ * a worker), so a relative path and a child started without `cwd` act in the directory of this process, which the call takes.
+ * A directory that does not exist, or was removed, is refused here, before the call is posted, with its name.
+ */
+function enter(call: ThreadCall): void {
+  try {
+    process.chdir(call.cwd);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    throw new Error(
+      `crewrig thread: the working directory of the ${call.kind} call cannot be entered: ${call.cwd} (${reason})`,
+    );
+  }
 }
