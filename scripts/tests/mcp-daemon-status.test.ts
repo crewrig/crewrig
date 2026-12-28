@@ -13,6 +13,7 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { after, before, describe, test } from "node:test";
+import { pathToFileURL } from "node:url";
 
 import { type FakeMcp, makeRig, type Rig, startFakeMcp, plantToken } from "./lib/mcp-daemon-rig.ts";
 import { cleanupAll, REPO, SKIP_POSIX } from "./lib/worktree-fixtures.ts";
@@ -22,6 +23,15 @@ const ENTRY = path.join(REPO, "scripts", "status-mcp-server.ts");
 /** A bearer of the launcher's shape (32 or more characters of [A-Za-z0-9_-]). */
 const TOKEN = "crewrig-status-test-bearer-0123456789abcdef";
 const OWNED = { MEMPALACE_MCP_EXPECTED_PID: "1234", MEMPALACE_MCP_LISTENER_PID: "1234" };
+/**
+ * The skip-clock preload for the palace call's 10 s limit (CALL_LIMIT_MS, a setTimeout of exactly 10000 ms): it fires
+ * after 500 ms on a moved clock. The 3 s and 2 s limits of healthz, tools/list and the chroma count are not named, so
+ * they stay real.
+ */
+const SKIP_CALL_LIMIT: readonly string[] = [
+  "--import",
+  `${pathToFileURL(path.join(REPO, "scripts", "tests", "lib", "skip-clock.ts")).href}?ms=10000`,
+];
 
 const GEMINI_STDIO = {
   mcpServers: {
@@ -44,11 +54,12 @@ const geminiHttp = (port: number): unknown => ({
 function runStatus(
   rig: Rig,
   owner: Record<string, string>,
+  nodeArgs: readonly string[] = [],
 ): Promise<{ status: number | null; out: string }> {
   return new Promise((resolve) => {
     const child = spawn(
       process.execPath,
-      ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", ENTRY],
+      ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", ...nodeArgs, ENTRY],
       {
         cwd: rig.home,
         env: { ...rig.env, MEMPALACE_MCP_HOST: "127.0.0.1", ...owner },
@@ -175,7 +186,7 @@ describe(
     });
 
     test("the state is not HEALTHY and the exit is 1 when tools/call never answers (spec 0252 R15)", async () => {
-      const r = await runStatus(rig, OWNED);
+      const r = await runStatus(rig, OWNED, SKIP_CALL_LIMIT);
       assert.doesNotMatch(r.out, /state:\s+HEALTHY/, r.out);
       assert.equal(r.status, 1, r.out);
       assert.ok(!r.out.includes(TOKEN), "the token is printed");
@@ -185,10 +196,40 @@ describe(
       const file = path.join(rig.home, ".gemini", "settings.json");
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(file, JSON.stringify(GEMINI_STDIO, null, 2));
-      const r = await runStatus(rig, OWNED);
+      const r = await runStatus(rig, OWNED, SKIP_CALL_LIMIT);
       assert.match(r.out, /calls:\s+\*\*\* NO ANSWER within 10 s \*\*\*/, r.out);
       assert.ok(r.out.includes("LOCKED OUT"), r.out);
       assert.equal(r.status, 1, r.out);
+    });
+  },
+);
+
+describe(
+  "mcp-daemon status: a control, the palace call answered while the call limit is skipped",
+  { skip: SKIP_POSIX },
+  () => {
+    let rig: Rig;
+    let fake: FakeMcp;
+
+    before(async () => {
+      rig = await makeRig();
+      rig.assertIsolated();
+      fake = await startFakeMcp(rig.port, 401, { token: TOKEN });
+      rig.installLauncher();
+      plantToken(rig.home, TOKEN);
+    });
+    after(async () => {
+      await fake.close();
+      rig.cleanup();
+      cleanupAll();
+    });
+
+    test("a palace that answers is ANSWERED, not NO ANSWER, with the 10 s call limit skipped (the skip only shortens the wait)", async () => {
+      const r = await runStatus(rig, OWNED, SKIP_CALL_LIMIT);
+      assert.equal(r.status, 0, r.out);
+      assert.match(r.out, /state:\s+HEALTHY/, r.out);
+      assert.match(r.out, /calls:\s+ANSWERED in \d+ ms/, r.out);
+      assert.doesNotMatch(r.out, /NO ANSWER/, r.out);
     });
   },
 );

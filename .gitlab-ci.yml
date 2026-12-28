@@ -3854,6 +3854,7 @@ chroma-mcp:
         - "scripts/tests/lib/chroma-stand-in.ts"
         - "scripts/tests/lib/print-setup-declarations.ts"
         - "scripts/tests/lib/production-ports.ts"
+        - "scripts/tests/lib/skip-clock.ts"
         - "scripts/tests/lib/worktree-fixtures.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 

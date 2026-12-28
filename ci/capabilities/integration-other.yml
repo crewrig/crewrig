@@ -148,6 +148,7 @@ capabilities:
       - "scripts/tests/lib/chroma-stand-in.ts" # gap
       - "scripts/tests/lib/print-setup-declarations.ts" # gap
       - "scripts/tests/lib/production-ports.ts" # gap
+      - "scripts/tests/lib/skip-clock.ts" # gap
       - "scripts/tests/lib/worktree-fixtures.ts" # gap
     portability: portable
     changeset-gated: true
