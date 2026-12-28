@@ -56,7 +56,7 @@ jobs:
       # Spec 0287 R28 (issue #2475): read by the gate of ci-job. True whenever the job runs for a reason other than the path selection.
       GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with:
           id: windows-service-task
@@ -78,7 +78,7 @@ jobs:
       # Spec 0287 R28 (issue #2475): see windows-service-task.
       GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with:
           id: windows-history-import
@@ -97,7 +97,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 21
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with:
           mode: setup
@@ -202,7 +202,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 17
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with:
           mode: setup
@@ -254,7 +254,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 24
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with:
           mode: setup
@@ -299,7 +299,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 18
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with:
           mode: setup
@@ -382,7 +382,7 @@ jobs:
       # Spec 0287 R28, R36 (issue #2475): see windows-service-task.
       GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with:
           id: windows-crewrig-launcher
@@ -404,7 +404,7 @@ jobs:
       # Spec 0287 R28, R36 (issue #2475): see windows-service-task.
       GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with:
           id: windows-crewrig-launcher-b
@@ -425,7 +425,7 @@ jobs:
       # Spec 0287 R28, R36 (issue #2475): see windows-service-task.
       GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with:
           id: windows-crewrig-launcher-c
@@ -448,7 +448,7 @@ jobs:
       # Spec 0287 R28, R36 (issue #2475): see windows-service-task.
       GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with:
           id: windows-crewrig-author
@@ -471,7 +471,7 @@ jobs:
       # Spec 0287 R28, R36 (issue #2475): see windows-service-task.
       GATE_FORCE: ${{ github.event_name == 'pull_request' && (inputs.tier != 'ready' || inputs.selected == '' || inputs.selected == 'all') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with:
           id: windows-crewrig-extension

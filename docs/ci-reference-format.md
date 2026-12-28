@@ -1129,7 +1129,7 @@ before `task ci:<id>`. The list MUST equal the packages implied by the capabilit
 `tesseract` to `tesseract-ocr`); `scripts/check-ci-parity.ts` fails a `ci-job` job whose `apt` differs.
 
 The `python` input is a `x.y` version (anchored `^[0-9]+\.[0-9]+$`, validated through `env`) provisioned
-with `actions/setup-python@v5`. It MUST equal the version of the capability's secondary `runtime` entry
+with `actions/setup-python`. It MUST equal the version of the capability's secondary `runtime` entry
 `python@<version>`; `scripts/check-ci-parity.ts` fails a mismatch in either direction. The GitLab side only
 installs the Debian `python3` of the node image (3.11 on node:24, bookworm) for a secondary python runtime
 (`secondaryRuntimeInstallLines`) and the generator fails for any other secondary `python@<version>`, so a
@@ -1152,7 +1152,7 @@ Template (the defaults carry the common case; set an input only when it differs,
   <capability-id>:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with:
           id: <capability-id>
@@ -1190,7 +1190,7 @@ rules. A `mode: run` step outside a grouped job fails the harness.
   <group-key>:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with:
           mode: setup

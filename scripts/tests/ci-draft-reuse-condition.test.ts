@@ -691,7 +691,11 @@ function assertStepWiring(doc: { jobs: Record<string, Obj> }): void {
   );
   // The checkout does not persist the job token, so the steps before the lookup hold no credential in .git/config.
   const checkout = steps[0] as Obj;
-  assert.equal(checkout["uses"], "actions/checkout@v4", "the first step is the checkout");
+  assert.equal(
+    checkout["uses"],
+    "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+    "the first step is the checkout",
+  );
   assert.deepEqual(
     checkout["with"],
     { "fetch-depth": 2, "persist-credentials": false },

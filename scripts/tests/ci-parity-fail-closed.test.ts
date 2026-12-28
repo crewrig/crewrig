@@ -182,7 +182,7 @@ test("C1: cache key inputs diverge from the reference cache.files", () => {
     assert.equal(w["cache"], true, "precondition: the mempalace job keys its cache through ci-job");
     delete w["cache"];
     steps(doc, "mempalace").push({
-      uses: "actions/cache@v4",
+      uses: "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
       with: { path: ".ci-cache", key: "${{ hashFiles('zz/cache-key-drift.txt') }}" },
     });
   });

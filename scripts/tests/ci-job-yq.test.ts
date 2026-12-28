@@ -156,10 +156,13 @@ test("the python step validates an anchored x.y version and setup-python receive
   assert.ok(run.includes("=~ ^[0-9]+\\.[0-9]+$"), "anchored x.y check");
   assert.match(
     action,
-    /if: \(inputs\.mode == 'setup' \|\| \(inputs\.mode == 'full' && steps\.decide\.outputs\.run == 'true'\)\) && inputs\.python != ''\n {6}uses: actions\/setup-python@v5\n {6}with:\n {8}python-version: \$\{\{ inputs\.python \}\}/,
+    /if: \(inputs\.mode == 'setup' \|\| \(inputs\.mode == 'full' && steps\.decide\.outputs\.run == 'true'\)\) && inputs\.python != ''\n {6}uses: actions\/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7\.1\.0\n {6}with:\n {8}python-version: \$\{\{ inputs\.python \}\}/,
   );
   // The validation step precedes setup-python.
-  assert.ok(action.indexOf("PYTHON_VERSION") < action.indexOf("actions/setup-python@v5"));
+  assert.ok(
+    action.indexOf("PYTHON_VERSION") <
+      action.indexOf("actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0"),
+  );
 });
 
 test("no run: body of the action interpolates an input expression", () => {

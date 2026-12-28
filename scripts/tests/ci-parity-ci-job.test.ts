@@ -39,7 +39,7 @@ const DORNY =
 // Spec 0287 R28: figure-labels carries its selection predicate (one member) between its key and runs-on.
 const FIGURE_IF =
   "    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',figure-labels,') }}\n";
-const CHECKOUT = `  figure-labels:\n${FIGURE_IF}    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n`;
+const CHECKOUT = `  figure-labels:\n${FIGURE_IF}    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n`;
 /** The dorny filter left build.yml (spec 0283 R9): re-create the one figure-labels carried, from the reference. */
 function addFilter(root: string): void {
   const globs = refPaths("figure-labels", "pull-request")
@@ -350,8 +350,8 @@ const linuxIfOf = (k: string): string => (DELTA_CALLERS.includes(k) ? LINUX_PLAI
 // Spec 0287 R34: the callers whose needs name push-dedupe.
 const DEDUPE_READERS = ["gate", "windows", ...AGGREGATE];
 const AGGREGATE_STEP_ORDER = [
-  "actions/checkout@v4",
-  "actions/setup-node@v4",
+  "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1",
+  "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
   "npm ci --omit=dev --workspaces=false",
   "scripts/ci-result.ts",
 ];
@@ -880,7 +880,7 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
     asMap(sg["jobs"])["frontmatter"] = {
       "runs-on": "ubuntu-latest",
       steps: [
-        { uses: "actions/checkout@v4" },
+        { uses: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" },
         { uses: "./.github/actions/ci-job", with: { id: "frontmatter", yq: "4.54.1" } },
       ],
     };

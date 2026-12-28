@@ -51,13 +51,14 @@ jobs:
       asset: ${{ steps.build.outputs.asset }}
       sha256: ${{ steps.build.outputs.sha256 }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          package-manager-cache: false
 
       - name: Floor guard accepts Node.js 24
         run: node scripts/lib/node-floor-guard.js
@@ -85,7 +86,7 @@ jobs:
           --workflow-path .github/workflows/release-framework-stable.yml
 
       - name: Keep the archive, the notes and the digest for the publish job
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: framework-release
           path: release-out
@@ -111,19 +112,20 @@ jobs:
     steps:
       # No npm install and no build-components here: this job runs only the guard and the publisher, which use
       # Node.js built-ins, so no dependency runs where the write permission or the secret is available.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
+          package-manager-cache: false
 
       - name: Floor guard accepts Node.js 24
         run: node scripts/lib/node-floor-guard.js
 
       - name: Download the archive
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: framework-release
           path: release-out
@@ -149,13 +151,13 @@ jobs:
           --commit "$COMMIT" --releases-json releases.json
 
       - name: Attest the archive
-        uses: actions/attest-build-provenance@96278af6caaf10aea03fd8d33a09a777ca52d62f # v3.2.0
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
         with:
           subject-path: release-out/crewrig-*.tgz
 
       - name: Mint the GitHub App token
         id: app
-        uses: actions/create-github-app-token@fee1f7d63c2ff003460e3d139729b119787bc349 # v2.2.2
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
         with:
           app-id: ${{ secrets.FRAMEWORK_RELEASE_APP_ID }}
           private-key: ${{ secrets.FRAMEWORK_RELEASE_APP_KEY }}

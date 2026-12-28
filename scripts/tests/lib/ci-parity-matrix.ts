@@ -120,7 +120,10 @@ function buildYml(doc: YMap): void {
   bare["steps"] = list(bare["steps"]).flatMap((s) =>
     String(map(s)["uses"] ?? "").endsWith("/ci-job")
       ? [
-          { uses: "actions/setup-node@v4", with: { "node-version": 24 } },
+          {
+            uses: "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+            with: { "node-version": 24 },
+          },
           { uses: "./.github/actions/setup-task" },
           { run: "task ci:lint-specs-selftest" },
         ]
@@ -202,7 +205,10 @@ function hostWorkflow(wf: string, id: string, paths: readonly string[]): void {
       [id]: {
         "runs-on": "ubuntu-latest",
         steps: [
-          { uses: "actions/setup-node@v4", with: { "node-version": 22 } },
+          {
+            uses: "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+            with: { "node-version": 22 },
+          },
           { run: "npm audit --audit-level=critical" },
         ],
       },

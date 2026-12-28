@@ -85,13 +85,22 @@ function inlineChroma(fx: string): void {
       `--key-files "${files.join(",")}" --key-env "" -- ${declared}`;
     job["steps"] = [
       ...kept,
-      { uses: "actions/setup-python@v5", with: { "python-version": "3.12" } },
-      { uses: "actions/setup-node@v4", with: { "node-version": 24 } },
+      {
+        uses: "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
+        with: { "python-version": "3.12" },
+      },
+      {
+        uses: "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+        with: { "node-version": 24 },
+      },
       {
         name: "Install yq",
         run: "sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.54.1/yq_linux_amd64",
       },
-      { uses: "actions/cache@v4", with: { path: ".ci-cache", key } },
+      {
+        uses: "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+        with: { path: ".ci-cache", key },
+      },
       { name: "Test Chroma", run: guard },
     ];
   });

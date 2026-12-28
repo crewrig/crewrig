@@ -17,7 +17,7 @@ import { makeFixture, runCheck } from "./lib/ci-parity-fixture.ts";
 import { load } from "js-yaml";
 
 const GOVERNANCE = ".github/workflows/_ci-governance.yml";
-const CHECKOUT = "      - uses: actions/checkout@v4\n";
+const CHECKOUT = "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1\n";
 const CANCEL = "      - uses: ./.github/actions/cancel-on-failure\n        if: failure()\n";
 const NONE = { id: "check-setup-file-size", install: "none" };
 const OMIT = { id: "check-taskfile-tree", install: "" };
@@ -179,7 +179,7 @@ describe("grouped job: environment is step-scoped (R33 c)", () => {
   });
   it("rejects env on the checkout step", () => {
     rejected(
-      group({ checkout: `      - uses: actions/checkout@v4\n${stepEnv}` }),
+      group({ checkout: `${CHECKOUT}${stepEnv}` }),
       /but step 'checkout' sets env.*\(R33 c\)/,
     );
   });
