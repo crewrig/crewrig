@@ -3,7 +3,7 @@ capabilities:
 
   # Spec 0320 (ticket #2237): the five author suites (check, evals, promote, format and dispatch) and the usage price organization
   # suite (R14, `scripts/tests/crewrig-usage-price-org.test.ts`) on Windows, moved out of `windows-crewrig-launcher` so that the
-  # launcher job keeps its own suites. Three launcher suites (catalog, MemPalace runtime, organization hook commands) run here
+  # launcher job keeps its own suites. Three launcher suites (catalog, hook runner verdicts, organization hook commands) run here
   # to balance the four Windows tasks (issue #2641). A copy of that capability's shape; the Linux legs are `crewrig-launcher-ts` (the author
   # suites) and `crewrig-launcher-ts-b` (the usage price suite). The `paths:` are the closure of the suites, not only the author modules: the imports reach
   # most of `scripts/lib/`, and the promote closure proof (spec 0320 R18) archives every entry of
