@@ -5,6 +5,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 import type { Cli, GoldenCase } from "./setup-golden-types.ts";
 import type { FzfRecord } from "./setup-stubs.ts";
@@ -76,6 +77,17 @@ export const DEFAULT_TOOLS: readonly string[] = ["jq", "git"];
 
 /** The entry name of a setup: `setup-claude-interactive`. */
 export const entryOf = (cli: Cli): string => `setup-${cli}-interactive`;
+
+/**
+ * The `node` options that load the skip-clock preload for the delay `ms` (scripts/tests/lib/skip-clock.ts): the
+ * setup's own wait of that length passes on a moved clock. The typeless-package warning the preload's own file
+ * raises is silenced here, as the launcher's preload silences it, so the stored stderr does not carry it.
+ */
+export const skipClockArgs = (ms: number): readonly string[] => [
+  "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+  "--import",
+  `${pathToFileURL(path.join(import.meta.dirname, "skip-clock.ts")).href}?ms=${ms}`,
+];
 
 /** First executable regular file named `name` on the real PATH, or undefined. */
 function realTool(name: string): string | undefined {
@@ -162,6 +174,7 @@ function runOnce(
     const res = sb.run(entryOf(c.cli), [...(c.args ?? []), ...extra], {
       leg,
       ...(c.stdin === undefined ? {} : { stdin: c.stdin }),
+      ...(c.skipClockMs === undefined ? {} : { nodeArgs: skipClockArgs(c.skipClockMs) }),
       // The TypeScript service layer runs `/usr/bin/systemctl` (not the PATH stub) unless this test seam names
       // the stub directory: a runner with a real systemd would otherwise be driven for real.
       env: { ...inSandbox(c.env, sb.repo), CREWRIG_TEST_SERVICE_BIN_DIR: sb.bin },

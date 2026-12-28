@@ -9,6 +9,8 @@ import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
+import { HEALTH_STEP_MS } from "../lib/service/install.ts";
+import { casesFor } from "./lib/setup-golden-all.ts";
 import {
   FIXTURES_DIR,
   assertRegenWritesNothing,
@@ -22,6 +24,7 @@ import {
   writeGolden,
 } from "./lib/setup-golden-regen.ts";
 import { snapshot } from "./lib/setup-golden-tree.ts";
+import { CLIS } from "./lib/setup-golden-types.ts";
 import type { GoldenCase } from "./lib/setup-golden-types.ts";
 import { createSetupSandbox } from "./lib/setup-sandbox.ts";
 
@@ -238,4 +241,37 @@ test("assertRegenWritesNothing: a drifted capture throws naming the case and the
   });
   assert.deepEqual(fs.readdirSync(scratch), []);
   assert.deepEqual(filesUnder(base), stored);
+});
+
+test("skip-clock opt-in: exactly the four ensure-http-rc1 cases, each skipping the install's readiness step", () => {
+  const opted = CLIS.flatMap((cli) =>
+    casesFor(cli)
+      .filter((c) => c.skipClockMs !== undefined)
+      .map((c) => ({ id: `${c.cli}/${c.id}`, ms: c.skipClockMs })),
+  );
+  assert.deepEqual(
+    opted.map((o) => o.id).sort(),
+    CLIS.map((cli) => `${cli}/ensure-http-rc1`).sort(),
+  );
+  for (const o of opted) assert.equal(o.ms, HEALTH_STEP_MS, o.id);
+});
+
+test("skip-clock opt-in: runCase loads the preload for a case that asks, and for no other", () => {
+  // The fake ts entry prints the node options it was started with; `normalize` keeps the preload URL as it is.
+  const entry = (sb: { repo: string }): void =>
+    fs.writeFileSync(
+      path.join(sb.repo, "scripts/setup-claude-interactive.ts"),
+      "process.stdout.write(JSON.stringify(process.execArgv));\n",
+    );
+  const argvOf = (c: GoldenCase): string[] =>
+    JSON.parse(runCase({ ...c, seed: entry }, "ts").stdout) as string[];
+  const skip = argvOf({ ...fakeCase, id: "skip", skipClockMs: 300 });
+  const plain = argvOf({ ...fakeCase, id: "plain" });
+  const url = skip[skip.indexOf("--import") + 1] ?? "";
+  assert.ok(url.endsWith("/scripts/tests/lib/skip-clock.ts?ms=300"), url);
+  assert.equal(plain.includes("--import"), false, plain.join(" "));
+  assert.throws(
+    () => runCase({ ...fakeCase, skipClockMs: 300 }, "shell"),
+    /nodeArgs need the ts leg/,
+  );
 });

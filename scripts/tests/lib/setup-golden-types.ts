@@ -38,6 +38,12 @@ export interface GoldenCase {
    * only, besides the always-on ones; a tag a cell did not list is never applied to it.
    */
   readonly deviations?: readonly string[];
+  /**
+   * The setup's own `setTimeout` delay of this many ms is waited out on a moved clock (skip-clock.ts): the ts leg runs
+   * with `--import skip-clock.ts?ms=<this>`, in compare and regeneration alike. Opted in by the four `ensure-http-rc1`
+   * cells only, whose readiness loop of the daemon install waits out its 300 ms step for 15 s.
+   */
+  readonly skipClockMs?: number;
   /** Set when the cell is the shell baseline only: the reason (a deviation letter of requirement 44 of spec 0256). */
   readonly shellOnly?: string;
 }
