@@ -1,6 +1,6 @@
 ---
 name: github-actions
-description: "Writes, reviews, hardens and debugs GitHub Actions workflows and composite actions, with scripts that check permissions, pinned actions, pull_request_target checkouts and expression injection. Use when asked to set up CI with no platform named, to migrate a pipeline to GitHub Actions or to replace tag-pinned actions, when working on a file under .github/workflows or an action.yml, when a workflow needs a GITHUB_TOKEN permissions block, OIDC instead of long-lived cloud keys, caching, a reusable workflow or a composite action, when a pull request changes CI, or when a CI run failed or is red, flaky or queued. Trigger terms: workflow, GitHub Actions, CI pipeline, pull_request_target, failing pipeline, red pipeline, failed run, gh run view. Not for GitLab CI pipelines (gitlab-ci), security review of application code (security) or pull request descriptions (pr-logbook)."
+description: "Writes, reviews, hardens and debugs GitHub Actions workflows and composite actions, with scripts that check permissions, pinned actions, pull_request_target checkouts and expression injection. Use when asked to set up CI with no platform named, to migrate a pipeline to GitHub Actions or to replace tag-pinned actions, when working on a file under .github/workflows or an action.yml, when a workflow needs a GITHUB_TOKEN permissions block, OIDC instead of long-lived cloud keys, caching, a reusable workflow or a composite action, when a pull request changes CI, or when a CI run failed or is red, flaky, queued or slow. Trigger terms: workflow, GitHub Actions, CI pipeline, pull_request_target, failing pipeline, red pipeline, slow pipeline, failed run, gh run view. Not for GitLab CI pipelines (gitlab-ci), security review of application code (security) or pull request descriptions (pr-logbook)."
 license: Apache-2.0
 compatibility: "Requires Node.js 24 (scripts run as node scripts/<name>.ts). actionlint and act are optional: the checks that need them are skipped, and reported as skipped, when they are missing."
 allowed-tools:
@@ -12,7 +12,7 @@ user-invocable: true
 metadata:
   provenance:
     package: "crewrig"
-    version: "1.6.1"
+    version: "1.7.0"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -36,6 +36,8 @@ Before you answer or edit anything, read `references/ci-failure-taxonomy.md`. It
 the four steps of the diagnosis, and says when you may edit. Before you add
 `continue-on-error`, widen permissions or skip a check, even when the user asks for it,
 also read `references/ci-fix-anti-patterns.md`.
+
+When the pipeline is slow rather than red, read `references/slow-pipelines.md` before you propose a speed-up.
 
 <!-- crewrig-repo-only:start -->
 In CrewRig and its forks, when the log of a `check-ci-parity` or `gitlab-ci-check` job

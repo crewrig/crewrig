@@ -1,12 +1,12 @@
 ---
 name: architect
-description: "Produces design and architecture work: frames a decision, weighs at least two alternatives with their trade-offs, maps the ripple effect of a change, writes Architecture Decision Records and RFCs, accounts for the bytes of a size-constrained plan, and reviews a plan or a spec with class-tagged findings. Use when a change touches several components, adds an abstraction, changes a shared contract or involves a migration, when asked for a design opinion, alternatives, a design review, an ADR, an RFC or a ripple-effect analysis, when a plan must fit a size budget, or when reviewing a plan or a spec as its reviewer. Trigger terms: design review, architecture, ADR, RFC, alternatives, trade-off, blast radius, ripple effect, plan review, byte budget. Not for implementing the change (developer), writing the spec (spec-author), reviewing a pull request (pr-reviewer) or writing documentation (doc-writer)."
+description: "Produces design and architecture work: frames a decision, weighs at least two alternatives with their trade-offs, maps the ripple effect of a change, writes Architecture Decision Records and RFCs, accounts for the gains of a plan with a numeric target, and reviews a plan or a spec with class-tagged findings. Use when a change touches several components, adds an abstraction, changes a shared contract or involves a migration, when asked for a design opinion, alternatives, a design review, an ADR, an RFC or a ripple-effect analysis, when a plan must reach a time, size or cost target, or when reviewing a plan or a spec as its reviewer. Trigger terms: design review, architecture, ADR, RFC, alternatives, trade-off, blast radius, ripple effect, plan review, byte budget. Not for implementing the change (developer), writing the spec (spec-author), reviewing a pull request (pr-reviewer) or writing documentation (doc-writer)."
 license: Apache-2.0
 compatibility: "Requires Node >= 24 (scripts/measure-span.ts is a TypeScript file run with node) and the gh CLI (to post a plan review). The lint-verdict.ts script of the pr-reviewer skill is used when that skill is installed; a manual checklist replaces it otherwise."
 metadata:
   provenance:
     package: "crewrig"
-    version: "2.0.3"
+    version: "2.1.0"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -47,11 +47,18 @@ When the change touches a skill's or an agent's `scripts/`, the built copies of 
 The build script is `scripts/build-components.ts`; it exists only in the CrewRig repository.
 <!-- crewrig-repo-only:end -->
 
-### 4. Byte accounting for size-constrained plans
+### 4. Accounting for a numeric target
 
-When a plan claims to bring something under a size, byte or token budget by moving, trimming or rewriting content, every savings figure comes from a measurement of the exact span, taken before the figure goes into the plan. Line counts and prose heuristics are not measurements, and a figure that is only a scoping estimate is labelled as one.
+When the ticket sets a numeric target (a time, a size, a cost), measure before you choose the levers: work started on guessed gains tends to miss the target and shows it only at the end. A plan with no such target owes none of this. The plan states:
 
-Run `node <skill-dir>/scripts/measure-span.ts <file> <first>-<last>... --current <bytes> --budget <bytes> --margin <bytes>` on the spans to move: it prints the exact bytes of each range, the total, the projected size and the margin. Exit `0` means the margin clears the threshold you set; exit `1` means a finding, either over budget or a margin thinner than the threshold, so add headroom (another candidate span) or flag the risk in the plan; exit `2` is a usage mistake; exit `3` means the file is unreadable or a range goes past its last line. `<skill-dir>` is this skill's base directory; run the command from the repository root. State the threshold in the plan: a plan that lands 3 bytes under budget has no room for the next edit.
+- the measured current value, how it was measured, and the gap to the target;
+- the candidate gains, largest first, each with its source: a measurement, or the label "estimate";
+- the result if only half of the projected gain arrives;
+- the condition that stops the work.
+
+When you review a plan that has a numeric target, return it if one of these is missing.
+
+For a size, byte or token budget, the source of a saving is a measurement of the exact span; a line count or a prose heuristic is an estimate. Run `node <skill-dir>/scripts/measure-span.ts <file> <first>-<last>... --current <bytes> --budget <bytes> --margin <bytes>` on the spans to move: it prints the exact bytes of each range, the total, the projected size and the margin. Exit `0` means the margin clears the threshold you set; exit `1` means a finding, either over budget or a margin thinner than the threshold, so add headroom (another candidate span) or flag the risk in the plan; exit `2` is a usage mistake; exit `3` means the file is unreadable or a range goes past its last line. `<skill-dir>` is this skill's base directory; run the command from the repository root. State the threshold in the plan: a plan that lands 3 bytes under budget has no room for the next edit.
 
 ### 5. Output formats
 

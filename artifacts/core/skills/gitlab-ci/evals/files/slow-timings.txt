@@ -1,0 +1,22 @@
+# Pipeline A, main (median of three). Processor: model X, 2.4 GHz
+# job	start	end	dependencies
+lint	00:00	01:20	needs: none
+build	00:00	03:00	needs: none
+unit (1)	00:00	09:00	needs: none
+unit (2)	00:00	08:55	needs: none
+unit (3)	00:00	08:50	needs: none
+e2e	03:00	11:30	needs: build
+package	11:30	12:30	needs: e2e
+
+# Steps of the e2e job
+# checkout 00:10, toolchain and dependencies 02:20, test cases 06:00 (48 independent cases of similar length)
+
+# Pipeline B, trial branch that only adds a compiler cache to the build job. Processor: model Y, 3.6 GHz
+# job	start	end	dependencies
+lint	00:00	00:54	needs: none
+build	00:00	02:00	needs: none
+unit (1)	00:00	06:02	needs: none
+unit (2)	00:00	05:58	needs: none
+unit (3)	00:00	05:55	needs: none
+e2e	02:00	07:42	needs: build
+package	07:42	08:22	needs: e2e

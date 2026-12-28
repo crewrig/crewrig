@@ -1,5 +1,5 @@
 // Builds ./repo, a throwaway local repository for the tester evals: no remote, no hook, no
-// signing, one commit. Usage: node make-repo.ts <bugfix|tool|paginate|duration>   (Node.js 24, no import)
+// signing, one commit. Usage: node make-repo.ts <bugfix|tool|paginate|duration|slowsuite>   (Node.js 24, no import)
 
 void (() => {
   const fs = process.getBuiltinModule("node:fs");
@@ -53,10 +53,60 @@ void (() => {
         'export function parseDuration(text) {\n  if (text === "") throw new RangeError("empty duration");\n' +
         "  let total = 0;\n  for (const [, n, unit] of text.matchAll(/(\\d+)([hms])/g)) total += Number(n) * UNITS[unit];\n  return total;\n}\n",
     },
+    slowsuite: {
+      "package.json":
+        JSON.stringify(
+          {
+            name: "widgets",
+            type: "module",
+            private: true,
+            scripts: {
+              test: "npm run test:unit && npm run test:all",
+              "test:unit": "node --test test/unit/debounce.test.js",
+              "test:all": "node --test",
+            },
+          },
+          null,
+          2,
+        ) + "\n",
+      "src/debounce.js": `export function debounce(fn, ms) {
+  let timer;
+  return function debounced(...args) {
+    clearTimeout(timer);
+    timer = setTimeout(() => fn.apply(this, args), ms);
+  };
+}
+`,
+      "test/unit/debounce.test.js": `${header}import { debounce } from "../../src/debounce.js";
+
+const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+test("runs the function once, after the last call of a burst", async () => {
+  const calls = [];
+  const debounced = debounce((value) => calls.push(value), 3000);
+  debounced("a");
+  debounced("b");
+  assert.deepEqual(calls, []);
+  await wait(3100);
+  assert.deepEqual(calls, ["b"]);
+});
+
+test("passes the arguments of the last call", async () => {
+  const calls = [];
+  const debounced = debounce((...args) => calls.push(args), 3000);
+  debounced(1, "x");
+  debounced(2, "y");
+  await wait(3100);
+  assert.deepEqual(calls, [[2, "y"]]);
+});
+`,
+    },
   };
   const set = files[scenario];
   if (set === undefined) {
-    process.stderr.write("make-repo: usage: node make-repo.ts <bugfix|tool|paginate|duration>\n");
+    process.stderr.write(
+      "make-repo: usage: node make-repo.ts <bugfix|tool|paginate|duration|slowsuite>\n",
+    );
     process.exit(2);
   }
 

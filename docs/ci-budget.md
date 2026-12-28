@@ -27,6 +27,16 @@ The architect measured the two ends on a scratch copy, before the three delta jo
 
 The four Linux callers need `[gate, pr-scope]`, so the end-time skew of `pr-scope` can lengthen the path to them (median 4 s, maximum 19 s in 15 of 24 runs); the model of the critical path does not see it. Lowering the `ready` budget to the delta is a later option, not part of this change.
 
+## Before a ticket that speeds up the CI
+
+Run the trial of the durations refresh first. It takes about two minutes and writes nothing:
+
+```sh
+GH_TOKEN="$(gh auth token)" task ci:ci-durations-refresh -- --check-only
+```
+
+It shows whether the refresh can measure every job, which jobs have already drifted from `ci/ci-durations.json`, and which have too few samples. The figure of a job comes from its newest 20 green samples, so a speed-up shows in full in the budget check only after 20 green runs of that job. Plan for that delay: until then the final figures are projections.
+
 ## Weekly SLO report
 
 The `ci-durations-refresh` workflow writes the measured SLOs to its job summary, every Monday and on each manual dispatch (spec 0147 R48). The step runs whatever the result of the refresh step. It reads the `build.yml` runs of the last 7 days; to read another window, run it locally with a token:
