@@ -1,6 +1,6 @@
 // setup-golden-harness.test.ts — unit tests of the setup golden harness (spec 0256 requirement 7):
-// placeholders, the before/after tree, modes, `.golden` names, the regen directory and the
-// failure message. A tiny fake setup stands in for the real one, written into the TEMPORARY
+// placeholders, the before/after tree, modes, `.golden` names, the regen directory, the regeneration
+// check and the failure message. A tiny fake setup stands in for the real one, written into the TEMPORARY
 // sandbox by `seed`; no real setup runs here.
 
 import assert from "node:assert/strict";
@@ -9,8 +9,11 @@ import os from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
 
+import { HEALTH_STEP_MS } from "../lib/service/install.ts";
+import { casesFor } from "./lib/setup-golden-all.ts";
 import {
   FIXTURES_DIR,
+  assertRegenWritesNothing,
   checkGolden,
   goldenDir,
   normalize,
@@ -21,6 +24,7 @@ import {
   writeGolden,
 } from "./lib/setup-golden-regen.ts";
 import { snapshot } from "./lib/setup-golden-tree.ts";
+import { CLIS } from "./lib/setup-golden-types.ts";
 import type { GoldenCase } from "./lib/setup-golden-types.ts";
 import { createSetupSandbox } from "./lib/setup-sandbox.ts";
 
@@ -175,5 +179,99 @@ test("a failing comparison names the case and prints a readable diff", () => {
       assert.doesNotMatch(message, /stderr\.golden/);
       return true;
     },
+  );
+});
+
+/** Every file under `dir` with its text, keyed by the path relative to `dir`. */
+function filesUnder(dir: string): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const entry of fs.readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    files.set(path.relative(dir, file), fs.readFileSync(file, "utf8"));
+  }
+  return files;
+}
+
+/** Runs `body` with `dir` as the temporary directory of os.tmpdir(), whichever variable the platform reads. */
+function inTmpdir(dir: string, body: () => void): void {
+  const keys = ["TMPDIR", "TMP", "TEMP"] as const;
+  const saved = keys.map((key) => [key, process.env[key]] as const);
+  for (const key of keys) process.env[key] = dir;
+  try {
+    body();
+  } finally {
+    for (const [key, value] of saved) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
+test("assertRegenWritesNothing: a clean capture passes and leaves no temporary directory", () => {
+  const base = tmp();
+  const scratch = tmp();
+  const result = runCase(fakeCase, "shell");
+  writeGolden("claude", "fake-run", result, base);
+  inTmpdir(scratch, () => {
+    assert.doesNotThrow(() => assertRegenWritesNothing(fakeCase, result, "shell", base));
+  });
+  assert.deepEqual(fs.readdirSync(scratch), []);
+});
+
+test("assertRegenWritesNothing: a drifted capture throws naming the case and the file, and leaves the store unchanged", () => {
+  const base = tmp();
+  const scratch = tmp();
+  const result = runCase(fakeCase, "shell");
+  writeGolden("claude", "fake-run", result, base);
+  const stored = filesUnder(base);
+  const drifted = { ...result, stdout: "changed line\n" };
+  inTmpdir(scratch, () => {
+    assert.throws(
+      () => assertRegenWritesNothing(fakeCase, drifted, "ts", base),
+      (error: unknown) => {
+        const message = error instanceof Error ? error.message : "";
+        assert.match(
+          message,
+          /^a regeneration of claude\/fake-run \[ts\] would write stdout\.golden$/,
+        );
+        return true;
+      },
+    );
+  });
+  assert.deepEqual(fs.readdirSync(scratch), []);
+  assert.deepEqual(filesUnder(base), stored);
+});
+
+test("skip-clock opt-in: exactly the four ensure-http-rc1 cases, each skipping the install's readiness step", () => {
+  const opted = CLIS.flatMap((cli) =>
+    casesFor(cli)
+      .filter((c) => c.skipClockMs !== undefined)
+      .map((c) => ({ id: `${c.cli}/${c.id}`, ms: c.skipClockMs })),
+  );
+  assert.deepEqual(
+    opted.map((o) => o.id).sort(),
+    CLIS.map((cli) => `${cli}/ensure-http-rc1`).sort(),
+  );
+  for (const o of opted) assert.equal(o.ms, HEALTH_STEP_MS, o.id);
+});
+
+test("skip-clock opt-in: runCase loads the preload for a case that asks, and for no other", () => {
+  // The fake ts entry prints the node options it was started with; `normalize` keeps the preload URL as it is.
+  const entry = (sb: { repo: string }): void =>
+    fs.writeFileSync(
+      path.join(sb.repo, "scripts/setup-claude-interactive.ts"),
+      "process.stdout.write(JSON.stringify(process.execArgv));\n",
+    );
+  const argvOf = (c: GoldenCase): string[] =>
+    JSON.parse(runCase({ ...c, seed: entry }, "ts").stdout) as string[];
+  const skip = argvOf({ ...fakeCase, id: "skip", skipClockMs: 300 });
+  const plain = argvOf({ ...fakeCase, id: "plain" });
+  const url = skip[skip.indexOf("--import") + 1] ?? "";
+  assert.ok(url.endsWith("/scripts/tests/lib/skip-clock.ts?ms=300"), url);
+  assert.equal(plain.includes("--import"), false, plain.join(" "));
+  assert.throws(
+    () => runCase({ ...fakeCase, skipClockMs: 300 }, "shell"),
+    /nodeArgs need the ts leg/,
   );
 });

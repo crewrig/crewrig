@@ -234,7 +234,8 @@ jobs:
 
   # Spec 0321 (ticket #2156), step 9: the extension family suites with the full install (devDependencies, esbuild for the
   # bundle suite). Lane M4 successor of build-components-ts (spec 0287 R29, R30, R42): a successor holds no slot of its own.
-  # It is the last job of lane M4.
+  # It is the last job of lane M4. It also runs two launcher suites, crewrig-manifest-closure and
+  # crewrig-setup-install-record, moved from the two launcher jobs to balance the lanes (issue #2641).
   crewrig-extension-ts:
     needs: build-components-ts
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',crewrig-extension-ts,')) }}

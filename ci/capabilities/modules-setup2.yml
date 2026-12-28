@@ -33,6 +33,10 @@ capabilities:
       - "scripts/tests/setup-backup.test.ts"
       - "scripts/tests/setup-backup-failure.test.ts"
       - "scripts/tests/setup-catalogue.test.ts"
+      - "scripts/tests/setup-placeholder-cases.test.ts"
+      - "scripts/tests/setup-placeholder-tables.test.ts"
+      - "scripts/tests/setup-placeholder-warning.test.ts"
+      - "scripts/tests/crewrig-setup-placeholder.test.ts"
       - "scripts/tests/setup-chroma-install.test.ts"
       - "scripts/tests/setup-chroma-install-fallback.test.ts"
       - "scripts/tests/setup-chroma-install-win.test.ts"
@@ -374,6 +378,7 @@ capabilities:
       - "scripts/tests/setup-org-mcp-shape-steps.test.ts" # gap
       - "scripts/tests/setup-org-mcp-shape.test.ts" # gap
       - "scripts/tests/setup-org-mcp-two-root.test.ts" # gap
+      - "scripts/tests/setup-placeholder-fixtures.ts" # gap
       - "scripts/tests/setup-steps-agy-fixtures.ts" # gap
       - "scripts/tests/setup-steps-hooks-fixtures.ts" # gap
       - "scripts/tests/setup-steps-rules-fixtures.ts" # gap
@@ -404,6 +409,7 @@ capabilities:
       - "scripts/tests/lib/production-ports.ts" # gap
       - "scripts/tests/lib/service-bin-stub.ts" # gap
       - "scripts/tests/lib/shim-env.ts" # gap
+      - "scripts/tests/lib/skip-clock.ts" # gap
       - "scripts/tests/lib/tier-authored-security-rig.ts" # gap
       - "scripts/tests/lib/tools-rule-version.ts" # gap
       - "scripts/tests/lib/transcript-fixtures.ts" # gap

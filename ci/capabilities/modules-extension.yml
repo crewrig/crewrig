@@ -9,7 +9,7 @@ capabilities:
   # esbuild platform package resolved under `--ignore-scripts` is proven by the first prerelease run, not by this lane
   # (spec 0321 Risks). The `paths:` follow crewrig-launcher-ts: the install and archive rigs import the archive builder and the
   # setup modules, which span scripts/lib/, and the archive stages the manifest entries of the checkout. The extension trees
-  # and the two release workflows that stage them are listed on top.
+  # and the two release workflows that stage them are listed on top. The job also runs two launcher suites (issue #2641).
   - id: crewrig-extension-ts
     group: modules
     name: "Run the extension family suites: install, list, trees, end to end, input injection and the staging and bundle suite"
@@ -91,6 +91,8 @@ capabilities:
       - "scripts/usage-query.ts" # gap
       - "scripts/usage-task.ts" # gap
       - "scripts/worktree-claim.ts" # gap
+      - "scripts/tests/crewrig-manifest-closure.test.ts" # gap
+      - "scripts/tests/crewrig-setup-install-record.test.ts" # gap
     portability: portable
     select: {mode: shadow, reads: ["artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/claude-profiles/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/library/**", "config/**", "model-mappings/**", "hooks/**"]}
     requires:

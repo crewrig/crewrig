@@ -11,7 +11,8 @@
 // (the surfaces above plus `taskfiles/**/*.yml` and `Taskfile.yml`, where the Task CI contract
 // keeps the commands) names it, literally or through a `scripts/tests/<glob>` it matches, at
 // ANY occurrence of the line with no `#` before it. A line that is only a path-filter entry
-// (`- "scripts/tests/x.test.ts"`) selects when a job runs, not what it runs, and never wires.
+// (`- "scripts/tests/x.test.ts"`, with or without a trailing `# gap` comment) selects when a job runs, not what it runs,
+// and never wires, for a `.sh` test either.
 // Exit codes: 0 clean, 1 findings, 2 tests directory missing.
 // Finding-line format: the three FAILED blocks of the shell twin, on stderr.
 
@@ -97,10 +98,17 @@ function readSurfaces(repo: string): string[] {
   return texts;
 }
 
-/** First-occurrence rule: judge only the first `token` of each line. */
+/**
+ * A list item that is one path, optionally followed by a `#` comment (`- "scripts/tests/x.ts" # gap`): a path filter,
+ * which selects when a job runs and runs nothing. A comment after the path does not make it a command.
+ */
+const PATH_FILTER_LINE = /^\s*-\s*["']?[^\s"']+["']?\s*(?:#.*)?$/;
+
+/** First-occurrence rule: judge only the first `token` of each line; a path-filter line never wires. */
 function isWired(token: string, surfaces: string[]): boolean {
   for (const text of surfaces) {
     for (const line of text.split("\n")) {
+      if (PATH_FILTER_LINE.test(line)) continue;
       const at = line.indexOf(token);
       if (at < 0) continue;
       if (line.slice(0, at).includes("#")) continue;
@@ -112,7 +120,6 @@ function isWired(token: string, surfaces: string[]): boolean {
   return false;
 }
 
-const PATH_FILTER_LINE = /^\s*-\s*["']?[^\s"']+["']?\s*$/;
 const TESTS_GLOB = /scripts\/tests\/[^\s"'`]*\*[^\s"'`]*/g;
 
 /** Every executed `scripts/tests/...` glob and the literal-token check, over all occurrences. */

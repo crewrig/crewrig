@@ -460,6 +460,12 @@ tree, one shard per job: the `SHARDS` table of `scripts/tests/lib/golden-regen-s
 family in exactly one shard. A family that exits non-zero (`dead`) or writes a file (`would change`) fails
 its job. The restore and refusal behaviour is proved by each family's unit test.
 
+For `setup-golden`, CI regenerates one suite end to end, `setup-golden-claude.test.ts`: that shows that the
+regeneration command is alive. For all eight suites, `ci:setup-oracle` compares each case with its goldens and
+then checks that a regeneration of the case would write nothing (`assertRegenWritesNothing` in
+`scripts/tests/lib/setup-golden-regen.ts`). To regenerate the goldens, run the command of the table, with its
+eight suites.
+
 | Family | Regeneration command | OS | Refuses | Unit test |
 |---|---|---|---|---|
 | taskfile-tree | `task taskfile-tree:regen` | any, with `task` on `PATH` (exit 2 without it) | nothing: writes only the files that changed | `scripts/tests/regen-taskfile-tree.test.ts` |
@@ -471,9 +477,7 @@ its job. The restore and refusal behaviour is proved by each family's unit test.
 | harness-curator | `HC_GOLDEN_REGEN=1 node scripts/tests/lib/harness-curator-golden-regen.ts [case]` | Linux container (exit 1 elsewhere) | a run without `HC_GOLDEN_REGEN=1`, or off Linux | `scripts/tests/harness-curator-differential.test.ts` |
 | skill-scripts (overlays) | `SKILL_GOLDEN_OVERLAYS=1 node scripts/tests/lib/skill-scripts-golden-regen.ts [script-id]` | Linux container with GNU tools and mikefarah yq | a deviation with no tag (listed as UNTAGGED, exit 1), a file the shell writes and the entry does not | `scripts/tests/skill-scripts-differential.test.ts` |
 | skill-scripts (base) | `SKILL_GOLDEN_REGEN=1 node scripts/tests/lib/skill-scripts-golden-regen.ts [script-id]` | POSIX (macOS, Linux), Node.js 24 | a case with a deviation tag that drifts (its base goldens are the retired shell's output; use the overlay mode or a hand edit) | `scripts/tests/skill-scripts-golden-reconcile.test.ts` |
-
-`packaging-release` is not enrolled. Its stored goldens predate the provenance stamp (#2133), so a
-regeneration on Linux rewrites 39 files on `main`; it needs a regeneration pull request of its own (#2202).
+| packaging-release | `PACKAGING_GOLDEN_REGEN=1 node scripts/tests/lib/packaging-release-golden-regen.ts` | Linux container (macOS archives differ) | a run without `PACKAGING_GOLDEN_REGEN=1` | `scripts/tests/packaging-release-differential.test.ts` |
 
 The check itself: `node scripts/tests/lib/golden-regen-selftest.ts [family ...]`, or `--shard <setup|skills|base>`
 for one CI job's families (Linux; elsewhere it exits 0 after printing that nothing was run; exit 2 on a

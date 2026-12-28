@@ -51,6 +51,8 @@ export interface SetupRunOptions {
   readonly stdin?: string;
   /** Extra environment; an `undefined` value removes the variable. */
   readonly env?: Readonly<Record<string, string | undefined>>;
+  /** `node` options placed before the entry, e.g. `--import <preload URL>`; the `ts` leg only. */
+  readonly nodeArgs?: readonly string[];
   readonly timeoutMs?: number;
 }
 
@@ -147,14 +149,24 @@ export function createSetupSandbox(options: SetupSandboxOptions = {}): SetupSand
       const child: Record<string, string | undefined> = { ...env, ...run.env };
       const file = path.join(repo, "scripts", `${entry}.${leg === "shell" ? "sh" : "ts"}`);
       if (!fs.existsSync(file)) throw new Error(`setup-sandbox: ${file} does not exist`);
+      if (leg === "shell" && (run.nodeArgs ?? []).length > 0) {
+        throw new Error(
+          "setup-sandbox: nodeArgs need the ts leg; the shell shim does not forward them",
+        );
+      }
       const cmd = leg === "shell" ? path.join(hermetic.bin, "bash") : process.execPath;
-      const res = spawnSync(cmd, [path.join("scripts", path.basename(file)), ...args], {
-        cwd: repo,
-        encoding: "utf8",
-        input: run.stdin ?? "",
-        timeout: run.timeoutMs ?? 60_000,
-        env: Object.fromEntries(Object.entries(child).filter(([, v]) => v !== undefined)),
-      });
+      const nodeArgs = leg === "ts" ? (run.nodeArgs ?? []) : [];
+      const res = spawnSync(
+        cmd,
+        [...nodeArgs, path.join("scripts", path.basename(file)), ...args],
+        {
+          cwd: repo,
+          encoding: "utf8",
+          input: run.stdin ?? "",
+          timeout: run.timeoutMs ?? 60_000,
+          env: Object.fromEntries(Object.entries(child).filter(([, v]) => v !== undefined)),
+        },
+      );
       return { status: res.status, stdout: res.stdout, stderr: res.stderr };
     },
     dispose,

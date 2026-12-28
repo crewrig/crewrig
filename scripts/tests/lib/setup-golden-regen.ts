@@ -9,9 +9,10 @@
 // case whose stored fzf records would have to change (setup-golden-reconcile.ts has the rules).
 // Re-exports the capture API so a consumer needs one import.
 // API: goldenDir, serialize, writeGolden, readGolden, checkGolden, compareGolden, reconcileGolden,
-// unifiedDiff, isRegen.
+// assertRegenWritesNothing, unifiedDiff, isRegen.
 
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 
 import { REPO } from "./build-fixture-tree.ts";
@@ -194,6 +195,37 @@ export function reconcileGolden(
     fs.writeFileSync(file, text);
     return file;
   });
+}
+
+/**
+ * Throws, naming the case and the files, when a regeneration of this capture would write anything.
+ * It reconciles the capture against the stored files under `base` into an empty temporary directory,
+ * which must stay empty; the directory is removed on both paths. The regeneration (`SETUP_GOLDEN_REGEN=1`)
+ * decides its files by the same rule (failuresOf), so this is the check that a regeneration of the case
+ * writes nothing, made without running the regeneration.
+ */
+export function assertRegenWritesNothing(
+  c: GoldenCase,
+  result: CaseResult,
+  leg: string,
+  base: string = FIXTURES_DIR,
+): void {
+  const out = fs.mkdtempSync(path.join(os.tmpdir(), "setup-golden-regen-"));
+  try {
+    const reported = reconcileGolden(c, result, leg, base, out);
+    const written = fs
+      .readdirSync(out, { recursive: true, withFileTypes: true })
+      .filter((entry) => entry.isFile())
+      .map((entry) => entry.name);
+    const files = [...new Set([...reported.map((file) => path.basename(file)), ...written])].sort();
+    if (files.length > 0) {
+      throw new Error(
+        `a regeneration of ${c.cli}/${c.id} [${leg}] would write ${files.join(", ")}`,
+      );
+    }
+  } finally {
+    fs.rmSync(out, { recursive: true, force: true });
+  }
 }
 
 /**

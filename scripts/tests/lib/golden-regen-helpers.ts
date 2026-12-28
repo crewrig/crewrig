@@ -1,4 +1,4 @@
-// The helpers of golden-regen-shards.test.ts. The scheduling tests run on fake copies and fake families that record what
+// The helpers of golden-regen-shards.test.ts and golden-regen-schedule.test.ts. The scheduling tests run on fake copies and fake families that record what
 // happens to them (the real copies and families are exercised by the selftest on Linux). The entry point is run as a
 // child process for its argument-validation paths only (exit 2 comes before any copy of the tree).
 

@@ -1,7 +1,7 @@
 // ci-launcher-shards.test.ts — the launcher suites run in shards (ticket #2156): two Linux tasks (`crewrig-launcher-ts` and
 // `crewrig-launcher-ts-b`, taskfiles/ci/modules.yml; `release-framework-modules-ts` runs their hook runner and install record
-// suites, to balance the lanes, issue #2641) and three Windows tasks (`windows-crewrig-launcher`, `-b` and `-c`,
-// taskfiles/ci/windows.yml). `windows-crewrig-author` holds the author suites and some launcher suites, which it took to
+// suites, to balance the lanes, issue #2641; `crewrig-extension-ts` runs two more, issue #2641 step 7) and three Windows tasks
+// (`windows-crewrig-launcher`, `-b` and `-c`, taskfiles/ci/windows.yml). `windows-crewrig-author` holds the author suites and some launcher suites, which it took to
 // balance the four tasks (issue #2641). Asserted here: each task runs one test command with no flag, so a shard keeps the
 // flags of the single task it came from; no file is named twice, and no file is in two tasks of a platform; the four Windows
 // tasks hold the Linux files but the floor case, the authoring skill suite and the POSIX-only suite; the capabilities of the
@@ -30,6 +30,10 @@ const LINUX = {
 /** The Linux launcher suites that `release-framework-modules-ts` runs next to its own, by the start of their name. */
 const MOVED = /^crewrig-(?:org-hook-runner|install-record)-/;
 const FRAMEWORK = "release-framework-modules-ts";
+/** The Linux task that runs two launcher suites next to its own (issue #2641, step 7); they still run on Windows in the launcher shards. */
+const EXTENSION = "crewrig-extension-ts";
+/** Those two suites, matched by name pattern and not listed by name: a listed name would make this file depend on them (test-select). */
+const MOVED_TO_EXTENSION = /^crewrig-(?:manifest-closure|setup-install-record)\.test\.ts$/;
 const WINDOWS = {
   taskfile: "taskfiles/ci/windows.yml",
   ids: ["windows-crewrig-launcher", "windows-crewrig-launcher-b", "windows-crewrig-launcher-c"],
@@ -93,7 +97,7 @@ function checkShards(platform: { taskfile: string; ids: string[] }): Map<string,
 }
 
 describe("the Linux launcher shards", () => {
-  const linux = checkShards({ ...LINUX, ids: [...LINUX.ids, FRAMEWORK] });
+  const linux = checkShards({ ...LINUX, ids: [...LINUX.ids, FRAMEWORK, EXTENSION] });
 
   it(`the hook runner and install record suites run in ${FRAMEWORK} only`, () => {
     const named = fs.readdirSync(TESTS).filter((file) => MOVED.test(file));
@@ -106,6 +110,27 @@ describe("the Linux launcher shards", () => {
       named.sort(),
     );
   });
+
+  it(`the two suites moved to ${EXTENSION} run there and in no other Linux task`, () => {
+    const moved = (linux.get(EXTENSION) ?? []).filter((file) => MOVED_TO_EXTENSION.test(file));
+    assert.equal(moved.length, 2, `${EXTENSION} names ${moved.length} of the two moved suites`);
+    for (const file of moved) {
+      const holders = [...linux].filter(([, files]) => files.includes(file)).map(([id]) => id);
+      assert.deepEqual(holders, [EXTENSION], file);
+    }
+  });
+
+  it("each launcher suite runs in exactly one Linux task", () => {
+    // The Windows launcher and author tasks hold every suite of the shards but the LINUX_ONLY ones: together they name each launcher suite.
+    const launcher = [
+      ...WINDOWS_HOLDERS.ids.flatMap((id) => shardFiles(WINDOWS_HOLDERS.taskfile, id)),
+      ...LINUX_ONLY,
+    ];
+    for (const file of new Set(launcher)) {
+      const holders = [...linux].filter(([, files]) => files.includes(file)).map(([id]) => id);
+      assert.equal(holders.length, 1, `${file} runs in ${holders.join(", ") || "no Linux task"}`);
+    }
+  });
 });
 
 describe("the Windows launcher and author tasks", () => {
@@ -115,6 +140,7 @@ describe("the Windows launcher and author tasks", () => {
     const linux = [
       ...LINUX.ids.flatMap((id) => shardFiles(LINUX.taskfile, id)),
       ...shardFiles(LINUX.taskfile, FRAMEWORK).filter((file) => MOVED.test(file)),
+      ...shardFiles(LINUX.taskfile, EXTENSION).filter((file) => MOVED_TO_EXTENSION.test(file)),
     ];
     assert.deepEqual(
       LINUX_ONLY.filter((file) => !linux.includes(file)),
