@@ -1,0 +1,8 @@
+on:
+  pull_request:
+    paths:
+      - "scripts/tests/**/*.ts" # gap
+jobs:
+  check:
+    steps:
+      - run: echo ok

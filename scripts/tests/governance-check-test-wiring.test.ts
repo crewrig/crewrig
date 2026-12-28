@@ -123,3 +123,69 @@ describe("check-test-wiring edge cases", () => {
     assert.match(r.stderr, /^Error: tests directory not found: /);
   });
 });
+
+describe("check-test-wiring: a path-filter entry runs nothing, with or without a trailing comment (issue #2641, i1-F13)", () => {
+  /** A repo with one test and one workflow; the workflow names the test on the line the case gives. */
+  function repoFor(key: string, test: string, workflow: string): string {
+    const repo = path.join(tmp, `filter-${key}`);
+    mkdirSync(path.join(repo, "scripts/tests"), { recursive: true });
+    mkdirSync(path.join(repo, ".github/workflows"), { recursive: true });
+    writeFileSync(path.join(repo, "scripts/tests", test), "// a test\n");
+    writeFileSync(path.join(repo, ".github/workflows/ci.yml"), workflow);
+    return repo;
+  }
+  const filterWorkflow = (entry: string): string =>
+    `on:\n  pull_request:\n    paths:\n      - ${entry}\njobs:\n  check:\n    steps:\n      - run: echo ok\n`;
+  const commandWorkflow = (line: string): string =>
+    `jobs:\n  check:\n    steps:\n      - run: ${line}\n`;
+
+  it("a glob path filter with a trailing # gap comment wires no test", () => {
+    // The glob is data in a fixture, not a literal of this file: a literal would read the whole directory.
+    const workflow = readFileSync(
+      path.join(SCRIPTS, "tests", "fixtures", "test-wiring", "glob-path-filter-gap.yml"),
+      "utf8",
+    );
+    const repo = repoFor("glob-gap", "skip-x.test.ts", workflow);
+    const r = run(repo);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, /\n {2}- scripts\/tests\/skip-x\.test\.ts\n/);
+  });
+
+  it("a literal path filter with a trailing # gap comment wires no test", () => {
+    const repo = repoFor(
+      "literal-gap",
+      "skip-x.test.ts",
+      filterWorkflow('"scripts/tests/skip-x.test.ts" # gap'),
+    );
+    const r = run(repo);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, /\n {2}- scripts\/tests\/skip-x\.test\.ts\n/);
+  });
+
+  it("a plain path filter wires no test either", () => {
+    const repo = repoFor(
+      "plain",
+      "skip-x.test.ts",
+      filterWorkflow('"scripts/tests/skip-x.test.ts"'),
+    );
+    assert.equal(run(repo).status, 1);
+  });
+
+  it("a shell test named by a path filter with a trailing # gap comment wires nothing", () => {
+    const repo = repoFor("sh-gap", "test-x.sh", filterWorkflow('"scripts/tests/test-x.sh" # gap'));
+    const r = run(repo);
+    assert.equal(r.status, 1, r.stdout + r.stderr);
+    assert.match(r.stderr, /\n {2}- scripts\/tests\/test-x\.sh\n/);
+  });
+
+  it("a command that names the test wires it, even with a trailing comment", () => {
+    const repo = repoFor(
+      "command",
+      "skip-x.test.ts",
+      commandWorkflow("node --test scripts/tests/skip-x.test.ts # the preload"),
+    );
+    const r = run(repo);
+    assert.equal(r.status, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /all test scripts are wired \(1\)/);
+  });
+});
