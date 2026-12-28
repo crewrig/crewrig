@@ -139,52 +139,6 @@ const fresh = (world: World, cell: Cell): Cell => ({
   home: world.rig.newDir("hook-home"),
 });
 
-for (const layout of LAYOUTS) {
-  describe(`R11: ${layout.name}`, () => {
-    let built: { world: World; cells: Map<Ancestor, Cell> };
-    before(async () => {
-      built = await worldFor(layout.archive);
-    });
-
-    for (const command of COMMANDS) {
-      for (const ancestor of ANCESTORS) {
-        const mustFail = !layout.rooted;
-        const verdict = mustFail
-          ? "fails (the root scopes the ECMAScript files as commonjs)"
-          : "works";
-        test(`${command.name} under a ${ancestor} ancestor ${verdict}`, async () => {
-          const { world, cells } = built;
-
-          const result = await command.run(world, cells.get(ancestor) as Cell, layout.archive);
-
-          if (mustFail) {
-            assert.notEqual(result.code, 0, `the matrix cannot fail: ${result.out}`);
-            return;
-          }
-          assert.equal(result.code, 0, result.out);
-          if (layout.rooted) assert.doesNotMatch(result.out, MODULE_TYPE_NOISE);
-        });
-      }
-    }
-
-    for (const item of HOOK_ITEMS) {
-      for (const ancestor of ANCESTORS) {
-        const mustFail = !layout.rooted && item.reachesEsm;
-        test(`${item.name} under a ${ancestor} ancestor ${mustFail ? "fails to do its work" : "does its work"}`, async () => {
-          const observation = item.observe(fresh(built.world, built.cells.get(ancestor) as Cell));
-
-          if (mustFail) assert.ok(!observation.good, `the matrix cannot fail: ${item.name}`);
-          else {
-            assert.ok(observation.good, observation.why);
-            if (layout.rooted)
-              assert.ok(!observation.noisy, "a module-type message reached a stream");
-          }
-        });
-      }
-    }
-  });
-}
-
 /** The `package` value of every provenance marker under `dir`: the YAML field and the comment form of the line marker. */
 function packagesIn(dir: string): string[] {
   const found: string[] = [];
@@ -196,67 +150,128 @@ function packagesIn(dir: string): string[] {
   return found;
 }
 
-describe("R11, R6: build stamps every marker with the framework's name under every ancestor", () => {
-  let built: { world: World; cells: Map<Ancestor, Cell> };
-  before(async () => {
-    built = await worldFor(LAYOUTS[0]?.archive as Archive);
-  });
+/** The cases of one group run one after another: a group builds its own world and its cases share it. */
+const ONE = { concurrency: 1 };
 
-  for (const ancestor of ANCESTORS) {
-    test(`build under a ${ancestor} ancestor writes package="crewrig" in every marker, the organization's own skill included`, async () => {
-      const { world, cells } = built;
-      const dir = world.makeOrg({ files: { [SKILL]: SKILL_MD("acme-skill") } });
+/** The groups of this file run two at a time; the cases inside each group keep their order. */
+describe("the module types", { concurrency: 2 }, () => {
+  for (const layout of LAYOUTS) {
+    describe(`R11: ${layout.name}`, ONE, () => {
+      let built: { world: World; cells: Map<Ancestor, Cell> };
+      before(async () => {
+        built = await worldFor(layout.archive);
+      });
 
-      const run = await runEntryOf(world, (cells.get(ancestor) as Cell).root, dir, ["build"]);
+      for (const command of COMMANDS) {
+        for (const ancestor of ANCESTORS) {
+          const mustFail = !layout.rooted;
+          const verdict = mustFail
+            ? "fails (the root scopes the ECMAScript files as commonjs)"
+            : "works";
+          test(`${command.name} under a ${ancestor} ancestor ${verdict}`, async () => {
+            const { world, cells } = built;
 
-      assert.equal(run.code, 0, run.out);
-      assert.doesNotMatch(run.out, MODULE_TYPE_NOISE);
-      const packages = packagesIn(path.join(dir, "dist"));
-      assert.ok(packages.length > 0, "the organization's skill carries a marker");
-      assert.deepEqual([...new Set(packages)], ["crewrig"]);
-    });
-  }
-});
+            const result = await command.run(world, cells.get(ancestor) as Cell, layout.archive);
 
-describe("R11: the launcher's version directory under a hostile package.json in the home", () => {
-  for (const ancestor of ["commonjs", "module", "typeless"] as const) {
-    test(`with a ${ancestor} package.json in ~, ~/.crewrig and ~/.crewrig/versions, build and a hook behave as without`, async () => {
-      const archive = LAYOUTS[0]?.archive as Archive;
-      const rig = rigs.make();
-      const server = await servers.start();
-      serveArchive(server, archive);
-      const world = makeWorld(rig, server, archive);
-      const versions = path.join(rig.home, ".crewrig", "versions");
-      fs.mkdirSync(versions, { recursive: true });
-      const text = ancestor === "typeless" ? '{"name":"hostile"}\n' : `{"type":"${ancestor}"}\n`;
-      for (const dir of [rig.home, path.join(rig.home, ".crewrig"), versions]) {
-        fs.writeFileSync(path.join(dir, "package.json"), text);
+            if (mustFail) {
+              assert.notEqual(result.code, 0, `the matrix cannot fail: ${result.out}`);
+              return;
+            }
+            assert.equal(result.code, 0, result.out);
+            if (layout.rooted) assert.doesNotMatch(result.out, MODULE_TYPE_NOISE);
+          });
+        }
       }
-      const dir = world.makeOrg({ gitignore: IGNORE_TEXT });
 
-      const build = await world.run(dir, "build");
-      const setup = await world.setup(dir, "claude");
+      for (const item of HOOK_ITEMS) {
+        for (const ancestor of ANCESTORS) {
+          const mustFail = !layout.rooted && item.reachesEsm;
+          test(`${item.name} under a ${ancestor} ancestor ${mustFail ? "fails to do its work" : "does its work"}`, async () => {
+            const observation = item.observe(fresh(built.world, built.cells.get(ancestor) as Cell));
 
-      assert.equal(build.code, 0, build.out);
-      assert.equal(setup.code, 0, setup.out);
-      assert.doesNotMatch(build.out + setup.out, MODULE_TYPE_NOISE);
-      const hook = path.join(world.versionRoot(), "hooks", "usage-capture.ts");
-      assert.ok(fs.existsSync(hook));
-      const wired = fs.readFileSync(path.join(rig.home, ".claude", "settings.json"), "utf8");
-      assert.ok(
-        namesHook(wired, path.basename(world.versionRoot()), "usage-capture.ts"),
-        "the wired hook names the cached version",
-      );
-      const cell: Cell = {
-        rig,
-        root: world.versionRoot(),
-        ancestor,
-        home: rig.newDir("hook-home"),
-      };
-      for (const item of HOOK_ITEMS.slice(0, 4)) {
-        const observation = item.observe(cell);
-        assert.ok(observation.good && !observation.noisy, `${item.name}: ${observation.why}`);
+            if (mustFail) assert.ok(!observation.good, `the matrix cannot fail: ${item.name}`);
+            else {
+              assert.ok(observation.good, observation.why);
+              if (layout.rooted)
+                assert.ok(!observation.noisy, "a module-type message reached a stream");
+            }
+          });
+        }
       }
     });
   }
+
+  describe(
+    "R11, R6: build stamps every marker with the framework's name under every ancestor",
+    ONE,
+    () => {
+      let built: { world: World; cells: Map<Ancestor, Cell> };
+      before(async () => {
+        built = await worldFor(LAYOUTS[0]?.archive as Archive);
+      });
+
+      for (const ancestor of ANCESTORS) {
+        test(`build under a ${ancestor} ancestor writes package="crewrig" in every marker, the organization's own skill included`, async () => {
+          const { world, cells } = built;
+          const dir = world.makeOrg({ files: { [SKILL]: SKILL_MD("acme-skill") } });
+
+          const run = await runEntryOf(world, (cells.get(ancestor) as Cell).root, dir, ["build"]);
+
+          assert.equal(run.code, 0, run.out);
+          assert.doesNotMatch(run.out, MODULE_TYPE_NOISE);
+          const packages = packagesIn(path.join(dir, "dist"));
+          assert.ok(packages.length > 0, "the organization's skill carries a marker");
+          assert.deepEqual([...new Set(packages)], ["crewrig"]);
+        });
+      }
+    },
+  );
+
+  describe(
+    "R11: the launcher's version directory under a hostile package.json in the home",
+    ONE,
+    () => {
+      for (const ancestor of ["commonjs", "module", "typeless"] as const) {
+        test(`with a ${ancestor} package.json in ~, ~/.crewrig and ~/.crewrig/versions, build and a hook behave as without`, async () => {
+          const archive = LAYOUTS[0]?.archive as Archive;
+          const rig = rigs.make();
+          const server = await servers.start();
+          serveArchive(server, archive);
+          const world = makeWorld(rig, server, archive);
+          const versions = path.join(rig.home, ".crewrig", "versions");
+          fs.mkdirSync(versions, { recursive: true });
+          const text =
+            ancestor === "typeless" ? '{"name":"hostile"}\n' : `{"type":"${ancestor}"}\n`;
+          for (const dir of [rig.home, path.join(rig.home, ".crewrig"), versions]) {
+            fs.writeFileSync(path.join(dir, "package.json"), text);
+          }
+          const dir = world.makeOrg({ gitignore: IGNORE_TEXT });
+
+          const build = await world.run(dir, "build");
+          const setup = await world.setup(dir, "claude");
+
+          assert.equal(build.code, 0, build.out);
+          assert.equal(setup.code, 0, setup.out);
+          assert.doesNotMatch(build.out + setup.out, MODULE_TYPE_NOISE);
+          const hook = path.join(world.versionRoot(), "hooks", "usage-capture.ts");
+          assert.ok(fs.existsSync(hook));
+          const wired = fs.readFileSync(path.join(rig.home, ".claude", "settings.json"), "utf8");
+          assert.ok(
+            namesHook(wired, path.basename(world.versionRoot()), "usage-capture.ts"),
+            "the wired hook names the cached version",
+          );
+          const cell: Cell = {
+            rig,
+            root: world.versionRoot(),
+            ancestor,
+            home: rig.newDir("hook-home"),
+          };
+          for (const item of HOOK_ITEMS.slice(0, 4)) {
+            const observation = item.observe(cell);
+            assert.ok(observation.good && !observation.noisy, `${item.name}: ${observation.why}`);
+          }
+        });
+      }
+    },
+  );
 });
