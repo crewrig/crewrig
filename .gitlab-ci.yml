@@ -4575,6 +4575,8 @@ crewrig-extension-ts:
         - "scripts/usage-query.ts"
         - "scripts/usage-task.ts"
         - "scripts/worktree-claim.ts"
+        - "scripts/tests/crewrig-manifest-closure.test.ts"
+        - "scripts/tests/crewrig-setup-install-record.test.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 governance-checks-ts:
