@@ -9,6 +9,7 @@
 // The fixture budget is 400 s and 3 minutes.
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -1444,4 +1445,44 @@ describe("ci/ci-budget.yml committed per_class_jobs (R47, #2474)", () => {
       assert.doesNotMatch(e.reason, /[\r\n]/, e.class);
     }
   });
+});
+
+it("runs through a symbolic link to the repository (#2642)", (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "entry-link-"));
+  const link = path.join(tmp, "repo");
+  let made = false;
+  try {
+    try {
+      fs.symlinkSync(path.resolve(import.meta.dirname, "..", ".."), link, "junction");
+      made = true;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "EPERM")
+        return t.skip("no privilege to create a link");
+      throw e;
+    }
+    const r = spawnSync(
+      process.execPath,
+      [
+        "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+        path.join(link, "scripts", "ci-budget-check.ts"),
+        "--help",
+      ],
+      {
+        cwd: tmp,
+        encoding: "utf8",
+        env: {
+          PATH: process.env["PATH"] ?? "",
+          ...(process.env["SystemRoot"] !== undefined && { SystemRoot: process.env["SystemRoot"] }),
+        },
+      },
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /usage: ci-budget-check\.ts/);
+  } finally {
+    if (made) {
+      if (process.platform === "win32") fs.rmdirSync(link);
+      else fs.unlinkSync(link);
+    }
+    fs.rmdirSync(tmp);
+  }
 });

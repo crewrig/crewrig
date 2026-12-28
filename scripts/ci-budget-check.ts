@@ -25,9 +25,9 @@
 //   untracked, or a tier guard finding; 2 a usage error, a repository outside a work tree, or a graph the projection
 //   cannot read (named by job).
 
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { pathToFileURL } from "node:url";
 import { checkClasses, type ClassRow } from "./lib/ci-budget/classes.ts";
 import { parseBudget, parseDurations, SchemaError, type TierName } from "./lib/ci-budget/data.ts";
 import {
@@ -408,7 +408,11 @@ async function main(argv: readonly string[]): Promise<number> {
   }
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+const invokedPath = process.argv[1];
+if (
+  invokedPath !== undefined &&
+  import.meta.url === pathToFileURL(realpathSync(invokedPath)).href
+) {
   main(process.argv.slice(2))
     .then((code) => {
       process.exitCode = code;

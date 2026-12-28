@@ -14,7 +14,7 @@
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import { fileURLToPath } from "node:url";
+import { pathToFileURL } from "node:url";
 
 /** The first entry count the classifier refuses to classify: it cannot know the list is complete. */
 export const CAP = 3000;
@@ -126,7 +126,11 @@ function main(): void {
   fs.appendFileSync(out, `spec-only=${value}\ntier=${tier}\n`);
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+const invokedPath = process.argv[1];
+if (
+  invokedPath !== undefined &&
+  import.meta.url === pathToFileURL(fs.realpathSync(invokedPath)).href
+) {
   try {
     main();
   } catch (e) {

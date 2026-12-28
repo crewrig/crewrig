@@ -11,7 +11,7 @@
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import { fileURLToPath } from "node:url";
+import { pathToFileURL } from "node:url";
 
 /** The runs requested and examined: the newest page of this size only (R34's bound). */
 export const PER_PAGE = 50;
@@ -169,7 +169,11 @@ export async function main(env: NodeJS.ProcessEnv, deps: Deps = defaultDeps(env)
   return 0;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+const invokedPath = process.argv[1];
+if (
+  invokedPath !== undefined &&
+  import.meta.url === pathToFileURL(fs.realpathSync(invokedPath)).href
+) {
   main(process.env).then((code) => {
     process.exitCode = code;
   });

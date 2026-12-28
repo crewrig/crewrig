@@ -20,7 +20,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { pathToFileURL } from "node:url";
 
 export interface NeedResult {
   result: string;
@@ -451,7 +451,11 @@ async function main(env: NodeJS.ProcessEnv): Promise<number> {
   return 0;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+const invokedPath = process.argv[1];
+if (
+  invokedPath !== undefined &&
+  import.meta.url === pathToFileURL(fs.realpathSync(invokedPath)).href
+) {
   main(process.env).then((code) => {
     process.exitCode = code;
   });

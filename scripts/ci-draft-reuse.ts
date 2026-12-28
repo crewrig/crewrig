@@ -29,7 +29,7 @@
 
 import { execFileSync } from "node:child_process";
 import fs from "node:fs";
-import { fileURLToPath } from "node:url";
+import { pathToFileURL } from "node:url";
 import {
   EVIDENCE_TITLE,
   RUN_ID_GRAMMAR,
@@ -542,7 +542,11 @@ export async function main(
   return 0;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+const invokedPath = process.argv[1];
+if (
+  invokedPath !== undefined &&
+  import.meta.url === pathToFileURL(fs.realpathSync(invokedPath)).href
+) {
   main(process.env, defaultDeps(process.env), process.argv.includes("--evidence")).then((code) => {
     process.exitCode = code;
   });

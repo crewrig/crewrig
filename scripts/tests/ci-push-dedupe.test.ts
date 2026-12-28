@@ -4,7 +4,9 @@
 // the mutants that each change at least one row. The ci-result rows are R34 (c), in ci-result.test.ts.
 
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { describe, it, mock } from "node:test";
 
@@ -655,4 +657,43 @@ describe("regression of issue #2424: nothing downstream of push-dedupe is skippe
     delete broken.jobs["modules"]?.["if"];
     assert.deepEqual(implicitlySkipped(broken, ["push-dedupe"]), ["modules"]);
   });
+});
+
+it("runs through a symbolic link to the repository (#2642)", (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "entry-link-"));
+  const link = path.join(tmp, "repo");
+  let made = false;
+  try {
+    try {
+      fs.symlinkSync(path.resolve(import.meta.dirname, "..", ".."), link, "junction");
+      made = true;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === "EPERM")
+        return t.skip("no privilege to create a link");
+      throw e;
+    }
+    const r = spawnSync(
+      process.execPath,
+      [
+        "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+        path.join(link, "scripts", "ci-push-dedupe.ts"),
+      ],
+      {
+        cwd: tmp,
+        encoding: "utf8",
+        env: {
+          PATH: process.env["PATH"] ?? "",
+          ...(process.env["SystemRoot"] !== undefined && { SystemRoot: process.env["SystemRoot"] }),
+        },
+      },
+    );
+    assert.equal(r.status, 0, r.stderr);
+    assert.match(r.stdout, /deduped=false: ref '' is not refs\/heads\/main/);
+  } finally {
+    if (made) {
+      if (process.platform === "win32") fs.rmdirSync(link);
+      else fs.unlinkSync(link);
+    }
+    fs.rmdirSync(tmp);
+  }
 });
