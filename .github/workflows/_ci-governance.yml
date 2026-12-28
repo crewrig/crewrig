@@ -27,7 +27,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with: {mode: setup}
       - {name: ci-pre-push-replay, id: ci-pre-push-replay, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: ci-pre-push-replay, install: ci}}
@@ -40,7 +40,7 @@ jobs:
     if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',ci-parity,') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with:
           id: ci-parity
@@ -53,7 +53,7 @@ jobs:
     if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-taskfile-tree-selftest,') || contains(inputs.selected, ',check-taskfile-tree,') || contains(inputs.selected, ',check-test-select-selftest,') || contains(inputs.selected, ',check-test-select,') }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with: {mode: setup}
       - {name: check-taskfile-tree-selftest, id: check-taskfile-tree-selftest, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-taskfile-tree-selftest, install: omit-dev}}
@@ -68,7 +68,7 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-setup-file-size,') || contains(inputs.selected, ',check-taskfile-commands-selftest,') || contains(inputs.selected, ',check-taskfile-commands,') || contains(inputs.selected, ',lint-typescript-selftest,')) }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with: {mode: setup}
       - {name: check-setup-file-size, id: check-setup-file-size, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: check-setup-file-size, install: none}}
@@ -86,7 +86,7 @@ jobs:
     env:
       BASE_REF: origin/${{ github.event.pull_request.base.ref }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: ./.github/actions/ci-job
@@ -103,7 +103,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: ./.github/actions/ci-job
@@ -130,7 +130,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with: {mode: setup}
       - {name: test-wiring, id: test-wiring, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: test-wiring, install: none}}
@@ -155,7 +155,7 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',lint-specs-selftest,')) }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with:
           id: lint-specs-selftest
@@ -169,7 +169,7 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',crewrig-launcher-floor,')) }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with:
           id: crewrig-launcher-floor
@@ -184,7 +184,7 @@ jobs:
     if: ${{ !cancelled() && github.event_name == 'pull_request' && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',grep-anti-patterns,')) }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with:
           id: grep-anti-patterns
@@ -200,7 +200,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with: {mode: setup}
       - {name: usage-record-schema, id: usage-record-schema, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: usage-record-schema, install: ci}}
@@ -222,7 +222,7 @@ jobs:
       # derivation (first `crewrig|origin` remote + /main).
       BASE_REF: ${{ github.event_name == 'pull_request' && format('origin/{0}', github.event.pull_request.base.ref) || '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: ./.github/actions/ci-job
@@ -235,7 +235,7 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',gitlab-ci-check,')) }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install yq
         run: |
           sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.54.1/yq_linux_amd64
@@ -250,7 +250,7 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-ci-parity,')) }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Install yq
         run: |
           sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/download/v4.54.1/yq_linux_amd64
@@ -265,9 +265,9 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',test-harness-curate,')) }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -283,7 +283,7 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',markdown-links,') || contains(inputs.selected, ',check-task-provisioning-selftest,') || contains(inputs.selected, ',check-task-provisioning,')) }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
       - uses: ./.github/actions/ci-job
@@ -301,7 +301,7 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',frontmatter,')) }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with:
           id: frontmatter
@@ -318,7 +318,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with: {mode: setup}
       - {name: derive-spec-status, id: derive-spec-status, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: derive-spec-status, install: none}}
@@ -338,7 +338,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with: {mode: setup, yq: "4.54.1"}
       - {name: agent-profile-migration, id: agent-profile-migration, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: agent-profile-migration, install: omit-dev, cache: true}}
@@ -355,7 +355,7 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',changeset-coverage-test,')) }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       - name: Install yq
         run: |
@@ -363,7 +363,7 @@ jobs:
           echo "8e34fc298390875de416e6a4afcb8cabeceb25d9aa8506c1a2f9353cf702ea5f  /usr/local/bin/yq" | sha256sum -c -
           sudo chmod +x /usr/local/bin/yq
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -388,9 +388,9 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',node-floor-guard,')) }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 
@@ -405,9 +405,9 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-feedback-routing,')) }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -428,7 +428,7 @@ jobs:
     if: ${{ !cancelled() && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',ratchet-selftest,') || contains(inputs.selected, ',ci-budget-selftest,')) }}
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with: {mode: setup}
       - {name: ratchet-selftest, id: ratchet-selftest, if: "${{ !cancelled() }}", uses: ./.github/actions/ci-job, with: {mode: run, id: ratchet-selftest, install: none}}
@@ -442,11 +442,11 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ !cancelled() && github.event_name == 'pull_request' && (github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',check-spec-id-reserved,')) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0  # full history so the base ref resolves (spec 0112)
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
 

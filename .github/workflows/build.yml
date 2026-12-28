@@ -53,11 +53,11 @@ jobs:
       reuse: ${{ steps.reuse.outputs.reuse }}
       reuse-run-id: ${{ steps.reuse.outputs.reuse-run-id }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 2
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -118,8 +118,8 @@ jobs:
       deduped: ${{ steps.dedupe.outputs.deduped }}
       run-id: ${{ steps.dedupe.outputs.run-id }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - id: dedupe
@@ -153,7 +153,7 @@ jobs:
       # the path selection (tier other than draft or ready, failed scope, selection empty or all).
       GATE_FORCE: ${{ github.event_name == 'pull_request' && (needs.pr-scope.result != 'success' || (needs.pr-scope.outputs.tier != 'draft' && needs.pr-scope.outputs.tier != 'ready') || needs.pr-scope.outputs.selected == '' || needs.pr-scope.outputs.selected == 'all') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
       - uses: ./.github/actions/ci-job
@@ -172,7 +172,7 @@ jobs:
       # Spec 0287 R28: see ratchet.
       GATE_FORCE: ${{ github.event_name == 'pull_request' && (needs.pr-scope.result != 'success' || (needs.pr-scope.outputs.tier != 'draft' && needs.pr-scope.outputs.tier != 'ready') || needs.pr-scope.outputs.selected == '' || needs.pr-scope.outputs.selected == 'all') }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/ci-job
         with:
           id: lint-typescript
@@ -250,9 +250,9 @@ jobs:
       SELECTED: ${{ needs.gate.outputs.selected }}
     steps:
       - if: ${{ always() }}
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - if: ${{ always() }}
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm

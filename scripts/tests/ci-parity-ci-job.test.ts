@@ -37,9 +37,16 @@ const WF = ".github/workflows/build.yml";
 const DORNY =
   "      - uses: dorny/paths-filter@v3\n        id: filter\n        with:\n          filters: |\n            figure-labels:\n";
 // Spec 0287 R28: figure-labels carries its selection predicate (one member) between its key and runs-on.
-const FIGURE_IF =
-  "    if: ${{ github.event_name != 'pull_request' || inputs.selected == '' || inputs.selected == 'all' || contains(inputs.selected, ',figure-labels,') }}\n";
-const CHECKOUT = `  figure-labels:\n${FIGURE_IF}    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n`;
+// Read from the committed callee that holds the job, so a bump of the checkout pin moves no line here.
+const CHECKOUT_MATCH =
+  /  figure-labels:\n    if: .*\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions\/checkout@[0-9a-f]{40} # v[\d.]+\n/.exec(
+    fs.readFileSync(path.join(REPO, ".github/workflows/_ci-integration.yml"), "utf8"),
+  );
+assert.ok(
+  CHECKOUT_MATCH,
+  "_ci-integration.yml: expected the figure-labels job to open with if:, runs-on: ubuntu-latest and a first step actions/checkout pinned to a full commit SHA",
+);
+const CHECKOUT = CHECKOUT_MATCH[0];
 /** The dorny filter left build.yml (spec 0283 R9): re-create the one figure-labels carried, from the reference. */
 function addFilter(root: string): void {
   const globs = refPaths("figure-labels", "pull-request")
@@ -350,10 +357,10 @@ const linuxIfOf = (k: string): string => (DELTA_CALLERS.includes(k) ? LINUX_PLAI
 // Spec 0287 R34: the callers whose needs name push-dedupe.
 const DEDUPE_READERS = ["gate", "windows", ...AGGREGATE];
 const AGGREGATE_STEP_ORDER = [
-  "actions/checkout@v4",
-  "actions/setup-node@v4",
-  "npm ci --omit=dev --workspaces=false",
-  "scripts/ci-result.ts",
+  /actions\/checkout@[0-9a-f]{40}/,
+  /actions\/setup-node@[0-9a-f]{40}/,
+  /npm ci --omit=dev --workspaces=false/,
+  /scripts\/ci-result\.ts/,
 ];
 const norm = (v: unknown): string => String(v).replace(/\s+/g, " ").trim();
 // Spec 0287 R36: the five queue-only successors of _ci-windows.yml skip at the ready tier, on a pull request only; the
@@ -440,7 +447,7 @@ function assertAggregate(callerDoc: Doc, callerJobs: Doc): void {
   steps.forEach((s, i) => {
     const text = `${String(s["uses"] ?? "")} ${String(s["run"] ?? "")}`;
     assert.ok(
-      text.includes(AGGREGATE_STEP_ORDER[i] ?? "?"),
+      AGGREGATE_STEP_ORDER[i]?.test(text) === true,
       `ci-result: step ${i} is ${AGGREGATE_STEP_ORDER[i]}`,
     );
     assert.equal(norm(s["if"]), "${{ always() }}", `ci-result: step ${i} if`);
@@ -880,7 +887,7 @@ test("mutation proofs: each broken layout fails the assertion function", () => {
     asMap(sg["jobs"])["frontmatter"] = {
       "runs-on": "ubuntu-latest",
       steps: [
-        { uses: "actions/checkout@v4" },
+        { uses: "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1" },
         { uses: "./.github/actions/ci-job", with: { id: "frontmatter", yq: "4.54.1" } },
       ],
     };

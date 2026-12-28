@@ -30,7 +30,8 @@ const CAP = `capabilities:
 `;
 const WF = (steps: string): string =>
   `name: t\non: [push]\njobs:\n  needs-task:\n    runs-on: ubuntu-latest\n    steps:\n${steps}`;
-const CHECKOUT = "      - uses: actions/checkout@v4\n";
+const CHECKOUT =
+  "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n";
 const SETUP = "      - uses: ./.github/actions/setup-task\n";
 const BUSINESS = "      - name: Run\n        run: node scripts/a.ts\n";
 

@@ -112,7 +112,7 @@ runs:
           done
         fi
     - if: inputs.mode != 'run'
-      uses: actions/setup-node@v4
+      uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: ${{ inputs.node }}
         cache: ${{ inputs.install != 'none' && 'npm' || '' }}
@@ -201,7 +201,7 @@ runs:
           exit 1
         fi
     - if: (inputs.mode == 'setup' || (inputs.mode == 'full' && steps.decide.outputs.run == 'true')) && inputs.python != ''
-      uses: actions/setup-python@v5
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
       with:
         python-version: ${{ inputs.python }}
     - if: (inputs.mode == 'setup' || (inputs.mode == 'full' && steps.decide.outputs.run == 'true')) && inputs.task == 'true'
@@ -225,7 +225,7 @@ runs:
         JOB_ID: ${{ inputs.id }}
       run: echo "key=$(node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-cache-guard.ts --capability "${JOB_ID}" --print-key)" >> "${GITHUB_OUTPUT}"
     - if: ${{ !cancelled() && (inputs.mode == 'run' || success()) && inputs.mode != 'setup' && steps.decide.outputs.run == 'true' && inputs.cache == 'true' }}
-      uses: actions/cache@v4
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: .ci-cache
         key: ci-${{ inputs.id }}-${{ steps.cachekey.outputs.key }}

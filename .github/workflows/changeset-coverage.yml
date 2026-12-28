@@ -18,7 +18,7 @@ jobs:
   changeset-coverage:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0  # full history, the same checkout as the other engines
       - name: Install yq
@@ -32,13 +32,13 @@ jobs:
       - uses: ./.github/actions/setup-task
       - name: Install tesseract
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
       # Secondary runtime: the full suite includes the setup suites, whose
       # capture-enabled cases hit the Node.js floor guard (spec 0243 R24, v1-F2)
       # on ubuntu-latest's default Node.js 22 (#1391 CI).
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
           cache: npm
@@ -57,8 +57,8 @@ jobs:
       contents: read
       issues: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 24
       - run: npm ci --omit=dev --workspaces=false

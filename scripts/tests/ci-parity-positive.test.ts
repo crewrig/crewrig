@@ -56,7 +56,7 @@ test("P3: an extra hand-authored setup step is tolerated", () => {
   const fx = makeFixture();
   editYaml(buildYml(fx), (doc) => {
     const steps = list(map(map(doc["jobs"])["build"])["steps"]);
-    steps.push({ uses: "actions/cache@v4" });
+    steps.push({ uses: "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9" });
   });
   const r = runCheck(fx);
   assert.equal(r.status, 0, r.stderr);
@@ -107,7 +107,7 @@ test("P6: python3 requirement satisfied by actions/setup-python alone (GHA-only)
   editYaml(buildYml(fx), (doc) => {
     list(map(map(doc["jobs"])["figure-labels"])["steps"]).push({
       name: "Set up Python",
-      uses: "actions/setup-python@v5",
+      uses: "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
       with: { "python-version": "3.12" },
     });
   });

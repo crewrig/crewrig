@@ -207,7 +207,10 @@ describe("the wiring assertions can go red", () => {
       jobs: {
         j: {
           steps: [
-            { uses: "actions/setup-node@v4", with: { "node-version": 24 } },
+            {
+              uses: "actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce",
+              with: { "node-version": 24 },
+            },
             {
               run: "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/ci-cache-guard.ts --stray-scan -- true",
             },
