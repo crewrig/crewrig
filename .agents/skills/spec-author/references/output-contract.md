@@ -65,7 +65,7 @@ Amended: specs/<NNNN>-<slug>.md <old version> -> <new version> (PATCH|MINOR|MAJO
 Requirements added: <ids, or none>
 Requirements modified: <ids, or none>
 Requirements tombstoned: <ids, or none>
-Folded legacy delta-specs: <files and evidence, or none>
+Folded legacy delta-specs: <files, status and evidence, or none>
 Shared contract: yes|no (gate: <reference>)
 Why: <one line, with the issue and the commit that motivated the change>
 ```
