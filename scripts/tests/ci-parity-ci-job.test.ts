@@ -38,10 +38,15 @@ const DORNY =
   "      - uses: dorny/paths-filter@v3\n        id: filter\n        with:\n          filters: |\n            figure-labels:\n";
 // Spec 0287 R28: figure-labels carries its selection predicate (one member) between its key and runs-on.
 // Read from the committed callee that holds the job, so a bump of the checkout pin moves no line here.
-const CHECKOUT =
+const CHECKOUT_MATCH =
   /  figure-labels:\n    if: .*\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions\/checkout@[0-9a-f]{40} # v[\d.]+\n/.exec(
     fs.readFileSync(path.join(REPO, ".github/workflows/_ci-integration.yml"), "utf8"),
-  )![0];
+  );
+assert.ok(
+  CHECKOUT_MATCH,
+  "_ci-integration.yml: expected the figure-labels job to open with if:, runs-on: ubuntu-latest and a first step actions/checkout pinned to a full commit SHA",
+);
+const CHECKOUT = CHECKOUT_MATCH[0];
 /** The dorny filter left build.yml (spec 0283 R9): re-create the one figure-labels carried, from the reference. */
 function addFilter(root: string): void {
   const globs = refPaths("figure-labels", "pull-request")
