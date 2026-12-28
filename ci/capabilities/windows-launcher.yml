@@ -9,7 +9,7 @@ capabilities:
   # file of its own because ci/capabilities/windows-other.yml is near the per-file limit (spec 0309 R1).
   - id: windows-crewrig-launcher-b
     group: windows
-    name: "Windows organization launcher, second of three shards: the launcher, init, build, setup and update suites that its task names"
+    name: "Windows organization launcher, second of three shards: the launcher, init, build and setup suites that its task names"
     trigger:
       - on: pull-request
         branches: [main, "release/**"]
