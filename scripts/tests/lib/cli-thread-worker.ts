@@ -134,8 +134,13 @@ async function run(call: ThreadCall): Promise<number> {
     return 0;
   }
   if (kind === "hang-child") {
-    // The grandchild holds no pipe of the test, so the test's own pipes close when the test process is killed.
-    spawnSync(process.execPath, ["-e", "setTimeout(() => {}, 3000)"], { stdio: "ignore" });
+    // It starts in versionRoot, not in the call's directory: the test deletes that directory after the kill, and Windows
+    // refuses to delete a directory that a live process uses as its current one. It holds no pipe of the test, so the
+    // pipes close when the test process is killed.
+    spawnSync(process.execPath, ["-e", "setTimeout(() => {}, 3000)"], {
+      cwd: versionRoot,
+      stdio: "ignore",
+    });
     return 0;
   }
   if (kind === "hang-thread") return new Promise<number>(() => {});
