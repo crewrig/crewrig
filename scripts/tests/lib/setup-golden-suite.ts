@@ -4,14 +4,16 @@
 // EVERY case. Both legs run the TypeScript entry (`shell` through the forwarding shim, `ts`
 // directly) and are compared against the same fixtures, recorded from the original shell.
 // Each CLI's cases are in two halves, one per test file (setup-golden-<cli>.test.ts and
-// setup-golden-<cli>-b.test.ts), so the two files take about the same time.
+// setup-golden-<cli>-b.test.ts), so the two files take about the same time. In compare mode a case
+// also has to pass assertRegenWritesNothing, so the eight suites check the regeneration of every case
+// (setup-oracle). The regeneration family runs setup-golden-claude.test.ts in regen mode only.
 
 import assert from "node:assert/strict";
 import { before, describe, test } from "node:test";
 
 import { realHomeGuard } from "./real-home-guard.ts";
 import { casesFor } from "./setup-golden-all.ts";
-import { checkGolden } from "./setup-golden-regen.ts";
+import { assertRegenWritesNothing, checkGolden, isRegen } from "./setup-golden-regen.ts";
 import { runSetupCase } from "./setup-golden-run.ts";
 import type { GoldenCase, Cli } from "./setup-golden-types.ts";
 import { IMPL } from "./setup-sandbox.ts";
@@ -55,7 +57,9 @@ export function defineGoldenSuite(cli: Cli, half: GoldenHalf): void {
       for (const leg of legs) {
         test(`${c.id} [${leg}]`, async () => {
           try {
-            checkGolden(c, await runSetupCase(c, leg), leg);
+            const result = await runSetupCase(c, leg);
+            checkGolden(c, result, leg);
+            if (!isRegen()) assertRegenWritesNothing(c, result, leg);
           } finally {
             guard?.assertUnchanged();
           }

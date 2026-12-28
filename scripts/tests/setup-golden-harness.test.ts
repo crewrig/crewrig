@@ -1,6 +1,6 @@
 // setup-golden-harness.test.ts — unit tests of the setup golden harness (spec 0256 requirement 7):
-// placeholders, the before/after tree, modes, `.golden` names, the regen directory and the
-// failure message. A tiny fake setup stands in for the real one, written into the TEMPORARY
+// placeholders, the before/after tree, modes, `.golden` names, the regen directory, the regeneration
+// check and the failure message. A tiny fake setup stands in for the real one, written into the TEMPORARY
 // sandbox by `seed`; no real setup runs here.
 
 import assert from "node:assert/strict";
@@ -11,6 +11,7 @@ import { after, test } from "node:test";
 
 import {
   FIXTURES_DIR,
+  assertRegenWritesNothing,
   checkGolden,
   goldenDir,
   normalize,
@@ -176,4 +177,65 @@ test("a failing comparison names the case and prints a readable diff", () => {
       return true;
     },
   );
+});
+
+/** Every file under `dir` with its text, keyed by the path relative to `dir`. */
+function filesUnder(dir: string): Map<string, string> {
+  const files = new Map<string, string>();
+  for (const entry of fs.readdirSync(dir, { recursive: true, withFileTypes: true })) {
+    if (!entry.isFile()) continue;
+    const file = path.join(entry.parentPath, entry.name);
+    files.set(path.relative(dir, file), fs.readFileSync(file, "utf8"));
+  }
+  return files;
+}
+
+/** Runs `body` with `dir` as the temporary directory of os.tmpdir(), whichever variable the platform reads. */
+function inTmpdir(dir: string, body: () => void): void {
+  const keys = ["TMPDIR", "TMP", "TEMP"] as const;
+  const saved = keys.map((key) => [key, process.env[key]] as const);
+  for (const key of keys) process.env[key] = dir;
+  try {
+    body();
+  } finally {
+    for (const [key, value] of saved) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
+test("assertRegenWritesNothing: a clean capture passes and leaves no temporary directory", () => {
+  const base = tmp();
+  const scratch = tmp();
+  const result = runCase(fakeCase, "shell");
+  writeGolden("claude", "fake-run", result, base);
+  inTmpdir(scratch, () => {
+    assert.doesNotThrow(() => assertRegenWritesNothing(fakeCase, result, "shell", base));
+  });
+  assert.deepEqual(fs.readdirSync(scratch), []);
+});
+
+test("assertRegenWritesNothing: a drifted capture throws naming the case and the file, and leaves the store unchanged", () => {
+  const base = tmp();
+  const scratch = tmp();
+  const result = runCase(fakeCase, "shell");
+  writeGolden("claude", "fake-run", result, base);
+  const stored = filesUnder(base);
+  const drifted = { ...result, stdout: "changed line\n" };
+  inTmpdir(scratch, () => {
+    assert.throws(
+      () => assertRegenWritesNothing(fakeCase, drifted, "ts", base),
+      (error: unknown) => {
+        const message = error instanceof Error ? error.message : "";
+        assert.match(
+          message,
+          /^a regeneration of claude\/fake-run \[ts\] would write stdout\.golden$/,
+        );
+        return true;
+      },
+    );
+  });
+  assert.deepEqual(fs.readdirSync(scratch), []);
+  assert.deepEqual(filesUnder(base), stored);
 });
