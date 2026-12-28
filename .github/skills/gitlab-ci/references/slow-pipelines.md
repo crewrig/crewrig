@@ -49,6 +49,17 @@ glab api "projects/:fullpath/jobs/<job-id>/trace" |
   awk -F: '$1 == "section_start" {s[$3] = $2} $1 == "section_end" {print $2 - s[$3] "s " $3}'
 ```
 
+`prepare_executor`, `get_sources` and `restore_cache` are fixed cost. The dependency install is
+hidden inside `step_script`, with the real work. To time it, print a section of your own around it
+in `before_script`, and read the log again:
+
+```yaml
+before_script:
+  - printf '\e[0Ksection_start:%d:install\r\e[0KInstall\n' "$(date +%s)"
+  - npm ci
+  - printf '\e[0Ksection_end:%d:install\r\e[0K\n' "$(date +%s)"
+```
+
 With a fixed part `F` and a divisible part `W`, `n` jobs take `F + W/n` each at best and cost
 `n*F + W`. When `F` is close to `W/n`, another split gives little: reduce `F` first
 (`caching-and-artifacts.md`) or merge small jobs that repeat the same setup.

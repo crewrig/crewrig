@@ -276,15 +276,15 @@
   ],
   "trigger_probes": [
     {
+      "query": "Every push to my feature branch starts two pipelines in GitLab, one for the branch and one for the merge request. How do I stop the duplicate?",
+      "should_trigger": true
+    },
+    {
       "query": "Write a GitLab CI/CD component with spec:inputs that builds and pushes a container image, so other projects can include it.",
       "should_trigger": true
     },
     {
       "query": "Here is our Jenkinsfile with build, test and deploy stages. Migrate it to a .gitlab-ci.yml.",
-      "should_trigger": true
-    },
-    {
-      "query": "glab ci lint says my .gitlab-ci.yml is invalid: 'jobs:deploy config contains unknown keys: needs_stage'. What is wrong?",
       "should_trigger": true
     },
     {

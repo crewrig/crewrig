@@ -32,8 +32,8 @@ longest. Compute both chains before you promise a figure.
 - The job with the most minutes, often a matrix, can be off the critical path: shortening it
   lowers the cost and leaves the wait as it is. Splitting a job does the opposite.
 - On a private repository, the billable time of each job on a GitHub-hosted runner is rounded
-  up to the next minute, so many short jobs cost more than their durations suggest. Public
-  repositories and self-hosted runners accrue no billable minutes.
+  up to the next minute, so many short jobs cost more than their durations suggest. Self-hosted
+  runners, and standard runners in public repositories, are free; larger runners are always billed.
 
 Say which of the two the target is about.
 
