@@ -116,7 +116,7 @@ describe("R11: the arguments are decided before any I/O (code 2, nothing written
       const org = makeOrg(sb, SKILL("alpha"), { git: true });
       const before = digest(org);
 
-      const run = check(sb, org, args);
+      const run = check(sb, org, args, { spawned: true });
 
       assert.equal(run.code, 2, run.out);
       assert.equal(run.stdout, "");
@@ -130,7 +130,7 @@ describe("R11: the arguments are decided before any I/O (code 2, nothing written
     const sb = makeSandbox();
     const org = makeOrg(sb, SKILL("alpha"), { git: true });
 
-    const run = check(sb, org, ["--strict", "--json", "--base", "HEAD"]);
+    const run = check(sb, org, ["--strict", "--json", "--base", "HEAD"], { spawned: true });
 
     assert.equal(run.code, 0, run.out);
     assert.equal((JSON.parse(run.stdout) as { ok: boolean }).ok, true);
@@ -156,7 +156,7 @@ describe("R11: the arguments are decided before any I/O (code 2, nothing written
     put(plain, "artifacts/org/commands/c.md", commandText("c"));
     const before = digest(plain);
 
-    const run = check(sb, plain, [], { cwd: plain });
+    const run = check(sb, plain, [], { cwd: plain, spawned: true });
 
     assert.equal(run.code, 1, run.out);
     assert.equal(run.stdout, "");

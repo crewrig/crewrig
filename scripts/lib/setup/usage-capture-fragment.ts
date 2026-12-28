@@ -14,7 +14,7 @@ import { parseHandler } from "../hook-recognition.ts";
 import type { Spawner } from "./context.ts";
 import type { HooksCtx } from "./hooks-rewrite.ts";
 import { isCapture, isObj, type Json } from "./session-recording-merge.ts";
-import { createSpawner } from "./spawner.ts";
+import { createSpawner, spawnFloorGuard } from "./spawner.ts";
 import { captureShape, isUnsafePath, unknownCliMessage } from "./usage-capture-state.ts";
 
 /** What the usage-capture steps read from the setup context (a `SetupCtx` satisfies it). */
@@ -50,7 +50,7 @@ export function usageCaptureRequireNodeFloor(ctx: UcCtx, deps: UcDeps = {}): boo
     );
     return false;
   }
-  const res = spawn(["node", guard]);
+  const res = spawnFloorGuard(ctx, spawn, guard);
   if (res.status === 127) {
     ctx.io.err(noNode);
     return false;

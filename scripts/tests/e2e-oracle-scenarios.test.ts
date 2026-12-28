@@ -6,13 +6,12 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
-import { describe, it, type TestContext } from "node:test";
+import { describe, it } from "node:test";
 
 import { cases } from "./lib/e2e-oracle-cases.ts";
-import { goldenPath, observe, REPO_ROOT, RUN_ENTRY, serialise } from "./lib/e2e-oracle-observe.ts";
-import type { OracleCase } from "./lib/e2e-oracle-types.ts";
+import { goldenPath } from "./lib/e2e-oracle-observe.ts";
+import { defineEntryLeg } from "./lib/e2e-oracle-entry-suite.ts";
 
-const GOLDENS = path.join(import.meta.dirname, "fixtures", "e2e-oracle", "scenarios");
 const DEFAULTS = path.resolve(import.meta.dirname, "..", "..", "tests", "e2e", "defaults.toml");
 const ids = cases.map((c) => c.id);
 
@@ -60,37 +59,5 @@ describe("e2e oracle registry", () => {
   });
 });
 
-const SCENARIOS = path.join(REPO_ROOT, "tests", "e2e", "scenarios");
-
-/** Why the entry leg cannot run for a case, else null. */
-const entryBlocker = (c: OracleCase): string | null => {
-  if (!fs.existsSync(RUN_ENTRY)) return "tests/e2e/run.ts does not exist yet";
-  if (!fs.existsSync(path.join(SCENARIOS, c.scenario, "run.ts"))) {
-    return `tests/e2e/scenarios/${c.scenario}/run.ts does not exist yet`;
-  }
-  return null;
-};
-
-function replay(c: OracleCase, leg: "entry", t: TestContext): void {
-  const tuple = observe(c, leg);
-  assert.equal(tuple.exit, c.expectedExit, `${leg} runner exit of ${c.id}`);
-  const golden = goldenPath(GOLDENS, c);
-  if (!fs.existsSync(golden)) {
-    t.todo("golden not recorded yet");
-    return;
-  }
-  assert.equal(serialise(tuple), fs.readFileSync(golden, "utf8"));
-}
-
-describe("e2e oracle scenarios: entry leg", () => {
-  for (const c of cases) {
-    it(c.id, (t) => {
-      const blocker = entryBlocker(c);
-      if (blocker !== null) {
-        t.todo(blocker);
-        return;
-      }
-      replay(c, "entry", t);
-    });
-  }
-});
+// The entry leg of the registered cases is in two halves: this file runs half a, e2e-oracle-scenarios-b.test.ts half b.
+defineEntryLeg("a");

@@ -101,9 +101,6 @@ capabilities:
           - "scripts/tests/crewrig-author-dispatch.test.ts"
           - "scripts/tests/crewrig-usage-price-org.test.ts"
           - "package-lock.json" # gap
-          - "scripts/tests/crewrig-author-check.test.ts" # gap
-          - "scripts/tests/crewrig-author-evals.test.ts" # gap
-          - "scripts/tests/crewrig-author-promote.test.ts" # gap
           - "scripts/tests/crewrig-author-skill.test.ts" # gap
           - "scripts/tests/crewrig-feedback-routing.test.ts" # gap
           - "scripts/tests/crewrig-launcher-floor.test.ts" # gap

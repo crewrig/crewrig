@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1343
-version: 1.0.3
+version: 1.0.4
 ---
 
 # Bash tests of build, bundled scripts and checks in TypeScript
@@ -696,7 +696,7 @@ None of the three suites sources `scripts/lib/common.sh` or another shell librar
 
 | replacement file | what it holds | est. lines |
 |---|---|---|
-| `scripts/tests/create-extension-combinations.test.ts` (new) | G1: 64 generated tests (`for mask`), each in its own cloned template, scaffold via `node scripts/create-extension.ts --components=<list>` (no fzf), placeholder sweep, `node scripts/build-extension.ts --check <name>`; `describe` with `concurrency` so the 64 clones fit the 300 s budget; one extra test: mask 63 through `bash scripts/create-extension.sh` with `CREWRIG_TEST_FZF_SELECTION` and a stub `fzf` ignored (shim path, as the Bash suite ran it) | ~170 |
+| `scripts/tests/create-extension-combinations.test.ts` and `create-extension-combinations-b.test.ts` (new) | G1: 64 generated tests (`for mask`), 32 in each file, each in its own cloned template, scaffold via `node scripts/create-extension.ts --components=<list>` (no fzf), placeholder sweep, `node scripts/build-extension.ts --check <name>`; `describe` with `concurrency` so the 64 clones fit the 300 s budget; one extra test: mask 63 through `bash scripts/create-extension.sh` with `CREWRIG_TEST_FZF_SELECTION` and a stub `fzf` ignored (shim path, as the Bash suite ran it) | ~170 |
 | `scripts/tests/create-extension-gap-derivation.test.ts` (new) | G3, G4, G5 on a sandbox whose `extension-targets.json` has `copilot.mcpDelivery = false` | ~110 |
 | `scripts/tests/create-extension-prompt.test.ts` (PR #1669, not ours) | replaces the fzf stub; add nothing | 0 |
 

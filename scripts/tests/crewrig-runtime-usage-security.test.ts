@@ -13,6 +13,7 @@ import path from "node:path";
 import { before, describe, test } from "node:test";
 import { parseFamilyArguments } from "../lib/crewrig-cli/runtime/args.ts";
 import { checkCommitSha } from "../lib/crewrig-cli/runtime/usage-checks.ts";
+import { refusalAnswer } from "./lib/family-thread.ts";
 import { REPO, testManifestEntries, trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import {
   NO_POSIX_FIXTURES,
@@ -53,13 +54,17 @@ describe("--sha of `usage price --refresh-pricelist` is a 40-hex commit SHA, che
     ["an empty value", ""],
   ];
 
-  for (const [label, sha] of BAD) {
+  for (const [index, [label, sha]] of BAD.entries()) {
     test(`${label}: exit 2, one line, nothing written, the value is not echoed`, async () => {
       const { world, env } = await usageWorld(rigs, servers);
       const usageRoot = env["CREWRIG_USAGE_ROOT"] ?? "";
       const before = { ...digestsOf(world), usage: digestTree(usageRoot) };
 
-      const run = await world.run(["usage", "price", "--refresh-pricelist", "--sha", sha], { env });
+      const run = await refusalAnswer(
+        world,
+        ["usage", "price", "--refresh-pricelist", "--sha", sha],
+        { env, spawned: index === 0 },
+      );
 
       assert.equal(run.code, 2, run.out);
       assert.equal(run.stdout, "", "standard output");
@@ -82,7 +87,7 @@ describe("--sha of `usage price --refresh-pricelist` is a 40-hex commit SHA, che
       ["price", "--period", "2026-12", "--sha", "nope"],
       ["price", "--sha", "../x", "--refresh-pricelist"],
     ]) {
-      const run = await world.run(["usage", ...args], { env });
+      const run = await refusalAnswer(world, ["usage", ...args], { env });
 
       assert.equal(run.code, 2, `${args.join(" ")}: ${run.out}`);
       assert.match(run.stderr, /--sha must be a 40-hex commit SHA\./);

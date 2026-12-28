@@ -16,14 +16,9 @@ import {
   parseCommandArguments,
   type CommandName,
 } from "./lib/crewrig-cli/command-args.ts";
-import { parseInitArguments } from "./lib/crewrig-cli/args.ts";
 import { commandCode, runEntry } from "./lib/crewrig-cli/exit.ts";
 import { checkOrgDir } from "./lib/crewrig-cli/org-dir.ts";
-import { parseGitlabHosts } from "./lib/crewrig-cli/forge.ts";
-import { originReader } from "./lib/crewrig-cli/origin.ts";
-import { runInit } from "./lib/crewrig-cli/scaffold.ts";
-import { familyNamed } from "./lib/crewrig-cli/runtime/families.ts";
-import { runFamily } from "./lib/crewrig-cli/runtime/run.ts";
+import { runFamilyCommand, runInitCommand } from "./lib/crewrig-cli/entry-commands.ts";
 
 /** The root of the pinned version: this file sits in its scripts/ directory. */
 const VERSION_ROOT = path.resolve(import.meta.dirname, "..");
@@ -160,34 +155,22 @@ async function dispatch(argv: readonly string[]): Promise<number> {
   if (command === "catalog") return runCatalogCommand(rest);
   if (command === "author") return runAuthorCommand(rest);
   if (command === "components") return runComponentsCommand(rest);
-  const family = familyNamed(command);
-  if (family !== undefined) {
-    return runFamily(family, rest, {
-      env: process.env,
-      out: (text) => void process.stdout.write(text),
-      err: (text) => void process.stderr.write(text),
-    });
-  }
+  const family = await runFamilyCommand(command, rest, {
+    env: process.env,
+    out: (text) => void process.stdout.write(text),
+    err: (text) => void process.stderr.write(text),
+  });
+  if (family !== undefined) return family;
   if (command !== "init") {
     console.error(`crewrig: unknown command ${JSON.stringify(command)} (commands: ${COMMANDS})`);
     return 2;
   }
-  const gitlabHosts = parseGitlabHosts(process.env.CREWRIG_GITLAB_HOSTS);
-  const parsed = parseInitArguments(rest, gitlabHosts);
-  if (!parsed.ok) {
-    console.error(parsed.message);
-    return 2;
-  }
-  const cwd = process.cwd();
-  return runInit({
-    cwd,
+  return runInitCommand(rest, {
+    cwd: process.cwd(),
     templateRoot: VERSION_ROOT,
-    feedbackRepo: parsed.feedbackRepo,
-    ci: parsed.ci,
-    origin: originReader(cwd),
-    gitlabHosts,
     env: process.env,
     platform: process.platform,
+    err: (message) => console.error(message),
   });
 }
 

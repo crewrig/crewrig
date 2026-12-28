@@ -115,7 +115,7 @@ describe("R13: usage errors and unknown skills are code 2 and write nothing", ()
       const org = withSkill(sb);
       const before = [listTree(org), outsideDist(org)];
 
-      const run = evals(sb, org, args);
+      const run = evals(sb, org, args, { spawned: true });
 
       assert.equal(run.code, 2, run.out);
       assert.equal(run.stdout, "");
@@ -173,7 +173,7 @@ describe("R13: usage errors and unknown skills are code 2 and write nothing", ()
     const sb = makeSandbox();
     const org = withSkill(sb, "community");
 
-    const run = evals(sb, org, ["alpha", "--mock"]);
+    const run = evals(sb, org, ["alpha", "--mock"], { spawned: true });
 
     assert.equal(run.code, 0, run.out);
   });
@@ -184,7 +184,7 @@ describe("R13: the preconditions are code 1", () => {
     const sb = makeSandbox();
     const org = makeOrg(sb, skillFiles("alpha"), { git: true });
 
-    const run = evals(sb, org, ["alpha", "--mock"]);
+    const run = evals(sb, org, ["alpha", "--mock"], { spawned: true });
 
     assert.equal(run.code, 1, run.out);
     assert.match(

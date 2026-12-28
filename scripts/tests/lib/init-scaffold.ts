@@ -11,6 +11,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { loadConfig, validateCanonicalRepo } from "../../lib/build-components/config.ts";
+import { inThread } from "./cli-thread.ts";
 import {
   NO_TYPELESS_WARNING,
   REPO,
@@ -186,14 +187,36 @@ export function initEntry(): string {
   return cachedEntry;
 }
 
-/** `node <entry point> init <args>` in `dir`, as the launcher would run it from a verified version (`initEntry`). */
+/**
+ * `node <entry point> init <args>` in `dir`, as the launcher would run it from a verified version (`initEntry`). With `thread`,
+ * a call that has no option of its own and is not `spawned` runs in the warm thread (cli-thread.ts): the refusals of `init`
+ * write nothing and start no process, so the thread answers them as the child would. A successful `init` never does.
+ */
 export function runInit(
   rig: Rig,
   dir: string,
   args: readonly string[] = [],
-  options: RunOptions & { entry?: string } = {},
+  options: RunOptions & { entry?: string; thread?: boolean; spawned?: boolean } = {},
 ): Promise<RunResult> {
-  const { entry = initEntry(), ...rest } = options;
+  const { entry = initEntry(), thread = false, spawned = false, ...rest } = options;
+  if (thread && !spawned && Object.values(rest).every((value) => value === undefined)) {
+    const started = Date.now();
+    const answer = inThread({
+      kind: "init",
+      versionRoot: path.dirname(path.dirname(entry)),
+      cwd: dir,
+      argv: args,
+      env: rig.env(),
+    });
+    return Promise.resolve({
+      code: answer.code,
+      signal: null,
+      stdout: answer.stdout,
+      stderr: answer.stderr,
+      out: answer.out,
+      ms: Date.now() - started,
+    });
+  }
   return runNode(rig, entry, ["init", ...args], {
     cwd: dir,
     nodeArgs: [NO_TYPELESS_WARNING],

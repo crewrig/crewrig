@@ -17,35 +17,25 @@
 // A family is enrolled when its regeneration runs to an empty diff on the tree on Linux. EXCLUDED
 // lists the others with the reason; each one gets an issue, never a silent skip.
 
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = path.resolve(import.meta.dirname, "..", "..", "..");
-const NODE = ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"];
-const SETUP_SUITES = ["claude", "gemini", "copilot", "antigravity"].map(
-  (cli) => `scripts/tests/setup-golden-${cli}.test.ts`,
-);
-const MAX_BUFFER = 64 * 1024 * 1024;
-const FAMILY_TIMEOUT_MS = 15 * 60 * 1000;
-const GIT_IDENTITY = [
-  "-c",
-  "core.hooksPath=/dev/null",
-  "-c",
-  "user.name=golden-regen-selftest",
-  "-c",
-  "user.email=golden-regen-selftest@localhost",
-];
+import {
+  COPIES,
+  type Family,
+  makeCopy,
+  restore,
+  runFamiliesInCopies,
+  runFamily,
+} from "./golden-regen-copies.ts";
 
-export interface Family {
-  readonly id: string;
-  /** Environment that switches the family's regeneration on. */
-  readonly env: Readonly<Record<string, string>>;
-  /** Arguments of the node executable. */
-  readonly args: readonly string[];
-}
+const NODE = ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"];
+const SETUP_SUITES = ["claude", "gemini", "copilot", "antigravity"].flatMap((cli) => [
+  `scripts/tests/setup-golden-${cli}.test.ts`,
+  `scripts/tests/setup-golden-${cli}-b.test.ts`,
+]);
 
 export const FAMILIES: readonly Family[] = [
   { id: "taskfile-tree", env: {}, args: [...NODE, "scripts/regen-taskfile-tree.ts"] },
@@ -145,86 +135,7 @@ function complain(message: string): void {
   process.stderr.write(`golden-regen-selftest: ${message}\n`);
 }
 
-/** The environment of every child process; a git hook's GIT_DIR must not leak into the copy. */
-function childEnv(extra: Readonly<Record<string, string>> = {}): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...process.env, ...extra };
-  for (const key of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_PREFIX"]) delete env[key];
-  return env;
-}
-
-function git(cwd: string, args: readonly string[]): string {
-  const result = spawnSync("git", [...GIT_IDENTITY, ...args], {
-    cwd,
-    env: childEnv(),
-    encoding: "utf8",
-    maxBuffer: MAX_BUFFER,
-  });
-  if (result.status !== 0) {
-    throw new Error(`git ${args.join(" ")} failed in ${cwd}: ${result.stderr.trim()}`);
-  }
-  return result.stdout;
-}
-
-/** Copies the tracked and untracked, not ignored, files of ROOT into `dir`, then commits them as the baseline. */
-function makeCopy(dir: string): void {
-  const files = git(ROOT, ["ls-files", "-co", "--exclude-standard", "-z"]).split("\0");
-  for (const rel of files.filter((file) => file !== "")) {
-    const src = path.join(ROOT, rel);
-    const stat = fs.lstatSync(src, { throwIfNoEntry: false });
-    if (stat === undefined || stat.isDirectory()) continue; // deleted in the worktree
-    const dst = path.join(dir, rel);
-    fs.mkdirSync(path.dirname(dst), { recursive: true });
-    if (stat.isSymbolicLink()) fs.symlinkSync(fs.readlinkSync(src), dst);
-    else fs.copyFileSync(src, dst);
-  }
-  // A copy, not a symlink: loadDependency (scripts/lib/require-dependency.ts) accepts a package only when its
-  // realpath lies under the checkout's own node_modules, so a symlinked tree reports every dependency missing.
-  if (fs.existsSync(path.join(ROOT, "node_modules"))) {
-    fs.cpSync(path.join(ROOT, "node_modules"), path.join(dir, "node_modules"), {
-      recursive: true,
-      verbatimSymlinks: true,
-    });
-  }
-  git(dir, ["init", "-q"]);
-  git(dir, ["add", "-A"]);
-  git(dir, ["commit", "-qm", "baseline"]);
-}
-
-/** The paths the working tree of `dir` differs from the baseline in, untracked files included. */
-function changedFiles(dir: string): string[] {
-  return git(dir, ["status", "--porcelain", "--untracked-files=all"])
-    .split("\n")
-    .filter((line) => line !== "")
-    .map((line) => line.slice(3));
-}
-
-function restore(dir: string): void {
-  git(dir, ["checkout", "-q", "--", "."]);
-  git(dir, ["clean", "-fdq"]);
-}
-
-/** Runs one family's regeneration in `dir`; returns the failure ("dead (exit N)" or "would change ...") or undefined. */
-function runFamily(family: Family, dir: string): string | undefined {
-  const result = spawnSync(process.execPath, [...family.args], {
-    cwd: dir,
-    env: childEnv(family.env),
-    encoding: "utf8",
-    maxBuffer: MAX_BUFFER,
-    timeout: FAMILY_TIMEOUT_MS,
-  });
-  if (result.error !== undefined || result.status !== 0) {
-    const output = `${result.stdout}${result.stderr}`.trimEnd().split("\n").slice(-15);
-    process.stderr.write(`${output.join("\n")}\n`);
-    const why = result.error !== undefined ? result.error.message : `exit ${String(result.status)}`;
-    return `dead (${why})`;
-  }
-  const changed = changedFiles(dir);
-  if (changed.length === 0) return undefined;
-  const shown = changed.slice(0, 10).join(", ");
-  return `would change ${shown}${changed.length > 10 ? ` and ${changed.length - 10} more` : ""}`;
-}
-
-function main(argv: readonly string[]): number {
+async function main(argv: readonly string[]): Promise<number> {
   const known = FAMILIES.map((family) => family.id);
   const table = shardProblems(known, SHARDS);
   if (table.length > 0) {
@@ -262,24 +173,31 @@ function main(argv: readonly string[]): number {
   if (shard !== undefined) say(`shard ${shard}: ${selected.map((family) => family.id).join(", ")}`);
   for (const excluded of EXCLUDED) say(`excluded ${excluded.id}: ${excluded.reason}`);
 
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "golden-regen-selftest-"));
-  let failed = 0;
-  try {
-    makeCopy(dir);
-    for (const family of selected) {
-      const started = Date.now();
-      const failure = runFamily(family, dir);
-      restore(dir);
-      const seconds = ((Date.now() - started) / 1000).toFixed(1);
-      if (failure === undefined) {
-        say(`${family.id} ok (${seconds}s)`);
-      } else {
-        failed += 1;
-        complain(`FAIL ${family.id}: ${failure} (${seconds}s)`);
+  const reports = await runFamiliesInCopies(selected, COPIES, {
+    make: () => {
+      const dir = fs.mkdtempSync(path.join(os.tmpdir(), "golden-regen-selftest-"));
+      try {
+        makeCopy(dir);
+      } catch (error) {
+        fs.rmSync(dir, { recursive: true, force: true });
+        throw error;
       }
+      return dir;
+    },
+    run: runFamily,
+    restore,
+    remove: (dir) => fs.rmSync(dir, { recursive: true, force: true }),
+  });
+  let failed = 0;
+  for (const report of reports) {
+    const seconds = report.seconds.toFixed(1);
+    if (report.failure === undefined) {
+      say(`${report.family.id} ok (${seconds}s)`);
+      continue;
     }
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
+    failed += 1;
+    if (report.tail !== "") process.stderr.write(`${report.tail}\n`);
+    complain(`FAIL ${report.family.id}: ${report.failure} (${seconds}s)`);
   }
   say(
     failed === 0
@@ -292,4 +210,14 @@ function main(argv: readonly string[]): number {
 // Guarded, so that a test can import SHARDS and shardProblems without running the selftest.
 const invokedDirectly =
   process.argv[1] !== undefined && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
-if (invokedDirectly) process.exitCode = main(process.argv.slice(2));
+if (invokedDirectly) {
+  main(process.argv.slice(2)).then(
+    (code) => {
+      process.exitCode = code;
+    },
+    (error: unknown) => {
+      complain(error instanceof Error ? error.message : String(error));
+      process.exitCode = 1;
+    },
+  );
+}

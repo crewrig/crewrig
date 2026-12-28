@@ -1,9 +1,11 @@
 // ci-launcher-shards.test.ts — the launcher suites run in shards (ticket #2156): two Linux tasks (`crewrig-launcher-ts` and
-// `crewrig-launcher-ts-b`, taskfiles/ci/modules.yml) and three Windows tasks (`windows-crewrig-launcher`, `-b` and `-c`,
-// taskfiles/ci/windows.yml). Asserted here: each task runs one test command with no flag, so a shard keeps the flags of the
-// single task it came from; no file is named twice, and no file is in two shards of a platform; the Windows shards hold
-// the Linux files but the floor case, the author suites and the POSIX-only suites; the capabilities of the shards of a
-// platform share their `paths:` and `requires`, so a change that starts one starts all. Read-only: the Taskfiles and the
+// `crewrig-launcher-ts-b`, taskfiles/ci/modules.yml; `release-framework-modules-ts` runs their hook runner and install record
+// suites, to balance the lanes, issue #2641) and three Windows tasks (`windows-crewrig-launcher`, `-b` and `-c`,
+// taskfiles/ci/windows.yml). `windows-crewrig-author` holds the author suites and some launcher suites, which it took to
+// balance the four tasks (issue #2641). Asserted here: each task runs one test command with no flag, so a shard keeps the
+// flags of the single task it came from; no file is named twice, and no file is in two tasks of a platform; the four Windows
+// tasks hold the Linux files but the floor case, the authoring skill suite and the POSIX-only suite; the capabilities of the
+// shards of a platform share their `paths:` and `requires`, so a change that starts one starts all. Read-only: the Taskfiles and the
 // reference.
 // The "at most one Linux capability runs a test file" rule is ci-linux-test-single-run.test.ts; "every test file is wired"
 // is the test-wiring check; this file adds the Windows side and the shape of the shards.
@@ -25,23 +27,23 @@ const LINUX = {
   taskfile: "taskfiles/ci/modules.yml",
   ids: ["crewrig-launcher-ts", "crewrig-launcher-ts-b"],
 };
+/** The Linux launcher suites that `release-framework-modules-ts` runs next to its own, by the start of their name. */
+const MOVED = /^crewrig-(?:org-hook-runner|install-record)-/;
+const FRAMEWORK = "release-framework-modules-ts";
 const WINDOWS = {
   taskfile: "taskfiles/ci/windows.yml",
   ids: ["windows-crewrig-launcher", "windows-crewrig-launcher-b", "windows-crewrig-launcher-c"],
 };
+/** The Windows tasks that hold the launcher and author suites: the three shards, and the author task with its own `paths:`. */
+const WINDOWS_HOLDERS = { ...WINDOWS, ids: [...WINDOWS.ids, "windows-crewrig-author"] };
 /**
- * The Linux files that no Windows shard runs: the floor case (simulated versions below Node.js 24), the author suites and the usage price organization suite (windows-crewrig-author, spec 0320 R14), the organization
- * authoring skill suite (windows-crewrig-extension, spec 0320 R5 to R21), and the POSIX-only suite of the feedback route (a `python3` shim on a sh PATH, spec 0323 R5).
+ * The Linux files that none of these Windows tasks runs: the floor case (simulated versions below Node.js 24), the
+ * organization authoring skill suite (windows-crewrig-extension, spec 0320 R5 to R21), and the POSIX-only suite of the
+ * feedback route (a `python3` shim on a sh PATH, spec 0323 R5).
  */
 const LINUX_ONLY = [
   "crewrig-launcher-floor.test.ts",
   "crewrig-author-skill.test.ts",
-  "crewrig-author-check.test.ts",
-  "crewrig-author-evals.test.ts",
-  "crewrig-author-promote.test.ts",
-  "crewrig-author-format.test.ts",
-  "crewrig-author-dispatch.test.ts",
-  "crewrig-usage-price-org.test.ts",
   "crewrig-feedback-routing.test.ts",
 ];
 
@@ -91,18 +93,33 @@ function checkShards(platform: { taskfile: string; ids: string[] }): Map<string,
 }
 
 describe("the Linux launcher shards", () => {
-  checkShards(LINUX);
+  const linux = checkShards({ ...LINUX, ids: [...LINUX.ids, FRAMEWORK] });
+
+  it(`the hook runner and install record suites run in ${FRAMEWORK} only`, () => {
+    const named = fs.readdirSync(TESTS).filter((file) => MOVED.test(file));
+    assert.ok(named.length > 0);
+    assert.deepEqual(
+      linux
+        .get(FRAMEWORK)
+        ?.filter((file) => MOVED.test(file))
+        .sort(),
+      named.sort(),
+    );
+  });
 });
 
-describe("the Windows launcher shards", () => {
-  const windows = checkShards(WINDOWS);
+describe("the Windows launcher and author tasks", () => {
+  const windows = checkShards(WINDOWS_HOLDERS);
 
-  it("hold the files of the Linux shards, but the floor case, the author suites and the POSIX-only suites", () => {
-    const linux = LINUX.ids.flatMap((id) => shardFiles(LINUX.taskfile, id));
+  it("hold the files of the Linux shards, but the floor case, the authoring skill suite and the POSIX-only suite", () => {
+    const linux = [
+      ...LINUX.ids.flatMap((id) => shardFiles(LINUX.taskfile, id)),
+      ...shardFiles(LINUX.taskfile, FRAMEWORK).filter((file) => MOVED.test(file)),
+    ];
     assert.deepEqual(
       LINUX_ONLY.filter((file) => !linux.includes(file)),
       [],
-      "the Linux shards run the floor case, the author suites and the POSIX-only suites",
+      "the Linux shards run the floor case, the authoring skill suite and the POSIX-only suite",
     );
     assert.deepEqual(
       [...windows.values()].flat().sort(),

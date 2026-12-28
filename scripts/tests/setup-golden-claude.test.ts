@@ -1,4 +1,5 @@
-// setup-golden-claude.test.ts — the golden matrix of setup-claude-interactive (spec 0256 requirement 7).
+// setup-golden-claude.test.ts — the golden matrix of setup-claude-interactive (spec 0256 requirement 7), half a of
+// its cases; setup-golden-claude-b.test.ts runs the other half (lib/setup-golden-suite.ts).
 import { defineGoldenSuite } from "./lib/setup-golden-suite.ts";
 
-defineGoldenSuite("claude");
+defineGoldenSuite("claude", "a");

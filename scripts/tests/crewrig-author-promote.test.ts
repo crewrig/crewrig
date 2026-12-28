@@ -206,7 +206,7 @@ describe("R15: a component moves whole, byte for byte, and nothing else changes"
       const org = orgWith(sb, [[type, "alpha"]], component("skill", "other", "org"), true);
       const before = treeSnapshot(org);
 
-      const run = promote(sb, org, [type, "alpha"]);
+      const run = promote(sb, org, [type, "alpha"], { spawned: true });
 
       assert.equal(run.code, 0, run.out);
       assertPromoted(org, type, "alpha", before);
@@ -374,7 +374,7 @@ describe("R15 (c): --dry-run prints the move and creates nothing", () => {
     );
     const before = treeSnapshot(org);
 
-    const run = promote(sb, org, ["--dry-run", "skill", "alpha"]);
+    const run = promote(sb, org, ["--dry-run", "skill", "alpha"], { spawned: true });
 
     assert.equal(run.code, 1, run.out);
     assert.doesNotMatch(run.stdout, /Dry run/);
@@ -432,7 +432,7 @@ describe("R1: the arguments are decided before any I/O (code 2, nothing written)
       const org = orgWith(sb, [["skill", "alpha"]], {}, true);
       const before = treeSnapshot(org);
 
-      const run = promote(sb, org, args);
+      const run = promote(sb, org, args, { spawned: true });
 
       assert.equal(run.code, 2, run.out);
       assert.equal(run.stdout, "");

@@ -16,6 +16,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { inThread } from "./cli-thread.ts";
 import { REPO } from "./launcher-rig.ts";
 import { treeDigest } from "./org-toolchain.ts";
 import { readTarGz } from "./tar-reader.ts";
@@ -173,9 +174,15 @@ export interface RunOptions {
   readonly moduleRoot?: string;
   /** How long the child may run before it is killed and the run throws (default 120 s); a case that must not hang gives less. */
   readonly timeoutMs?: number;
+  /** true keeps the case in a child process: a case that tests the process itself (its exit, its streams) says so here. */
+  readonly spawned?: boolean;
 }
 
-/** Run `runAuthorCheck`, `runAuthorEvals` or `runAuthorPromote` of `versionRoot` (the module and the data it reads) in a child process; resolves once it has exited. */
+/**
+ * Run `runAuthorCheck`, `runAuthorEvals` or `runAuthorPromote` of `versionRoot` (the module and the data it reads) and resolve
+ * once it has exited. The checkout's modules of a case with no own runner, module root, environment, hang limit or `spawned`
+ * flag run in the warm thread (cli-thread.ts); every other case runs in a child process, as before.
+ */
 export function runAuthor(
   sandbox: Sandbox,
   kind: Kind,
@@ -184,8 +191,19 @@ export function runAuthor(
   argv: readonly string[],
   options: RunOptions = {},
 ): Outcome {
-  const runner = options.runner ?? writeRunner(sandbox);
   const cwd = options.cwd ?? org;
+  if (
+    versionRoot === REPO &&
+    options.runner === undefined &&
+    options.moduleRoot === undefined &&
+    options.env === undefined &&
+    options.timeoutMs === undefined &&
+    options.spawned !== true
+  ) {
+    const thread = inThread({ kind, versionRoot, cwd, argv, env: childEnv(sandbox) });
+    return { code: thread.code, stdout: thread.stdout, stderr: thread.stderr, out: thread.out };
+  }
+  const runner = options.runner ?? writeRunner(sandbox);
   const run = spawnSync(
     process.execPath,
     [...NODE_FLAGS, runner, kind, options.moduleRoot ?? versionRoot, versionRoot, cwd, ...argv],
@@ -252,11 +270,14 @@ export function git(sandbox: Sandbox, cwd: string, args: readonly string[]): str
   );
   if (run.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${run.stderr}`);
   if (args[0] === "init") {
+    // The four switches are written at once, to the repository's own config: four `git config` processes cost more
+    // than the fixture they prepare.
     const target = initTarget(cwd, args);
-    git(sandbox, target, ["config", "maintenance.auto", "false"]);
-    git(sandbox, target, ["config", "gc.auto", "0"]);
-    git(sandbox, target, ["config", "gc.autoDetach", "false"]);
-    git(sandbox, target, ["config", "core.autocrlf", "false"]);
+    const dotGit = path.join(target, ".git");
+    fs.appendFileSync(
+      path.join(fs.existsSync(dotGit) ? dotGit : target, "config"),
+      "[maintenance]\n\tauto = false\n[gc]\n\tauto = 0\n\tautoDetach = false\n[core]\n\tautocrlf = false\n",
+    );
   }
   return run.stdout.trim();
 }

@@ -3,14 +3,15 @@ capabilities:
 
   # Spec 0320 (ticket #2237): the five author suites (check, evals, promote, format and dispatch) and the usage price organization
   # suite (R14, `scripts/tests/crewrig-usage-price-org.test.ts`) on Windows, moved out of `windows-crewrig-launcher` so that the
-  # launcher job keeps its own suites. A copy of that capability's shape; the Linux legs are `crewrig-launcher-ts` (the author
+  # launcher job keeps its own suites. Three launcher suites (catalog, hook runner verdicts, organization hook commands) run here
+  # to balance the four Windows tasks (issue #2641). A copy of that capability's shape; the Linux legs are `crewrig-launcher-ts` (the author
   # suites) and `crewrig-launcher-ts-b` (the usage price suite). The `paths:` are the closure of the suites, not only the author modules: the imports reach
   # most of `scripts/lib/`, and the promote closure proof (spec 0320 R18) archives every entry of
   # `scripts/lib/framework-release/manifest.txt`, which names the configuration, hooks, model mappings, init skills and
   # package files listed below.
   - id: windows-crewrig-author
     group: windows
-    name: "Windows author tools: check, evals, promote, format and dispatch suites, and the usage price organization suite"
+    name: "Windows author tools: check, evals, promote, format and dispatch suites, the usage price organization suite and three launcher suites"
     trigger:
       - on: pull-request
         branches: [main, "release/**"]
@@ -72,12 +73,16 @@ capabilities:
       - "scripts/usage-query.ts"
       - "scripts/worktree-claim.ts"
       - "scripts/tests/crewrig-usage-price-org.test.ts"
+      - "scripts/tests/crewrig-catalog.test.ts"
+      - "scripts/tests/crewrig-org-hook-runner-verdicts.test.ts"
+      - "scripts/tests/crewrig-org-hooks-commands.test.ts"
       - "scripts/build-components.ts" # gap
       - "scripts/manage-antigravity-component.ts" # gap
       - "scripts/manage-claude-component.ts" # gap
       - "scripts/manage-copilot-component.ts" # gap
       - "scripts/manage-workspace-component.ts" # gap
       - "scripts/usage-task.ts" # gap
+      - "scripts/tests/fixtures/org-hooks/probe/org-hook-probe.ts" # gap
     portability: specific
     select: {mode: shadow, reads: ["artifacts/library/**", "artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/core/skills/**", "config/**", "model-mappings/**"]}
     requires:

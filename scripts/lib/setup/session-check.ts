@@ -9,6 +9,7 @@ import path from "node:path";
 import { hookFilePath } from "../session-check-config.ts";
 import type { StepFn } from "./descriptor.ts";
 import { skipLinkedConfig } from "./home-link-guard.ts";
+import { spawnFloorGuard } from "./spawner.ts";
 
 export const SESSION_CHECK_FAILED = "  Session check registration FAILED — setup continues.";
 
@@ -20,7 +21,7 @@ export const sessionCheckStep: StepFn = async ({ ctx, spawn }) => {
   const hooks = path.join(ctx.repoDir, "scripts", "session-check-hooks.ts");
   // `command -v node` is the spawner's 127 for a missing `node`; the children write to the terminal.
   const ok =
-    spawn(["node", guard], { inherit: true }).status === 0 &&
+    spawnFloorGuard(ctx, spawn, guard, { inherit: true }).status === 0 &&
     spawn(["node", "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", hooks, "register", ctx.cli], {
       inherit: true,
     }).status === 0;

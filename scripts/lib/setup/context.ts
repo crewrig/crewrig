@@ -51,6 +51,12 @@ export interface OrgRoots {
   readonly sources?: ReadonlyMap<string, string>;
 }
 
+/**
+ * The floor guard passes of one run, each a guard file and `PATH` joined by a NUL: the flow creates it empty, so a
+ * run starts the guard once per `PATH`. Only a pass is kept. A context without it asks the guard each time.
+ */
+export type FloorVerdicts = Set<string>;
+
 /** What one setup run knows: the install context plus the CLI being set up and the link mode. */
 export interface SetupCtx extends InstallCtx {
   readonly cli: Cli;
@@ -60,6 +66,8 @@ export interface SetupCtx extends InstallCtx {
   readonly org?: OrgRoots;
   /** Set with `org`: the organization placements of the run, which the install record lists (spec 0315 R25). */
   readonly placements?: PlacementLog;
+  /** The floor guard passes of this run (`FloorVerdicts`), read by `spawnFloorGuard`. */
+  readonly floorVerdicts?: FloorVerdicts;
 }
 
 /** Lines a module prints, in the order the shell printed them (`ctx.io.out` appends the line feed). */
