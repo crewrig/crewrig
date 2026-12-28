@@ -771,7 +771,7 @@ Exemptions (`patternScanExemptions`):
 | `scripts/tests/extension-release-bump.test.ts` | whole-tree-copy | copies the tracked tree into a throwaway repository root where it applies a release-shaped change to hello-world and runs the suites that read the live extension; the assertion does not depend on which other files exist |
 | `scripts/tests/lib/create-extension-sandbox.ts` | whole-tree-copy | copies every tracked file of the checkout into a throwaway repository root the scaffolder runs in (a sandbox, the assertion does not depend on which files exist) |
 | `scripts/tests/lib/differential-sandbox.ts` | whole-tree-copy | copies every tracked file of the checkout into the sandbox of the shell and TypeScript differential (a sandbox, not a pattern filter) |
-| `scripts/tests/lib/golden-regen-selftest.ts` | whole-tree-copy | copies every tracked and untracked file of the checkout into the throwaway tree each golden regeneration runs on (a sandbox) |
+| `scripts/tests/lib/golden-regen-copies.ts` | whole-tree-copy | copies every tracked and untracked file of the checkout into the throwaway tree each golden regeneration runs on (a sandbox) |
 | `scripts/tests/ci-pre-push-replay.test.ts` | whole-tree-copy | copies every tracked and untracked file of the checkout into a scratch copy for the replay of the build.yml failure classes (a sandbox) |
 | `scripts/tests/lib/release-engine-fixture.ts` | whole-tree-copy | copies the scripts tree of the checkout, minus scripts/tests, into the monorepo fixture the release engine runs in (a sandbox) |
 | `scripts/tests/lib/governance-sandbox.ts` | whole-tree-copy | copies the git-tracked files under the pathspecs its callers pass into a sandbox; the callers choose the pathspecs, the copy is not a filter |

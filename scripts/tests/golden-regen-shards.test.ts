@@ -3,12 +3,12 @@
 // sits in no shard would stop being checked by CI without any failure. These tests lock that the shards
 // partition FAMILIES, that shardProblems reports every way a table can break, that the entry point refuses
 // a bad `--shard` before it runs any regeneration, and that each shard capability runs its own shard.
-// The entry point runs only its argument-validation paths here (exit 2 comes before any copy of the tree).
 
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
-import { describe, it } from "node:test";
+import { after, describe, it } from "node:test";
 
 import { ciTaskCommands } from "./lib/ci-task-commands.ts";
 import { readReferenceText, REPO } from "./lib/ci-reference-fixtures.ts";
@@ -17,26 +17,15 @@ import {
   COPIES,
   type CopyOps,
   deadVerdict,
-  FAMILIES,
   type Family,
-  type FamilyOutcome,
   runFamiliesInCopies,
-  SHARDS,
-  shardProblems,
-} from "./lib/golden-regen-selftest.ts";
+  runFamily,
+} from "./lib/golden-regen-copies.ts";
+import { FAMILIES, SHARDS, shardProblems } from "./lib/golden-regen-selftest.ts";
+import { fakeCopies, NODE_ARGS, PASS, runEntry } from "./lib/golden-regen-helpers.ts";
 import { yamlLib } from "./lib/yaml-lib.ts";
 
-const ENTRY = path.join(REPO, "scripts", "tests", "lib", "golden-regen-selftest.ts");
-const NODE_ARGS = ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON"];
 const FAMILY_IDS = FAMILIES.map((family) => family.id);
-
-function runEntry(args: readonly string[]) {
-  return spawnSync(process.execPath, [...NODE_ARGS, ENTRY, ...args], {
-    cwd: REPO,
-    encoding: "utf8",
-    timeout: 60_000,
-  });
-}
 
 describe("SHARDS covers FAMILIES", () => {
   it("places every family in exactly one shard and names no other family", () => {
@@ -170,63 +159,10 @@ describe("each shard has its own capability and task", () => {
   }
 });
 
-// The scheduling of a shard runs without Linux and without a regeneration: the copies and the families are fakes that
-// record what happens to them (the real copies and families are exercised by the selftest on Linux).
 describe("the scheduling of a shard: two copies at once, one family at a time on each", () => {
   const FAMILY_IDS = ["a", "b", "c", "d"];
   const ids = (families: readonly Family[]): string[] => families.map((family) => family.id);
   const families: Family[] = FAMILY_IDS.map((id) => ({ id, env: {}, args: [] }));
-
-  interface Probe {
-    readonly made: string[];
-    readonly ran: string[];
-    readonly restored: string[];
-    readonly removed: string[];
-    maxPerCopy: number;
-    maxAtOnce: number;
-  }
-
-  /** Fake copies: a family takes `delay(id)` milliseconds and answers `outcome(id)`; `failMakeAt` makes that copy fail. */
-  function fakeCopies(
-    outcome: (id: string) => FamilyOutcome,
-    delay: (id: string) => number,
-    failMakeAt = -1,
-  ): { ops: CopyOps; probe: Probe } {
-    const probe: Probe = {
-      made: [],
-      ran: [],
-      restored: [],
-      removed: [],
-      maxPerCopy: 0,
-      maxAtOnce: 0,
-    };
-    const busy = new Map<string, number>();
-    let atOnce = 0;
-    const ops: CopyOps = {
-      make: () => {
-        if (probe.made.length === failMakeAt) throw new Error("no room for a copy");
-        const dir = `copy-${probe.made.length}`;
-        probe.made.push(dir);
-        return dir;
-      },
-      run: async (family, dir) => {
-        probe.ran.push(family.id);
-        busy.set(dir, (busy.get(dir) ?? 0) + 1);
-        probe.maxPerCopy = Math.max(probe.maxPerCopy, busy.get(dir) ?? 0);
-        atOnce += 1;
-        probe.maxAtOnce = Math.max(probe.maxAtOnce, atOnce);
-        await new Promise((resolve) => setTimeout(resolve, delay(family.id)));
-        busy.set(dir, (busy.get(dir) ?? 1) - 1);
-        atOnce -= 1;
-        return outcome(family.id);
-      },
-      restore: (dir) => void probe.restored.push(dir),
-      remove: (dir) => void probe.removed.push(dir),
-    };
-    return { ops, probe };
-  }
-
-  const PASS = (): FamilyOutcome => ({ failure: undefined, tail: "" });
 
   it("runs the families on COPIES copies at once, one family at a time on each copy", async () => {
     const { ops, probe } = fakeCopies(PASS, () => 15);
@@ -330,5 +266,35 @@ describe("the scheduling of a shard: two copies at once, one family at a time on
     assert.equal(changedVerdict([]), undefined);
     const many = Array.from({ length: 12 }, (_, i) => `f${i}`);
     assert.equal(changedVerdict(many), `would change ${many.slice(0, 10).join(", ")} and 2 more`);
+  });
+});
+
+describe("runFamily: a family that is killed or runs past its limit says so in one phrase", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "golden-regen-family-"));
+  after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const probe = (script: string): Family => {
+    return { id: "probe", env: {}, args: [...NODE_ARGS, "-e", script] };
+  };
+
+  it("a family that runs past its limit fails with the limit, not with the standard error it wrote", async () => {
+    const outcome = await runFamily(
+      probe('process.stderr.write("x".repeat(4096)); setTimeout(() => {}, 5000);'),
+      dir,
+      500,
+    );
+
+    assert.equal(outcome.failure, "dead (timed out after 500 ms)");
+  });
+
+  it("a family killed by a signal fails with the signal", async () => {
+    const outcome = await runFamily(probe('process.kill(process.pid, "SIGKILL");'), dir);
+
+    assert.equal(outcome.failure, "dead (killed by SIGKILL)");
+  });
+
+  it("a family that exits non-zero still fails with its exit code", async () => {
+    const outcome = await runFamily(probe("process.exit(3);"), dir);
+
+    assert.equal(outcome.failure, "dead (exit 3)");
   });
 });

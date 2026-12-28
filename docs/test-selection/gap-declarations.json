@@ -774,7 +774,7 @@
       "kind": "whole-tree-copy",
       "reason": "copies every tracked file of the checkout into the sandbox of the shell and TypeScript differential (a sandbox, not a pattern filter)"
     },
-    "scripts/tests/lib/golden-regen-selftest.ts": {
+    "scripts/tests/lib/golden-regen-copies.ts": {
       "kind": "whole-tree-copy",
       "reason": "copies every tracked and untracked file of the checkout into the throwaway tree each golden regeneration runs on (a sandbox)"
     },
