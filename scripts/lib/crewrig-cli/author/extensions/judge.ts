@@ -29,6 +29,8 @@ export interface Judgement {
   readonly present: boolean;
   /** The names of every organization extension, and of every lock entry. */
   readonly names: ReadonlySet<string>;
+  /** The names whose findings the command selects; undefined selects every extension. */
+  readonly selected: ReadonlySet<string> | undefined;
 }
 
 /** Whether something exists at `rel` under the organization directory, a link included. */
@@ -53,6 +55,7 @@ export async function judge(
   const present =
     model.extensions.length > 0 ||
     model.findings.length > 0 ||
+    model.linkedEntries.size > 0 ||
     existsAt(orgDir, DECLARATIONS_FILE) ||
     existsAt(orgDir, LOCK_FILE);
   const declared = new Map<string, string | undefined>();
@@ -82,13 +85,15 @@ export async function judge(
   for (const ext of chosen) {
     reports.push(await checkExtension({ orgDir, versionRoot, pinned, pinnedError, pack }, ext));
   }
-  return { model, declarations, lock, reports, present, names };
+  const chosenNames = selected === undefined ? undefined : new Set(selected);
+  return { model, declarations, lock, reports, present, names, selected: chosenNames };
 }
 
 /** The findings about the organization extensions as a whole: the links, the declarations, the lock file, and each report. */
 export function wholeFindings(judgement: Judgement): Finding[] {
   return [
     ...judgement.model.findings,
+    ...judgement.model.linkedEntries.values(),
     ...judgement.declarations.findings,
     ...judgement.lock.shape,
     ...[...judgement.lock.entryFindings.values()].flat(),
@@ -101,8 +106,12 @@ export function wholeFindings(judgement: Judgement): Finding[] {
  * extensions. The entries of the lock are not among them: a stale or wrong entry is what `lock` rewrites or removes.
  */
 export function blockingFindings(judgement: Judgement): Finding[] {
+  const linked = [...judgement.model.linkedEntries]
+    .filter(([name]) => judgement.selected === undefined || judgement.selected.has(name))
+    .map(([, finding]) => finding);
   return [
     ...judgement.model.findings,
+    ...linked,
     ...judgement.declarations.findings,
     ...judgement.lock.shape,
     ...judgement.reports.flatMap((report) => report.findings),

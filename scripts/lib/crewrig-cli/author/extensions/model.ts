@@ -40,8 +40,10 @@ export interface OrgExtension {
 export interface ExtensionModel {
   /** Every organization extension, in name order. */
   readonly extensions: readonly OrgExtension[];
-  /** Link findings of the extensions directory, which is not read beneath a link. */
+  /** Link findings of the whole extensions directory: the directory itself is a link, so nothing beneath it is read. */
   readonly findings: readonly Finding[];
+  /** A link entry of the extensions directory, by its name: it concerns that name alone (spec 0332 R12). */
+  readonly linkedEntries: ReadonlyMap<string, Finding>;
 }
 
 /** The plain form of a parsed value: a Map is an object, an array keeps its order. */
@@ -97,15 +99,17 @@ function readOne(dir: string, name: string): OrgExtension {
  */
 export function listExtensions(orgDir: string): ExtensionModel {
   const link = linkOn(orgDir, EXTENSIONS_DIR);
-  if (link !== undefined) return { extensions: [], findings: [symlinkFinding(link)] };
+  if (link !== undefined) {
+    return { extensions: [], findings: [symlinkFinding(link)], linkedEntries: new Map() };
+  }
   const root = path.join(orgDir, EXTENSIONS_DIR);
-  if (!isDirectory(root)) return { extensions: [], findings: [] };
+  if (!isDirectory(root)) return { extensions: [], findings: [], linkedEntries: new Map() };
   const extensions: OrgExtension[] = [];
-  const findings: Finding[] = [];
+  const linkedEntries = new Map<string, Finding>();
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     const rel = `${EXTENSIONS_DIR}/${entry.name}`;
     if (entry.isSymbolicLink()) {
-      findings.push(symlinkFinding(rel));
+      linkedEntries.set(entry.name, symlinkFinding(rel));
       continue;
     }
     if (!entry.isDirectory()) continue;
@@ -114,7 +118,7 @@ export function listExtensions(orgDir: string): ExtensionModel {
     extensions.push(readOne(dir, entry.name));
   }
   extensions.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
-  return { extensions, findings };
+  return { extensions, findings: [], linkedEntries };
 }
 
 /** The file at `rel` under the organization directory, when it is a regular file (no link followed). */

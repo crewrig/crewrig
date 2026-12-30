@@ -275,6 +275,16 @@ describe("spec 0332 R12: refusal before writing", () => {
     ok(sb, org, ["lock", "demo"]);
   });
 
+  test("a link entry that names no selected extension blocks neither command", (t) => {
+    const sb = makeSandbox();
+    if (!canSymlink(sb)) return t.skip("this host refuses to create a symbolic link");
+    const org = organization(sb, extension("demo"));
+    fs.symlinkSync(sb.dir("elsewhere"), path.join(org, "extensions/org/linked"), "dir");
+
+    ok(sb, org, ["pack", "demo"]);
+    ok(sb, org, ["lock", "demo"]);
+  });
+
   test("the version comparison does not block pack", () => {
     const sb = makeSandbox();
     const org = makeOrg(sb, { ...declarations(), ...extension("demo") }, { git: true });

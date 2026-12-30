@@ -32,12 +32,16 @@ function refusal(name: string, where: string, reason: string): Finding {
   };
 }
 
-/** A path within the extension that a launched command names: clean, beneath the extension, and not in node_modules. */
+/**
+ * A path within the extension that a launched command names: beneath the extension, with its `.` segments read as the same
+ * directory (`./dist/index.js` names `dist/index.js`), and no empty or `..` segment, so it stays inside the extension.
+ */
 function launchedPath(text: string): string | undefined {
   if (!text.startsWith(`${EXTENSION_ROOT}/`)) return undefined;
-  const rel = text.slice(EXTENSION_ROOT.length + 1);
-  const segments = rel.split("/");
-  if (rel === "" || rel.includes("\\") || segments.some((part) => part === "" || part === "..")) {
+  const parts = text.slice(EXTENSION_ROOT.length + 1).split("/");
+  const segments = parts.filter((part) => part !== ".");
+  const rel = segments.join("/");
+  if (rel === "" || text.includes("\\") || segments.some((part) => part === "" || part === "..")) {
     return undefined;
   }
   return rel;

@@ -101,17 +101,20 @@ const FUNCTIONS = new Set(["FunctionDeclaration", "FunctionExpression", "ArrowFu
 
 /**
  * The names declared directly in a function or program body: its parameters, and the variables, functions and classes that
- * the body declares outside a nested function. A declaration whose initialiser is a createRequire call is a CommonJS loader.
+ * the body declares outside a nested function. `classify` gives the kind that each declarator binds (a CommonJS loader, a
+ * module namespace, a createRequire factory, or a shadow of `require`).
  */
-function declare(scope: Scope, root: Node, factories: (node: Node) => boolean): void {
+function declare(
+  scope: Scope,
+  root: Node,
+  classify: (declarator: Node, scope: Scope) => readonly (readonly [string, Kind])[],
+): void {
   const bind = (name: string, kind: Kind): void => {
     if (!scope.names.has(name) || kind !== "shadow") scope.names.set(name, kind);
   };
   const walk = (node: Node): void => {
     if (node.type === "VariableDeclarator") {
-      const init = node["init"];
-      const isLoader = isNode(init) && factories(init);
-      for (const name of boundNames(node["id"])) bind(name, isLoader ? "cjs" : "shadow");
+      for (const [name, kind] of classify(node, scope)) bind(name, kind);
     } else if (node.type === "FunctionDeclaration" || node.type === "ClassDeclaration") {
       const id = node["id"];
       if (isNode(id)) bind((id["name"] as string) ?? "", "shadow");
@@ -139,6 +142,16 @@ function literalOf(node: unknown): string | undefined {
 }
 
 const LINE = (node: Node): number => node.loc?.start.line ?? 0;
+
+/** Whether a node is `require(...)` or esbuild's `__require(...)` of node:module or module: a namespace of Node.js built-ins. */
+function isModuleRequire(node: Node): boolean {
+  if (node.type !== "CallExpression") return false;
+  const callee = node["callee"] as Node;
+  const name = callee.type === "Identifier" ? (callee["name"] as string) : undefined;
+  if (name !== "require" && name !== "__require") return false;
+  const spec = literalOf((node["arguments"] as unknown[])[0]);
+  return spec === "module" || spec === "node:module";
+}
 
 /** The text a member expression names by its property, when it is not computed. */
 function propertyName(node: Node): string | undefined {
@@ -172,31 +185,79 @@ function collect(program: Node): Request[] {
       }
     }
   }
-  const isFactoryCall = (node: Node): boolean => {
+  const isFactoryCall = (node: Node, scope: Scope): boolean => {
     if (node.type !== "CallExpression") return false;
     const callee = node["callee"] as Node;
     if (callee.type === "Identifier")
-      return root.lookup((callee["name"] as string) ?? "") === "factory";
+      return scope.lookup((callee["name"] as string) ?? "") === "factory";
     if (callee.type === "MemberExpression" && propertyName(callee) === "createRequire") {
       const object = callee["object"] as Node;
       return (
         object.type === "Identifier" &&
-        root.lookup((object["name"] as string) ?? "") === "namespace"
+        scope.lookup((object["name"] as string) ?? "") === "namespace"
       );
     }
     return false;
   };
-  declare(root, program, isFactoryCall);
+  // What a declarator binds: esbuild's `__require` is always the external require, whatever its initialiser (a `var` of
+  // esbuild's shim would otherwise shadow it); a createRequire call is a loader, a require of node:module a namespace, and a
+  // destructured createRequire a factory.
+  const classify = (declarator: Node, scope: Scope): (readonly [string, Kind])[] => {
+    const id = declarator["id"] as Node;
+    const init = isNode(declarator["init"]) ? (declarator["init"] as Node) : undefined;
+    if (id.type === "Identifier") {
+      const name = (id["name"] as string) ?? "";
+      if (name === "__require" || (init !== undefined && isFactoryCall(init, scope))) {
+        return [[name, "cjs"]];
+      }
+      if (init !== undefined && isModuleRequire(init)) return [[name, "namespace"]];
+      return [[name, "shadow"]];
+    }
+    if (id.type === "ObjectPattern" && init !== undefined && isModuleRequire(init)) {
+      return (id["properties"] as Node[]).flatMap((prop): (readonly [string, Kind])[] => {
+        const value = prop["value"] as Node;
+        const key = prop["key"] as Node;
+        const factory =
+          key.type === "Identifier" &&
+          key["name"] === "createRequire" &&
+          value.type === "Identifier";
+        return boundNames(value).map((name): readonly [string, Kind] => [
+          name,
+          factory ? "factory" : "shadow",
+        ]);
+      });
+    }
+    return boundNames(id).map((name): readonly [string, Kind] => [name, "shadow"]);
+  };
+  declare(root, program, classify);
   // Node.js resolves a `require` the module does not declare; esbuild writes its external require as `__require`.
   if (root.lookup("require") === undefined) root.names.set("require", "cjs");
   if (root.lookup("__require") === undefined) root.names.set("__require", "cjs");
 
   const loads = (name: string, scope: Scope): boolean => scope.lookup(name) === "cjs";
 
+  /**
+   * A rejection handler anywhere on a promise chain guards the import() at its foot (spec 0332 R11): `import(x).then(f).catch(g)`
+   * is guarded by the `catch`, as `import(x).catch(g)` is.
+   */
+  const guardChain = (node: Node): void => {
+    let current: Node | undefined = node;
+    while (current !== undefined) {
+      if (current.type === "ImportExpression") {
+        rejectionGuarded.add(current);
+        return;
+      }
+      const callee = current.type === "CallExpression" ? (current["callee"] as Node) : undefined;
+      if (callee === undefined || callee.type !== "MemberExpression" || !isNode(callee["object"]))
+        return;
+      current = callee["object"] as Node;
+    }
+  };
+
   const visit = (node: Node, scope: Scope, guarded: boolean): void => {
     if (FUNCTIONS.has(node.type)) {
       const inner = new Scope(scope);
-      declare(inner, node, isFactoryCall);
+      declare(inner, node, classify);
       for (const child of children(node)) visit(child, inner, guarded);
       return;
     }
@@ -225,24 +286,24 @@ function collect(program: Node): Request[] {
     if (node.type === "CallExpression") {
       const callee = node["callee"] as Node;
       if (callee.type === "MemberExpression" && isNode(callee["object"])) {
-        const object = callee["object"] as Node;
         const method = propertyName(callee);
         if (
-          object.type === "ImportExpression" &&
-          (method === "catch" ||
-            (method === "then" && (node["arguments"] as unknown[]).length >= 2))
+          method === "catch" ||
+          (method === "then" && (node["arguments"] as unknown[]).length >= 2)
         ) {
-          rejectionGuarded.add(object);
+          guardChain(callee["object"] as Node);
         }
       }
       const isCjs =
         callee.type === "Identifier"
           ? loads((callee["name"] as string) ?? "", scope)
-          : callee.type === "MemberExpression" &&
-            isNode(callee["object"]) &&
-            (callee["object"] as Node).type === "Identifier" &&
-            propertyName(callee) === "resolve" &&
-            loads(((callee["object"] as Node)["name"] as string) ?? "", scope);
+          : callee.type === "CallExpression"
+            ? isFactoryCall(callee, scope)
+            : callee.type === "MemberExpression" &&
+              isNode(callee["object"]) &&
+              (callee["object"] as Node).type === "Identifier" &&
+              propertyName(callee) === "resolve" &&
+              loads(((callee["object"] as Node)["name"] as string) ?? "", scope);
       if (isCjs) {
         const first = (node["arguments"] as unknown[])[0];
         const spec = literalOf(first);
