@@ -373,6 +373,7 @@ capabilities:
       - "scripts/tests/lib/org-rig.ts" # gap
       - "scripts/tests/lib/org-toolchain.ts" # gap
       - "scripts/tests/lib/production-ports.ts" # gap
+      - "scripts/tests/lib/vendor-packages.ts" # gap
       - "scripts/tests/lib/worktree-fixtures.ts" # gap
       - "tests/e2e/lib/llm_judge.ts" # gap
     portability: portable

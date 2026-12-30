@@ -1428,6 +1428,7 @@ host-safety-selftest:
         - ".github/workflows/_ci-governance.yml"
         - "ci/capabilities/governance-ci2.yml"
         - "scripts/lib/git-env.ts"
+        - "scripts/lib/crewrig-cli/author/extensions/publish.ts"
         - "scripts/lib/framework-release/publish.ts"
         - "scripts/lib/monorepo-release/scratch.ts"
         - "scripts/lib/rules-split-ab/scratch.ts"
@@ -5526,6 +5527,7 @@ release-framework-modules-ts:
         - "scripts/tests/lib/org-rig.ts"
         - "scripts/tests/lib/org-toolchain.ts"
         - "scripts/tests/lib/production-ports.ts"
+        - "scripts/tests/lib/vendor-packages.ts"
         - "scripts/tests/lib/worktree-fixtures.ts"
         - "tests/e2e/lib/llm_judge.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'

@@ -385,6 +385,7 @@ function parseSource(
 
 async function main(): Promise<void> {
   const data = workerData as { acorn: string };
+  // test-select: loads scripts/lib/framework-release/vendor.ts
   const acorn = (await import(pathToFileURL(data.acorn).href)) as {
     parse: (text: string, options: object) => unknown;
   };
