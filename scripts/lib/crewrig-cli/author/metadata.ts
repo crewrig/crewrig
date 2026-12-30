@@ -14,7 +14,7 @@ import type { YamlNamespace } from "../../skill-quality/types.ts";
 import type { Component } from "./components.ts";
 import type { Finding } from "./output.ts";
 
-const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
+export const SEMVER = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/;
 
 const NOT_BUILT_MESSAGE =
   "build skips this component because it reads no name in it; give it a non-empty name in a closed front matter block (between two --- lines) that parses as YAML.";
