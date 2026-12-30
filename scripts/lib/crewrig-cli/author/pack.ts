@@ -73,6 +73,10 @@ async function pack(
       files: report.files.length,
     });
   }
+  // The warnings of the check are printed here too: an author or a CI that runs pack alone sees them (spec 0332 R11).
+  for (const report of judgement.reports) {
+    for (const finding of report.findings) request.io.out(formatFinding(finding));
+  }
   const dir = artifactDir(orgDir, true);
   if (!dir.ok) {
     request.io.err(dir.message);

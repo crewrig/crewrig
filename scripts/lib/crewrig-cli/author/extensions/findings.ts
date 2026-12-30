@@ -13,6 +13,7 @@ import type { JsonValue } from "../../../extension/types.ts";
 import { validateManifest } from "../../../extension/validate.ts";
 import type { Finding } from "../output.ts";
 import { SEMVER } from "../metadata.ts";
+import { linkedPrefix } from "../../../packaging/tree-walk.ts";
 import { artifactFiles } from "./artifact-files.ts";
 import { ASSISTANTS } from "./declarations.ts";
 import { launchesOf } from "./launched.ts";
@@ -201,6 +202,17 @@ export async function checkExtension(
   for (const launch of launches.launches) {
     if (lookup.files.has(launch.rel)) {
       present.push(launch.rel);
+      continue;
+    }
+    // A file beneath a link is not built: it is behind a link that is never followed (spec 0320 R11, plan v2 step 4).
+    const link = linkedPrefix(ext.dir, launch.rel);
+    if (link !== undefined) {
+      findings.push({
+        severity: "error",
+        file,
+        rule: "launched-link",
+        message: `${launch.where} launches ${launch.rel}, which lies beneath ${link}, a link that is not followed`,
+      });
       continue;
     }
     findings.push({

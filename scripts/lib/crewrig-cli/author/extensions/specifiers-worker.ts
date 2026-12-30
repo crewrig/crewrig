@@ -143,6 +143,23 @@ function literalOf(node: unknown): string | undefined {
 
 const LINE = (node: Node): number => node.loc?.start.line ?? 0;
 
+/** Whether a node is `import.meta`. */
+function isImportMeta(node: Node): boolean {
+  if (node.type !== "MetaProperty") return false;
+  const meta = node["meta"] as Node;
+  return meta.type === "Identifier" && meta["name"] === "import";
+}
+
+/** Whether a node is the namespace of node:module or module: `require(...)`, `import(...)`, awaited or not. */
+function isModuleExpression(node: Node): boolean {
+  const current = node.type === "AwaitExpression" ? (node["argument"] as Node) : node;
+  if (current.type === "ImportExpression") {
+    const spec = literalOf(current["source"]);
+    return spec === "module" || spec === "node:module";
+  }
+  return isModuleRequire(current);
+}
+
 /** Whether a node is `require(...)` or esbuild's `__require(...)` of node:module or module: a namespace of Node.js built-ins. */
 function isModuleRequire(node: Node): boolean {
   if (node.type !== "CallExpression") return false;
@@ -192,9 +209,11 @@ function collect(program: Node): Request[] {
       return scope.lookup((callee["name"] as string) ?? "") === "factory";
     if (callee.type === "MemberExpression" && propertyName(callee) === "createRequire") {
       const object = callee["object"] as Node;
+      // `ns.createRequire`, `require("node:module").createRequire` and `(await import("node:module")).createRequire`.
       return (
-        object.type === "Identifier" &&
-        scope.lookup((object["name"] as string) ?? "") === "namespace"
+        (object.type === "Identifier" &&
+          scope.lookup((object["name"] as string) ?? "") === "namespace") ||
+        isModuleExpression(object)
       );
     }
     return false;
@@ -210,10 +229,10 @@ function collect(program: Node): Request[] {
       if (name === "__require" || (init !== undefined && isFactoryCall(init, scope))) {
         return [[name, "cjs"]];
       }
-      if (init !== undefined && isModuleRequire(init)) return [[name, "namespace"]];
+      if (init !== undefined && isModuleExpression(init)) return [[name, "namespace"]];
       return [[name, "shadow"]];
     }
-    if (id.type === "ObjectPattern" && init !== undefined && isModuleRequire(init)) {
+    if (id.type === "ObjectPattern" && init !== undefined && isModuleExpression(init)) {
       return (id["properties"] as Node[]).flatMap((prop): (readonly [string, Kind])[] => {
         const value = prop["value"] as Node;
         const key = prop["key"] as Node;
@@ -292,6 +311,26 @@ function collect(program: Node): Request[] {
           (method === "then" && (node["arguments"] as unknown[]).length >= 2)
         ) {
           guardChain(callee["object"] as Node);
+        }
+      }
+      // `<object>.require("name")` (module.require, process.mainModule.require) and `import.meta.resolve("name")` take a module
+      // specifier written as a literal: each is read as the load it makes (spec 0332 R11).
+      if (callee.type === "MemberExpression" && isNode(callee["object"])) {
+        const method = propertyName(callee);
+        const object = callee["object"] as Node;
+        const metaResolve = method === "resolve" && isImportMeta(object);
+        if (method === "require" || metaResolve) {
+          const spec = literalOf((node["arguments"] as unknown[])[0]);
+          const load = metaResolve ? "import.meta.resolve()" : ".require()";
+          if (spec === undefined) {
+            requests.push({ kind: "computed", load, line: LINE(node), guarded });
+          } else if (metaResolve) {
+            requests.push({ kind: "static", spec, line: LINE(node), guarded });
+          } else {
+            requests.push({ kind: "cjs", spec, line: LINE(node), guarded });
+          }
+          for (const child of children(node)) visit(child, scope, guarded);
+          return;
         }
       }
       const isCjs =

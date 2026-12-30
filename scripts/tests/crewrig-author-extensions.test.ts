@@ -246,6 +246,107 @@ describe("spec 0332 R10: the artifact", () => {
   });
 });
 
+describe("spec 0332 R10 (review i1): links and the archive", () => {
+  // Review i1-F1: a link on the way to a listed file is never followed, so its target is not packed.
+  const LINKED: readonly (readonly [string, Record<string, unknown>, string, string])[] = [
+    [
+      "a context source through a linked directory",
+      { context: { source: "docs/secret.md" } },
+      "docs",
+      "secret.md",
+    ],
+    [
+      "a commands location through a linked directory",
+      { commands: { location: "cmd/" } },
+      "cmd",
+      "secret.md",
+    ],
+    [
+      "a nested skills location through a linked directory",
+      { skills: { location: "a/b/" } },
+      "a",
+      "b/secret.md",
+    ],
+  ];
+  for (const [title, members, link, inside] of LINKED) {
+    test(`${title} is refused, and nothing beneath the link is packed`, (t) => {
+      const sb = makeSandbox();
+      if (!canSymlink(sb)) return t.skip("this host refuses to create a symbolic link");
+      const org = organization(sb, extension("demo", { manifest: members }));
+      const outside = sb.dir("outside");
+      fs.mkdirSync(path.dirname(path.join(outside, inside)), { recursive: true });
+      fs.writeFileSync(path.join(outside, inside), "outside secret\n");
+      fs.symlinkSync(outside, path.join(org, "extensions/org/demo", link), "dir");
+
+      const run = author(sb, org, ["pack"]);
+
+      assert.equal(run.code, 1, run.out);
+      assert.ok(!exists(org, "demo-1.0.0.tgz"), "no artifact is written");
+    });
+  }
+
+  // Review i1-F2: a directory main is followed to the file that Node.js loads, and no root index is needed for it.
+  test("a directory main is packed with the file that Node.js loads", () => {
+    const sb = makeSandbox();
+    const org = organization(
+      sb,
+      extension("demo", {
+        manifest: { mcpServers: { main: { command: "node", args: [`${X}/dist/index.cjs`] } } },
+        files: {
+          "dist/index.js": null,
+          "dist/index.cjs": 'module.exports = require("./d");\n',
+          "dist/d/package.json": '{"main":"lib"}\n',
+          "dist/d/lib/index.js": "module.exports = 1;\n",
+          "dist/d/index.js": "module.exports = 2;\n",
+        },
+      }),
+    );
+
+    ok(sb, org, ["pack"]);
+
+    assert.ok(packedFiles(org, "demo-1.0.0.tgz").includes("./dist/d/lib/index.js"));
+  });
+
+  test("a directory main with no index beside it is accepted and packed", () => {
+    const sb = makeSandbox();
+    const org = organization(
+      sb,
+      extension("demo", {
+        manifest: { mcpServers: { main: { command: "node", args: [`${X}/dist/index.cjs`] } } },
+        files: {
+          "dist/index.js": null,
+          "dist/index.cjs": 'module.exports = require("./d");\n',
+          "dist/d/package.json": '{"main":"lib"}\n',
+          "dist/d/lib/index.js": "module.exports = 1;\n",
+        },
+      }),
+    );
+
+    ok(sb, org, ["pack"]);
+
+    assert.ok(packedFiles(org, "demo-1.0.0.tgz").includes("./dist/d/lib/index.js"));
+  });
+
+  // Review i1-F4: the warnings of the check are printed by pack too, so a run of pack alone shows them.
+  test("pack prints the warnings of the check, each naming its file and line", () => {
+    const sb = makeSandbox();
+    const org = organization(
+      sb,
+      extension("demo", {
+        files: {
+          "dist/index.js":
+            'const name = process.argv[2];\nawait import(name);\ntry { await import("left-pad"); } catch {}\nexport {};\n',
+        },
+      }),
+    );
+
+    const run = ok(sb, org, ["pack"]);
+
+    assert.match(run.out, /WARN\s+extensions\/org\/demo\/dist\/index\.js:2 \[specifier\]/, run.out);
+    assert.match(run.out, /WARN\s+extensions\/org\/demo\/dist\/index\.js:3 \[specifier\]/, run.out);
+  });
+});
+
 describe("spec 0332 R12: refusal before writing", () => {
   const broken = () => extension("broken", { manifest: { version: "x" } });
   const REFUSING: readonly (readonly [string, Record<string, string>[]])[] = [

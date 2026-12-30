@@ -12,6 +12,7 @@ import path from "node:path";
 import { isBuiltin } from "node:module";
 import { Worker } from "node:worker_threads";
 
+import { linkedPrefix } from "../../../packaging/tree-walk.ts";
 import type { Finding } from "../output.ts";
 import { isRelative, cjsTarget, esmTarget, type Lookup } from "./resolve.ts";
 import type { ParseReply, Request } from "./specifiers-worker.ts";
@@ -181,12 +182,19 @@ export async function scanExtension(input: ScanInput): Promise<Scan> {
         ? cjsTarget(from, spec, input.lookup, readText)
         : esmTarget(from, spec, input.lookup);
     if (!result.ok) {
-      finding(
-        from,
-        request.line,
-        severity,
-        `${spec}: ${result.reason}; the artifact does not hold it`,
+      // A target beneath a link is named as such: the link is never followed, and the file is not built (spec 0320 R11).
+      const target = path.posix.normalize(
+        path.posix.join(path.posix.dirname(from), spec.replace(/[?#].*$/s, "")),
       );
+      const link =
+        isRelative(spec) && !target.startsWith("..")
+          ? linkedPrefix(input.extDir, target)
+          : undefined;
+      const reason =
+        link === undefined
+          ? `${result.reason}; the artifact does not hold it`
+          : `it lies beneath ${link}, a link that is not followed`;
+      finding(from, request.line, severity, `${spec}: ${reason}`);
       return;
     }
     add(result.rel);

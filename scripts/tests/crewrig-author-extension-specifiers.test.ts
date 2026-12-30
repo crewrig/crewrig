@@ -105,6 +105,51 @@ const ROWS: readonly Row[] = [
     "dist/index.js": "",
   }),
   cjs("require of the parent directory, without index", 'require("..");\n', ERROR),
+  // Review i1-F2: a trailing slash names a directory only, and a directory main is followed as Node.js follows it.
+  cjs("require with a trailing slash names a directory", 'require("./lib/");\n', OK, {
+    "dist/lib/index.js": "",
+  }),
+  cjs("a trailing slash does not load a file of the same name", 'require("./lib/");\n', OK, {
+    "dist/lib.js": "",
+    "dist/lib/index.js": "",
+  }),
+  cjs("require of the parent with a trailing slash", 'require("../");\n', OK, {
+    "index.js": "",
+  }),
+  cjs("a directory main that names a directory", 'require("./d");\n', OK, {
+    "dist/d/package.json": '{"main":"lib"}',
+    "dist/d/lib/index.js": "",
+  }),
+  cjs("a directory main with a trailing slash", 'require("./d");\n', OK, {
+    "dist/d/package.json": '{"main":"lib/"}',
+    "dist/d/lib/index.js": "",
+  }),
+  cjs("a directory main is loaded, not the directory index", 'require("./d");\n', OK, {
+    "dist/d/package.json": '{"main":"lib"}',
+    "dist/d/lib/index.js": "",
+    "dist/d/index.js": 'import "left-pad";\n',
+  }),
+  // Review i1-F5: forms that load a module by a literal name, and a require bound through createRequire.
+  esm("import.meta.resolve of a package", 'import.meta.resolve("left-pad");\n', ERROR),
+  esm("import.meta.resolve of a file of the extension", 'import.meta.resolve("./a.js");\n', OK, {
+    "dist/a.js": "",
+  }),
+  cjs("module.require of a package", 'module.require("left-pad");\n', ERROR),
+  cjs(
+    "a require bound by a createRequire of node:module",
+    'const require = require("node:module").createRequire(__filename);\nrequire("left-pad");\n',
+    ERROR,
+  ),
+  esm(
+    "a require bound by a createRequire of a dynamic import",
+    'const require = (await import("node:module")).createRequire(import.meta.url);\nrequire("left-pad");\n',
+    ERROR,
+  ),
+  esm(
+    "a destructured createRequire of a dynamic import",
+    'const { createRequire } = await import("node:module");\nconst load = createRequire(import.meta.url);\nload("left-pad");\n',
+    ERROR,
+  ),
   // The files that a launched file loads are checked too.
   esm("a loaded file that imports a package", 'import "./a.js";\n', ERROR, {
     "dist/a.js": 'import "left-pad";\n',

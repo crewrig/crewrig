@@ -65,7 +65,10 @@ function firstFile(candidates: readonly string[], lookup: Lookup): string | unde
 const SUFFIXES = ["", ".js", ".json", ".node"] as const;
 const INDEXES = ["index.js", "index.json", "index.node"] as const;
 
-/** The `main` of the package.json of a directory, read from the extension, when it names one. */
+/**
+ * The `main` of the package.json of a directory, read from the extension, as a path beneath the extension: `./lib/` and `lib`
+ * name the same directory, and a `main` that leaves the extension names none.
+ */
 function mainOf(
   dirRel: string,
   lookup: Lookup,
@@ -77,17 +80,22 @@ function mainOf(
   if (text === undefined) return undefined;
   try {
     const main = (JSON.parse(text) as { main?: unknown }).main;
-    return typeof main === "string" && main !== ""
-      ? path.posix.normalize(path.posix.join(dirRel, main))
-      : undefined;
+    if (typeof main !== "string" || main === "") return undefined;
+    const rel = path.posix.normalize(path.posix.join(dirRel, main)).replace(/\/+$/, "");
+    if (rel === "" || rel === ".." || rel.startsWith("../") || path.posix.isAbsolute(rel)) {
+      return undefined;
+    }
+    return rel;
   } catch {
     return undefined;
   }
 }
 
 /**
- * The CommonJS lookup (`require`, `require.resolve`, a createRequire loader): the file, then the suffixes, then the directory
- * through its package.json `main` and then its index. `readText` reads a file of the extension, by its relative path.
+ * The CommonJS lookup (`require`, `require.resolve`, a createRequire loader), as Node.js runs it. A specifier with a trailing
+ * slash names a directory and no file. A file is the exact name, then the suffixes. A directory is its package.json `main`
+ * (the file, with the suffixes, else the main directory's index), then the directory's own index. `readText` reads a file of the
+ * extension, by its relative path.
  */
 export function cjsTarget(
   from: string,
@@ -95,10 +103,11 @@ export function cjsTarget(
   lookup: Lookup,
   readText: (rel: string) => string | undefined,
 ): Resolved {
-  const rel = joined(from, spec);
+  const trailing = spec.endsWith("/");
+  const rel = joined(from, trailing ? spec.replace(/\/+$/, "") || "." : spec);
   if (rel === undefined) return outside(spec);
   const file =
-    rel === ""
+    trailing || rel === ""
       ? undefined
       : firstFile(
           SUFFIXES.map((suffix) => `${rel}${suffix}`),
@@ -108,21 +117,25 @@ export function cjsTarget(
   if (!lookup.dirs.has(rel)) return { ok: false, reason: `${spec} is not a file of the extension` };
   const manifest = path.posix.join(rel, "package.json");
   const pkg = lookup.files.has(manifest) ? manifest : undefined;
+  const extra = pkg === undefined ? {} : { extra: pkg };
   const main = mainOf(rel, lookup, readText);
   if (main !== undefined) {
-    const found = firstFile(
-      SUFFIXES.map((suffix) => `${main}${suffix}`),
-      lookup,
-    );
-    if (found !== undefined)
-      return { ok: true, rel: found, ...(pkg === undefined ? {} : { extra: pkg }) };
+    const found =
+      firstFile(
+        SUFFIXES.map((suffix) => `${main}${suffix}`),
+        lookup,
+      ) ??
+      firstFile(
+        INDEXES.map((name) => path.posix.join(main, name)),
+        lookup,
+      );
+    if (found !== undefined) return { ok: true, rel: found, ...extra };
   }
   const index = firstFile(
     INDEXES.map((name) => path.posix.join(rel, name)),
     lookup,
   );
-  if (index !== undefined)
-    return { ok: true, rel: index, ...(pkg === undefined ? {} : { extra: pkg }) };
+  if (index !== undefined) return { ok: true, rel: index, ...extra };
   return {
     ok: false,
     reason: `${spec} names a directory with no main or index file in the extension`,

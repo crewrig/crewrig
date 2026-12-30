@@ -81,8 +81,22 @@ function nodeCommand(
   return { rel };
 }
 
-/** The shell words of a hook command, quotes removed; an unquoted operator, a substitution or a line break is refused. */
+/** A character that a command may not hold at all: a backslash, a line break, and what cmd or a shell expands or escapes. */
+const UNSAFE_ANYWHERE = /[\\\r\n%^`]/;
+/** The characters that end a command or redirect it, read unquoted by every shell and, inside single quotes, by cmd. */
+const OPERATORS = ";&|<>()";
+
+/**
+ * The words of a hook command, quotes removed. A hook runs under a shell or under cmd, which read a backslash, a single quote and
+ * a percent sign differently, so a command with any of them is refused (spec 0332 R11, review i1-F3). An operator is refused
+ * unquoted and inside single quotes (cmd does not quote with single quotes); inside double quotes every shell quotes it alike.
+ * Returns the words, or the reason the command is refused.
+ */
 function shellWords(command: string): string[] | string {
+  const bad = UNSAFE_ANYWHERE.exec(command)?.[0];
+  if (bad !== undefined)
+    return `the character ${JSON.stringify(bad)}, which the shells and cmd read differently`;
+  if (command.includes("$(")) return "a command substitution";
   const words: string[] = [];
   let word: string | undefined;
   let index = 0;
@@ -92,20 +106,23 @@ function shellWords(command: string): string[] | string {
       if (word !== undefined) words.push(word);
       word = undefined;
       index += 1;
-    } else if (char === '"' || char === "'") {
-      const end = command.indexOf(char, index + 1);
+    } else if (char === "'") {
+      const end = command.indexOf("'", index + 1);
       if (end < 0) return "an unterminated quote";
       const inner = command.slice(index + 1, end);
-      if (char === '"' && (inner.includes("$(") || inner.includes("`"))) {
-        return "a command substitution";
+      const unsafe = [...inner].find((c) => OPERATORS.includes(c) || c === '"');
+      if (unsafe !== undefined) {
+        return `the character ${JSON.stringify(unsafe)} inside single quotes, which cmd does not read as quoted`;
       }
       word = (word ?? "") + inner;
       index = end + 1;
-    } else if (
-      ";&|<>()`\r\n".includes(char) ||
-      (char === "$" && command.charAt(index + 1) === "(")
-    ) {
-      return `the shell operator ${JSON.stringify(char === "$" ? "$(" : char)}`;
+    } else if (char === '"') {
+      const end = command.indexOf('"', index + 1);
+      if (end < 0) return "an unterminated quote";
+      word = (word ?? "") + command.slice(index + 1, end);
+      index = end + 1;
+    } else if (OPERATORS.includes(char)) {
+      return `the shell operator ${JSON.stringify(char)}`;
     } else {
       word = (word ?? "") + char;
       index += 1;

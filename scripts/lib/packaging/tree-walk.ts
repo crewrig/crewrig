@@ -82,6 +82,20 @@ export function walkTree(root: string, opts: WalkOptions = {}): TreeEntry[] {
  * POSIX paths beneath `root`; nothing else under `root` is listed. A listed path that is absent, a link or another
  * non-regular entry, and a path that leaves `root`, are refused before anything is listed.
  */
+/**
+ * The first segment of `rel`, from `root` down, that is a symbolic link or a junction, or undefined. Every segment is
+ * `lstat`ed: a link on the way to a file is never followed, so the file beneath it is never read (spec 0320 R11).
+ */
+export function linkedPrefix(root: string, rel: string): string | undefined {
+  const segments = rel.split("/");
+  for (let depth = 1; depth <= segments.length; depth += 1) {
+    const prefix = segments.slice(0, depth).join("/");
+    const stat = fs.lstatSync(path.join(root, prefix), { throwIfNoEntry: false });
+    if (stat?.isSymbolicLink() === true) return prefix;
+  }
+  return undefined;
+}
+
 export function fileEntries(
   root: string,
   rels: readonly string[],
@@ -94,6 +108,10 @@ export function fileEntries(
     const segments = rel.split("/");
     if (rel === "" || rel.includes("\\") || segments.some((part) => part === "" || part === "..")) {
       throw new ArchiveError(`cannot archive '${rel}': not a clean relative path`);
+    }
+    const link = linkedPrefix(root, rel);
+    if (link !== undefined) {
+      throw new ArchiveError(`cannot archive '${rel}': ${link} is a link, which is not followed`);
     }
     const abs = path.join(root, ...segments);
     const stat = fs.lstatSync(abs, { throwIfNoEntry: false });

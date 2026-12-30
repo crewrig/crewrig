@@ -8,6 +8,7 @@ import { afterEach, describe, test } from "node:test";
 
 import {
   WINDOWS,
+  canSymlink,
   commitAll,
   disposeSandboxes,
   git,
@@ -369,4 +370,106 @@ describe("spec 0332 R8: a changed file requires a changed version", () => {
       assert.match(result.data.notices.join("\n"), /versions: skipped/);
     },
   );
+});
+
+describe("spec 0332 R10 (review i1): links on the way to a file", () => {
+  const X2 = "${extensionRoot}";
+  // Review i1-F1: a link on the way to a listed file is an error, whichever segment of the path it is.
+  const LINKED: readonly (readonly [string, Record<string, unknown>, string])[] = [
+    [
+      "a context source through a linked directory",
+      { context: { source: "docs/secret.md" } },
+      "docs",
+    ],
+    ["a commands location through a linked directory", { commands: { location: "cmd/" } }, "cmd"],
+    ["a nested skills location through a linked directory", { skills: { location: "a/b/" } }, "a"],
+  ];
+  for (const [title, members, link] of LINKED) {
+    test(`${title} is an error`, (t) => {
+      const sb = makeSandbox();
+      if (!canSymlink(sb)) return t.skip("this host refuses to create a symbolic link");
+      const org = organization(sb, extension("demo", { manifest: members }));
+      fs.symlinkSync(sb.dir("outside"), path.join(org, "extensions/org/demo", link), "dir");
+
+      const run = checkJson(sb, org);
+
+      assert.equal(run.code, 1, run.out);
+      assert.ok(
+        run.findings.some((f) => f.severity === "error" && /link/.test(f.message)),
+        run.out,
+      );
+    });
+  }
+
+  // Review i1-F6: a launched file behind a linked directory is an error that names the link, never a file to build.
+  test("a launched file behind a linked directory names the link, and is not 'not built'", (t) => {
+    const sb = makeSandbox();
+    if (!canSymlink(sb)) return t.skip("this host refuses to create a symbolic link");
+    const org = organization(
+      sb,
+      extension("demo", { files: { "dist/index.js": null, "build/index.js": "export {};\n" } }),
+    );
+    const demo = path.join(org, "extensions/org/demo");
+    fs.symlinkSync(path.join(demo, "build"), path.join(demo, "dist"), "dir");
+
+    const run = checkJson(sb, org);
+    const packed = author(sb, org, ["pack"]);
+
+    assert.equal(run.code, 1, run.out);
+    assert.ok(
+      run.findings.some((f) => f.severity === "error" && /link/.test(f.message)),
+      run.out,
+    );
+    assert.doesNotMatch(run.out, /not built/);
+    assert.equal(packed.code, 1, packed.out);
+    assert.doesNotMatch(packed.out, /not built/);
+  });
+
+  test("a loaded file behind a linked directory names the link", (t) => {
+    const sb = makeSandbox();
+    if (!canSymlink(sb)) return t.skip("this host refuses to create a symbolic link");
+    const org = organization(
+      sb,
+      extension("demo", {
+        files: { "dist/index.js": 'import "./d/a.js";\n', "elsewhere/a.js": "export {};\n" },
+      }),
+    );
+    const demo = path.join(org, "extensions/org/demo");
+    fs.symlinkSync(path.join(demo, "elsewhere"), path.join(demo, "dist/d"), "dir");
+
+    const run = checkJson(sb, org);
+
+    assert.equal(run.code, 1, run.out);
+    assert.ok(
+      run.findings.some((f) => f.severity === "error" && /link/.test(f.message)),
+      run.out,
+    );
+  });
+
+  // Review i1-F3: a hook command reads a backslash, a single quote and a percent sign as the shells that run it do not.
+  const HOOKS_REFUSED: readonly (readonly [string, string])[] = [
+    [
+      "a backslash that escapes a double quote, then a chain",
+      `node ${X2}/hooks/h.js \\" ; echo CHAINED \\"`,
+    ],
+    [
+      "a backslash that escapes a single quote, then a chain",
+      `node ${X2}/hooks/h.js \\' ; echo CHAINED \\'`,
+    ],
+    ["a backslash in double quotes", `node "${X2}/hooks/h.js" "\\" & echo CHAINED "`],
+    ["a chain inside single quotes", `node ${X2}/hooks/h.js 'a & echo CHAINED'`],
+    ["a double quote inside single quotes", `node ${X2}/hooks/h.js '"' " & echo CHAINED "`],
+    ["a percent sign that cmd expands", `node ${X2}/hooks/h.js %PATH%`],
+  ];
+  for (const [title, command] of HOOKS_REFUSED) {
+    test(`a hook with ${title} is an error`, () => {
+      expectError(
+        /broken/,
+        extension("broken", {
+          manifest: { hooks: [{ id: "h", event: "UserPromptSubmit", command }] },
+          files: { "hooks/h.js": "", "dist/index.js": "" },
+        }),
+      );
+    });
+  }
 });

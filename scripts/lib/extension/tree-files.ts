@@ -8,6 +8,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { linkedPrefix } from "../packaging/tree-walk.ts";
+
 /** A parsed extension.json as plain values, the shape `JSON.parse` gives. */
 export type Json = Record<string, unknown>;
 
@@ -45,6 +47,13 @@ export function locationOf(manifest: Json, subject: string, dflt: string): strin
 
 /** The files of `rel` beneath `dir`: `rel` itself when it is a file, every file beneath it when it is a directory. */
 function filesAt(dir: string, rel: string, where: string, out: string[]): void {
+  // Every segment is judged, not the last alone: a link on the way is never followed (spec 0320 R11).
+  const link = linkedPrefix(dir, rel);
+  if (link !== undefined) {
+    throw new TreeFilesError(
+      `${where}: ${link} is a link, which is not followed; nothing beneath it is listed`,
+    );
+  }
   const abs = path.join(dir, rel);
   const stat = fs.lstatSync(abs, { throwIfNoEntry: false });
   if (stat === undefined) return;
