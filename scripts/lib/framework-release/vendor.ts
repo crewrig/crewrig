@@ -1,8 +1,10 @@
-// vendor.ts — stage js-yaml in the build output for the archive (spec 0315 step 6, plan v2-F2, v2-F3, v3-F4).
+// vendor.ts — stage the vendored packages in the build output for the archive (spec 0315 step 6, plan v2-F2, v2-F3, v3-F4;
+// spec 0332 R11, plan v2 step 2).
 //
-// The commands `build` and `setup` read YAML with js-yaml, which the archive ships under `dist/vendor/` so
-// that a version root needs no `node_modules`. The staged copy is the ESM build of the installed package,
-// checked against the version that `package-lock.json` pins; a mismatch fails the release build.
+// The commands `build` and `setup` read YAML with js-yaml, and `author pack` and `author check` parse the launched files
+// of an organization extension with acorn (spec 0332 R11). The archive ships both under `dist/vendor/<name>/`, so that a
+// version root needs no `node_modules`. The staged copy is the ESM build of the installed package, checked against the
+// version that `package-lock.json` pins; a mismatch fails the release build.
 //
 // Each file is written to a temporary name unique to this process, then renamed over the target, so two
 // builds running at once never publish a torn copy (v3-F4). A target whose bytes already match is left
@@ -14,14 +16,37 @@ import path from "node:path";
 
 export class VendorError extends Error {}
 
-/** The directory of the staged copy, relative to the repository root (git-ignored output, `dist/`). */
-export const VENDOR_DIR = path.join("dist", "vendor", "js-yaml");
+/** A package staged under `dist/vendor/<name>/`: the files it ships, each from the installed package to the staged name. */
+export interface VendoredPackage {
+  readonly name: string;
+  readonly files: readonly { readonly from: string; readonly to: string }[];
+}
 
-/** The files staged: the ESM build the commands import, and the license it is distributed under. */
-const FILES: readonly { from: string; to: string }[] = [
-  { from: path.join("dist", "js-yaml.mjs"), to: "js-yaml.mjs" },
-  { from: "LICENSE", to: "LICENSE" },
-];
+/** js-yaml: the ESM build the commands import, and the license it is distributed under. */
+export const JS_YAML: VendoredPackage = {
+  name: "js-yaml",
+  files: [
+    { from: path.join("dist", "js-yaml.mjs"), to: "js-yaml.mjs" },
+    { from: "LICENSE", to: "LICENSE" },
+  ],
+};
+
+/** acorn (spec 0332 R11): the ESM build the organization commands parse with, and its license. */
+export const ACORN: VendoredPackage = {
+  name: "acorn",
+  files: [
+    { from: path.join("dist", "acorn.mjs"), to: "acorn.mjs" },
+    { from: "LICENSE", to: "LICENSE" },
+  ],
+};
+
+/** The directory of the staged js-yaml copy, relative to the repository root (git-ignored output, `dist/`). */
+export const VENDOR_DIR = path.join("dist", "vendor", JS_YAML.name);
+
+/** The directory of a staged package, relative to the root of the version. */
+export function vendorDirOf(pkg: VendoredPackage): string {
+  return path.join("dist", "vendor", pkg.name);
+}
 
 function readJson(file: string): unknown {
   try {
@@ -32,26 +57,31 @@ function readJson(file: string): unknown {
   }
 }
 
-/** The version of js-yaml that package-lock.json pins. */
-export function lockedJsYamlVersion(root: string): string {
+/** The version of a package that package-lock.json pins. */
+export function lockedVersion(root: string, name: string): string {
   const lock = readJson(path.join(root, "package-lock.json")) as {
     packages?: Record<string, { version?: unknown } | undefined>;
   };
-  const version = lock.packages?.["node_modules/js-yaml"]?.version;
+  const version = lock.packages?.[`node_modules/${name}`]?.version;
   if (typeof version !== "string") {
-    throw new VendorError("package-lock.json does not pin node_modules/js-yaml");
+    throw new VendorError(`package-lock.json does not pin node_modules/${name}`);
   }
   return version;
 }
 
-/** The installed js-yaml package directory, which must match the locked version. */
-function installedDir(root: string): string {
-  const dir = path.join(root, "node_modules", "js-yaml");
+/** The version of js-yaml that package-lock.json pins. */
+export function lockedJsYamlVersion(root: string): string {
+  return lockedVersion(root, JS_YAML.name);
+}
+
+/** The installed package directory, which must match the locked version. */
+function installedDir(root: string, name: string): string {
+  const dir = path.join(root, "node_modules", name);
   const pkg = readJson(path.join(dir, "package.json")) as { version?: unknown };
-  const locked = lockedJsYamlVersion(root);
+  const locked = lockedVersion(root, name);
   if (pkg.version !== locked) {
     throw new VendorError(
-      `installed js-yaml ${String(pkg.version)} differs from package-lock.json ${locked}; run npm ci`,
+      `installed ${name} ${String(pkg.version)} differs from package-lock.json ${locked}; run npm ci`,
     );
   }
   return dir;
@@ -100,23 +130,42 @@ function publish(target: string, bytes: Buffer): void {
 }
 
 /**
+ * Stage one package under `<root>/dist/vendor/<name>/`. Returns the staged file paths (relative to `root`) whose bytes were
+ * written, so a caller can report them; a file already current is not in the list.
+ * @throws VendorError when the installed package is absent or differs from the lock.
+ */
+export function stagePackage(root: string, pkg: VendoredPackage): string[] {
+  const source = installedDir(root, pkg.name);
+  const dir = vendorDirOf(pkg);
+  const targetDir = path.join(root, dir);
+  fs.mkdirSync(targetDir, { recursive: true });
+  const written: string[] = [];
+  for (const file of pkg.files) {
+    const from = path.join(source, file.from);
+    if (!fs.existsSync(from)) throw new VendorError(`${pkg.name} package lacks ${file.from}`);
+    const bytes = fs.readFileSync(from);
+    const target = path.join(targetDir, file.to);
+    if (fs.existsSync(target) && fs.readFileSync(target).equals(bytes)) continue;
+    publish(target, bytes);
+    written.push(path.join(dir, file.to));
+  }
+  return written;
+}
+
+/**
  * Stage js-yaml under `<root>/dist/vendor/js-yaml/`. Returns the staged file paths (relative to `root`)
  * whose bytes were written, so a caller can report them; a file already current is not in the list.
  * @throws VendorError when the installed package is absent or differs from the lock.
  */
 export function stageJsYaml(root: string): string[] {
-  const source = installedDir(root);
-  const targetDir = path.join(root, VENDOR_DIR);
-  fs.mkdirSync(targetDir, { recursive: true });
-  const written: string[] = [];
-  for (const file of FILES) {
-    const from = path.join(source, file.from);
-    if (!fs.existsSync(from)) throw new VendorError(`js-yaml package lacks ${file.from}`);
-    const bytes = fs.readFileSync(from);
-    const target = path.join(targetDir, file.to);
-    if (fs.existsSync(target) && fs.readFileSync(target).equals(bytes)) continue;
-    publish(target, bytes);
-    written.push(path.join(VENDOR_DIR, file.to));
-  }
-  return written;
+  return stagePackage(root, JS_YAML);
+}
+
+/**
+ * Stage every vendored package of the archive: js-yaml, then acorn (spec 0332 R11). Each package is checked against the
+ * lock before its own files are written, so a failure on acorn leaves js-yaml staged and the build fails.
+ * @throws VendorError when an installed package is absent or differs from the lock.
+ */
+export function stageVendored(root: string): string[] {
+  return [...stagePackage(root, JS_YAML), ...stagePackage(root, ACORN)];
 }
