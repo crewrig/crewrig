@@ -1,7 +1,7 @@
 ---
 id: "0332"
 slug: org-extension-author-and-lock
-status: draft
+status: approved
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 2663
