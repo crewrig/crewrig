@@ -144,16 +144,16 @@ describe("R1, R2: the family refuses what its table does not hold, and writes no
   });
 });
 
-describe("R1, R55 (spec 0320): the author family refuses a missing or an unknown subcommand, and names the four", () => {
-  const AUTHOR_SUBCOMMANDS = ["format", "check", "evals", "promote"];
+describe("R1, R55 (spec 0320): the author family refuses a missing or an unknown subcommand, and names the six", () => {
+  const AUTHOR_SUBCOMMANDS = ["format", "check", "evals", "promote", "pack", "lock"];
 
-  test("no subcommand: exit 2, the four subcommands named, nothing written", async () => {
+  test("no subcommand: exit 2, the six subcommands named, nothing written", async () => {
     const message = await refused(["author"], /a subcommand is required/);
 
     for (const name of AUTHOR_SUBCOMMANDS) assert.ok(message.includes(name), name);
   });
 
-  test("an unknown subcommand: exit 2, the four named, the argument not echoed", async () => {
+  test("an unknown subcommand: exit 2, the six named, the argument not echoed", async () => {
     const message = await refused(["author", "nope-ECHO"], /unknown subcommand/);
 
     for (const name of AUTHOR_SUBCOMMANDS) assert.ok(message.includes(name), name);

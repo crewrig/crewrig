@@ -19,6 +19,8 @@ import {
   findSelfContainedViolations,
   formatReport,
 } from "../lib/framework-release/self-contained.ts";
+import { lookupOf, scanExtension } from "../lib/crewrig-cli/author/extensions/specifiers.ts";
+import { listedFiles } from "../lib/extension/tree-files.ts";
 
 const REPO = path.resolve(import.meta.dirname, "..", "..");
 const MAX_BYTES = 2 * 1024 * 1024;
@@ -134,6 +136,27 @@ describe("spec 0321 R12: the core tree of hello-world, bundled with esbuild", ()
       "package.json",
       "skills/greeter/SKILL.md",
     ]);
+  });
+
+  it("passes the module specifier check of organization extensions (spec 0332 R11)", async () => {
+    await stageExtensions(REPO, out);
+    const dir = path.join(out, "core", "hello-world");
+    const text = fs.readFileSync(path.join(dir, "extension.json"), "utf8");
+    const manifest = JSON.parse(text) as Record<string, unknown>;
+
+    const scan = await scanExtension({
+      extDir: dir,
+      prefix: "hello-world",
+      lookup: lookupOf(dir),
+      launched: ["dist/index.js", "hooks/shell-logger.ts", "hooks/prompt-logger.ts"],
+      listed: new Set(listedFiles(dir, manifest, "hello-world")),
+      acorn: path.join(REPO, "node_modules", "acorn", "dist", "acorn.mjs"),
+    });
+
+    assert.deepEqual(
+      scan.findings.filter((finding) => finding.severity === "error"),
+      [],
+    );
   });
 
   it("holds a bundle under 2 MB", async () => {

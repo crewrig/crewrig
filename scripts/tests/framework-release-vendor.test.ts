@@ -18,6 +18,7 @@ import {
   VendorError,
   lockedJsYamlVersion,
   stageJsYaml,
+  stageVendored,
 } from "../lib/framework-release/vendor.ts";
 
 const REPO = path.resolve(import.meta.dirname, "..", "..");
@@ -111,6 +112,44 @@ describe("the staged copy is the installed package", () => {
 
     assert.ok(written.includes(path.join(VENDOR_DIR, "js-yaml.mjs")));
     assert.equal(fs.readFileSync(staged("js-yaml.mjs"), "utf8"), pkg.yaml);
+  });
+});
+
+describe("spec 0332 R11: acorn is staged beside js-yaml", () => {
+  /** An installed acorn, added to the lock of `install` under `locked`. */
+  function installAcorn(version = "8.0.0", locked = version): void {
+    const dir = path.join(root, "node_modules", "acorn");
+    fs.mkdirSync(path.join(dir, "dist"), { recursive: true });
+    fs.writeFileSync(path.join(dir, "package.json"), JSON.stringify({ name: "acorn", version }));
+    fs.writeFileSync(path.join(dir, "dist", "acorn.mjs"), "export const parse = 1;\n");
+    fs.writeFileSync(path.join(dir, "LICENSE"), "MIT acorn\n");
+    const file = path.join(root, "package-lock.json");
+    const lock = JSON.parse(fs.readFileSync(file, "utf8")) as {
+      packages: Record<string, { version: string }>;
+    };
+    lock.packages["node_modules/acorn"] = { version: locked };
+    fs.writeFileSync(file, JSON.stringify(lock));
+  }
+  const acorn = (name: string): string => path.join(root, "dist", "vendor", "acorn", name);
+
+  it("stages both packages, each with its build and licence", () => {
+    install();
+    installAcorn();
+
+    const written = stageVendored(root);
+
+    assert.equal(written.length, 4);
+    assert.equal(fs.readFileSync(acorn("acorn.mjs"), "utf8"), "export const parse = 1;\n");
+    assert.equal(fs.readFileSync(acorn("LICENSE"), "utf8"), "MIT acorn\n");
+    assert.ok(fs.existsSync(staged("js-yaml.mjs")));
+  });
+
+  it("fails on an installed acorn that differs from the lock", () => {
+    install();
+    installAcorn("8.0.0", "8.0.1");
+
+    assert.throws(() => stageVendored(root), /installed acorn 8\.0\.0 differs/);
+    assert.ok(!fs.existsSync(acorn("acorn.mjs")));
   });
 });
 

@@ -38,7 +38,7 @@ import {
   type ManifestEntry,
   type ShippedFile,
 } from "../../lib/framework-release/manifest.ts";
-import { isTransientReplaceError, stageJsYaml } from "../../lib/framework-release/vendor.ts";
+import { isTransientReplaceError, stageVendored } from "../../lib/framework-release/vendor.ts";
 import { REMOVE_OPTIONS } from "./build-fixture-tree.ts";
 import { buildTar, file, writeTgz } from "./hostile-tar.ts";
 import { DEFAULT_DAEMON_PORTS, drawPortOutside, PORT_DRAWS } from "./production-ports.ts";
@@ -103,7 +103,7 @@ export function releaseFiles(version: string, dir: string): ShippedFile[] {
 /** Copy the files of an archive of `version` into `root`, the layout the launcher extracts, without the archive. */
 export function writeVersionRoot(root: string, version: string): void {
   ensureBuiltTier();
-  stageJsYaml(REPO);
+  stageVendored(REPO);
   const scratch = fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()), "crewrig-index-"));
   try {
     for (const file of releaseFiles(version, scratch)) {
@@ -545,7 +545,7 @@ export function manifestArchive(version = "1.0.0-test.1"): Archive {
     fs.rmSync(dir, REMOVE_OPTIONS);
   });
   const target = path.join(dir, `crewrig-${version}.tgz`);
-  stageJsYaml(REPO);
+  stageVendored(REPO);
   const files = releaseFiles(version, dir);
   cachedArchive = {
     file: target,
@@ -601,7 +601,7 @@ export async function extensionArchive(options: ExtensionArchiveOptions = {}): P
     fs.rmSync(dir, REMOVE_OPTIONS);
   });
   ensureBuiltTier();
-  stageJsYaml(REPO);
+  stageVendored(REPO);
   const files: ShippedFile[] = releaseFiles(version, dir).filter(
     (f) => f.path !== EXTENSIONS_DIR && !f.path.startsWith(`${EXTENSIONS_DIR}/`),
   );
