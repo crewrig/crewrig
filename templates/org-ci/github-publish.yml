@@ -89,5 +89,7 @@ jobs:
           done
       - name: Publish the releases and propose the lock
         env:
+          # gh sends GH_TOKEN to github.com only; a GitHub Enterprise Server host takes GH_ENTERPRISE_TOKEN (same token).
           GH_TOKEN: ${{ secrets.CREWRIG_PUBLISH_TOKEN || github.token }}
+          GH_ENTERPRISE_TOKEN: ${{ secrets.CREWRIG_PUBLISH_TOKEN || github.token }}
         run: node crewrig author publish --propose

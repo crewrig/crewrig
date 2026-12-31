@@ -621,7 +621,8 @@ after a push to the default branch.
 The rights and the secret each one needs:
 
 - **GitHub.** The secret `CREWRIG_PUBLISH_TOKEN`, a personal access token or a GitHub App token with contents write and
-  pull requests write on this repository. Without it the job uses its own token, but a request that token opens starts
+  pull requests write on this repository. On GitHub Enterprise Server, `gh` takes its token from `GH_ENTERPRISE_TOKEN`
+  rather than `GH_TOKEN`, so the example sets both. Without it the job uses its own token, but a request that token opens starts
   its workflow runs only after a maintainer approves them.
 - **GitLab.** The variable `CREWRIG_PUBLISH_TOKEN` is required: a project or group access token with the scopes `api`
   and `write_repository`, of the Developer role, masked and protected. `CI_JOB_TOKEN` cannot start the pipeline of a
