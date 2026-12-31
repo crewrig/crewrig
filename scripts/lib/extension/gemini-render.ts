@@ -134,6 +134,22 @@ function renderCommands(
   return rc;
 }
 
+/**
+ * Spec 0334 R1: with a delivery, a launched file that the copy lost (the generated-class removal, or a skipped folder)
+ * fails the build, naming it. Nothing is checked when the entry carries no delivery.
+ */
+function launchedFilesPresent(ctx: ExtCtx, buildDir: string): boolean {
+  const delivery = ctx.delivery;
+  if (delivery === undefined) return true;
+  let present = true;
+  for (const rel of delivery.files) {
+    if (fs.existsSync(`${buildDir}/${rel}`)) continue;
+    ctx.io.err(`Error: launched file ${rel} is missing from the Gemini build in ${buildDir}`);
+    present = false;
+  }
+  return present;
+}
+
 /** Render the complete installable Gemini tree into `build/extensions/<name>/`. */
 export function renderGemini(
   ctx: ExtCtx,
@@ -155,6 +171,7 @@ export function renderGemini(
   stampTree(fields, place("skills", "skills/"), place("agents", "agents/"));
 
   let rc = 0;
+  if (!launchedFilesPresent(ctx, buildDir)) rc = 1;
   const hasContext = contextSource(manifest) !== "";
   const contextFileName = hasContext
     ? ctx.table.gemini.contextOutput.split("{ext}").join(name).split("{name}").join("")

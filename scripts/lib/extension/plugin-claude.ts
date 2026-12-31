@@ -17,7 +17,9 @@ import {
   startPlugin,
 } from "./plugin-common.ts";
 import type { PluginPlan } from "./plugin-common.ts";
+import { deliverLaunched } from "./launched-delivery.ts";
 import { obj, writeJsonText } from "./json-write.ts";
+import { rewriteRoot } from "./mcp-delivery.ts";
 import { claudeAuthorName, subjectLocation, subjectPresent, textOr, valueAt } from "./manifest.ts";
 import { stampFile, writeSidecar } from "./provenance-stamp.ts";
 import { copyTree } from "./tree-copy.ts";
@@ -44,11 +46,19 @@ function copyAgents(plan: PluginPlan): void {
   }
 }
 
-/** `jq '.claude.<key> // {}'` written as `jq .`; an empty object, null and false write nothing. */
+/**
+ * `jq '.claude.<key> // {}'` written as `jq .`; an empty object, null and false write nothing. With a delivery, the
+ * `${extensionRoot}` of the language servers (`lsp`) names the folder of the installed copy (spec 0334 R2).
+ */
 function writeClaudeJson(plan: PluginPlan, key: string, file: string): void {
-  const value = valueAt(plan.manifest, "claude", key);
-  if (value === undefined || value === null || value === false) return;
-  if (value instanceof Map && value.size === 0) return;
+  const declared = valueAt(plan.manifest, "claude", key);
+  if (declared === undefined || declared === null || declared === false) return;
+  if (declared instanceof Map && declared.size === 0) return;
+  const { delivery } = plan.ctx;
+  const value =
+    key === "lsp" && delivery !== undefined
+      ? rewriteRoot(declared, delivery.installRoot.replace(/\\/g, "/"))
+      : declared;
   fs.writeFileSync(`${plan.outDir}/${file}`, writeJsonText(value));
   plan.ctx.io.out(`  Generated: ${file}`);
 }
@@ -84,6 +94,7 @@ export function buildClaudePlugin(ctx: ExtCtx, extArg: string, outArg: string | 
     ctx.io.out("  Copied: bin/");
   }
 
+  if (!deliverLaunched(plan)) return 1;
   writeSidecar(outDir, plan.fields);
   ctx.io.out("");
   ctx.io.out(`Plugin built: ${outDir}`);

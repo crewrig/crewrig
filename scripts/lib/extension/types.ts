@@ -90,6 +90,17 @@ export class ExtError extends Error {
 export type PluginTarget = Exclude<Target, "gemini">;
 
 /**
+ * The launched files one installed copy of an organization extension must hold (spec 0334 R1, R2). Absent for
+ * every current caller, so no builder changes its output without it.
+ */
+export interface LaunchedDelivery {
+  /** `/`-separated paths, relative to the extension directory, of the launched files and the files they load. */
+  readonly files: readonly string[];
+  /** The folder the copy is installed into; a language server's `${extensionRoot}` names it. */
+  readonly installRoot: string;
+}
+
+/**
  * Everything a renderer needs, injected by the entry: nothing here is read from the
  * process, so a plugin builder can run in-process under `build-extension` with its
  * standard output redirected to standard error (spec 0254 R15).
@@ -110,4 +121,6 @@ export interface ExtCtx {
   readonly yaml: YamlText;
   /** Root of the Gemini render's `build/` directory; the repository when absent (spec 0321 R11). */
   readonly buildRoot?: string;
+  /** The launched-file delivery of an installed copy (spec 0334 R1); absent for every current caller. */
+  readonly delivery?: LaunchedDelivery;
 }

@@ -11,7 +11,7 @@ import { createRenderCommand } from "../render-command.ts";
 import { loadDependency, MissingDependencyError } from "../require-dependency.ts";
 import { createYamlText, toYamlLib } from "../yaml-text.ts";
 import { readTargetTable } from "./descriptors.ts";
-import type { Env, ExtCtx, Io } from "./types.ts";
+import type { Env, ExtCtx, Io, LaunchedDelivery } from "./types.ts";
 
 export interface EntryInput {
   /** Script arguments only (`process.argv.slice(2)`). */
@@ -25,6 +25,8 @@ export interface EntryInput {
   readonly yaml?: unknown;
   /** Root of the Gemini render's `build/` directory; the repository when absent (spec 0321 R11). */
   readonly buildRoot?: string;
+  /** The launched-file delivery of an installed copy (spec 0334 R1); absent for every current caller. */
+  readonly delivery?: LaunchedDelivery;
 }
 
 /** The physical grandparent of the entry file, as the shell's `cd "$(dirname "$0")/.."`. */
@@ -56,5 +58,6 @@ export async function createCtx(input: EntryInput): Promise<ExtCtx | null> {
     renderCommand: createRenderCommand(yaml),
     yaml,
     buildRoot: input.buildRoot,
+    delivery: input.delivery,
   };
 }
