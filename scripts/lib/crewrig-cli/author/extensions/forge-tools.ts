@@ -99,9 +99,9 @@ export function isGithubCloud(host: string): boolean {
 }
 
 /**
- * The token of a forge at `host`, from the variables that the forge's tool reads, in the order that its help gives (spec 0333 R4):
+ * The token of a forge at `host`, from the variables that the forge's tool reads, in the order glab and gh apply them (spec 0333 R4):
  * gh reads GH_TOKEN or GITHUB_TOKEN for github.com and GH_ENTERPRISE_TOKEN or GITHUB_ENTERPRISE_TOKEN for any other host; glab reads
- * GITLAB_TOKEN or OAUTH_TOKEN, and GITLAB_ACCESS_TOKEN as the auth help lists it; tea reads GITEA_TOKEN. git's push reads the same one.
+ * GITLAB_TOKEN or OAUTH_TOKEN, and GITLAB_ACCESS_TOKEN and OAUTH_TOKEN in the order glab 1.141.0 applies them (probed); tea reads GITEA_TOKEN. git's push reads the same one.
  */
 export function tokenFor(forge: Forge, host: string, env: NodeJS.ProcessEnv): string | undefined {
   const names =
@@ -110,7 +110,7 @@ export function tokenFor(forge: Forge, host: string, env: NodeJS.ProcessEnv): st
         ? ["GH_TOKEN", "GITHUB_TOKEN"]
         : ["GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"]
       : forge === "gitlab"
-        ? ["GITLAB_TOKEN", "OAUTH_TOKEN", "GITLAB_ACCESS_TOKEN"]
+        ? ["GITLAB_TOKEN", "GITLAB_ACCESS_TOKEN", "OAUTH_TOKEN"]
         : ["GITEA_TOKEN"];
   for (const name of names) {
     const value = env[name];

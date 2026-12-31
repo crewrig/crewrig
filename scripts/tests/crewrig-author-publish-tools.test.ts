@@ -384,6 +384,32 @@ describe("i1-F2, i1-F3: how each tool and git push learn the host and the token"
     });
   }
 
+  // i2-F1: glab 1.141.0 applies GITLAB_TOKEN, then GITLAB_ACCESS_TOKEN, then OAUTH_TOKEN (probed against a local stand-in).
+  test("glab's order of precedence holds through the client: GITLAB_ACCESS_TOKEN before OAUTH_TOKEN", () => {
+    assert.equal(
+      forgeTools.tokenFor("gitlab", "gitlab.acme.test", {
+        OAUTH_TOKEN: "tok-oauth-1",
+        GITLAB_ACCESS_TOKEN: "tok-access-1",
+      }),
+      "tok-access-1",
+    );
+    assert.equal(
+      calls(
+        { forge: "gitlab", host: "gitlab.acme.test", repository: "acme/ext" },
+        { OAUTH_TOKEN: "tok-oauth-1", GITLAB_ACCESS_TOKEN: "tok-access-1" },
+      ).env.GITLAB_TOKEN,
+      "tok-access-1",
+    );
+    assert.equal(
+      forgeTools.tokenFor("gitlab", "gitlab.acme.test", {
+        GITLAB_TOKEN: "tok-gl-1",
+        GITLAB_ACCESS_TOKEN: "tok-access-1",
+        OAUTH_TOKEN: "tok-oauth-1",
+      }),
+      "tok-gl-1",
+    );
+  });
+
   test("gh of a self-managed GitHub names the host in GH_HOST and sends GH_ENTERPRISE_TOKEN, never GH_TOKEN", () => {
     const call = calls(
       { forge: "github", host: "ghe.acme.test:8443", repository: "acme/ext" },
