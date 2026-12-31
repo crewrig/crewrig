@@ -166,6 +166,15 @@ function isModuleObject(object: Node, scope: Scope): boolean {
       scope.lookup("process") === undefined
     );
   }
+  // `require.main`, the main module's require (review i3-F3): `require` is the global one, or a loader, not a binding of the program.
+  if (object.type === "MemberExpression" && propertyName(object) === "main") {
+    const base = object["object"] as Node;
+    return (
+      base.type === "Identifier" &&
+      base["name"] === "require" &&
+      scope.lookup("require") !== "shadow"
+    );
+  }
   return false;
 }
 
@@ -213,12 +222,17 @@ function collect(program: Node): Request[] {
     const value = literalOf(node["source"]);
     return value === "module" || value === "node:module";
   };
-  // Every import binds its local name: a binding of `require`, `module` or `process` shadows the global one.
+  // Every import binds its local name: a binding of `module` or `process` shadows the global one. An import of esbuild's
+  // `__require` (a shared chunk exports it, review i3-F1), or a local `require` or `__require`, is a loader where in doubt.
   for (const statement of program["body"] as Node[]) {
     if (statement.type !== "ImportDeclaration") continue;
     for (const spec of statement["specifiers"] as Node[]) {
       const local = ((spec["local"] as Node)["name"] as string) ?? "";
-      if (!isModuleSource(statement)) {
+      const imported =
+        spec.type === "ImportSpecifier" ? (spec["imported"] as Node)["name"] : undefined;
+      if (imported === "__require" || local === "require" || local === "__require") {
+        root.names.set(local, "cjs");
+      } else if (!isModuleSource(statement)) {
         root.names.set(local, "shadow");
       } else if (
         spec.type === "ImportSpecifier" &&

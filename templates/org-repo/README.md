@@ -595,9 +595,9 @@ commands below read them; nothing runs the extension's own code.
   with it. A launched file that no installer delivers yet (a language server, a hook file outside `hooks/`, an MCP
   entry point outside `dist/`) is packed, but it does not run for a colleague until the delivery of a later slice.
 - A hook command is one line: `node`, then one file of the extension written as `${extensionRoot}/<file>`, then its
-  arguments. It may not chain, pipe or redirect. A backslash, `%`, `^`, a backtick or `$(` anywhere in it is refused, and
-  a shell operator (`;`, `&`, `|`, `<`, `>`, `(` or `)`) is allowed only inside double quotes. `author check` names the
-  refusal (spec 0332 R11).
+  arguments. A backslash, `%`, `^`, a backtick, `$(`, a double quote inside single quotes, or a shell operator (`;`, `&`,
+  `|`, `<`, `>`, `(` or `)`) that is not inside double quotes is refused, these being forms that a POSIX shell and `cmd`
+  read differently. The check does not promise that every command it accepts reads alike in both (spec 0332 R11).
 
 ### The pin
 

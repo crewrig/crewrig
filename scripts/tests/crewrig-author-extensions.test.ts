@@ -335,8 +335,11 @@ describe("spec 0332 R10 (review i1): links and the archive", () => {
       extension("demo", {
         manifest: { mcpServers: { main: { command: "node", args: [`${X}/dist/lib/sub/a.cjs`] } } },
         files: {
-          "dist/lib/sub/a.cjs": 'module.exports = require("..");\n',
+          "dist/lib/sub/a.cjs": 'module.exports = [require(".."), require("./b.cjs")];\n',
+          // Review i3-F4: b.cjs is loaded, so the scan reads its `require(".")`, which must pick sub/index.js, not sub.js.
           "dist/lib/sub/b.cjs": 'module.exports = require(".");\n',
+          "dist/lib/sub/index.js": "module.exports = 3;\n",
+          "dist/lib/sub.js": "module.exports = 4;\n",
           "dist/lib/index.js": "module.exports = 2;\n",
           "dist/lib.js": "module.exports = 1;\n",
         },
@@ -347,6 +350,8 @@ describe("spec 0332 R10 (review i1): links and the archive", () => {
 
     const packed = packedFiles(org, "demo-1.0.0.tgz");
     assert.ok(packed.includes("./dist/lib/index.js"), packed.join(" "));
+    assert.ok(packed.includes("./dist/lib/sub/index.js"), packed.join(" "));
+    assert.ok(!packed.includes("./dist/lib/sub.js"), packed.join(" "));
   });
 
   test("a parent require of a directory with no file beside it packs the directory's index", () => {

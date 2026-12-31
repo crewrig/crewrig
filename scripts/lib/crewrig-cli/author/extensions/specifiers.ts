@@ -174,7 +174,13 @@ export async function scanExtension(input: ScanInput): Promise<Scan> {
     const spec = request.spec;
     if (isBuiltin(spec)) return;
     // Node.js resolves an import.meta.resolve of a directory of the extension without a file check (review i2-F1).
-    if (request.kind === "meta" && namesDirectoryOfExtension(from, spec, input.lookup)) return;
+    if (
+      request.kind === "meta" &&
+      isRelative(spec) &&
+      namesDirectoryOfExtension(from, spec, input.lookup)
+    ) {
+      return;
+    }
     const severity: Finding["severity"] = request.guarded ? "warning" : "error";
     if (!isRelative(spec)) {
       finding(

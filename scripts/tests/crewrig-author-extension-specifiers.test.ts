@@ -188,6 +188,39 @@ const ROWS: readonly Row[] = [
     { "dist/d/index.js": "" },
   ),
   esm("import.meta.resolve of a missing file", 'import.meta.resolve("./missing.js");\n', ERROR),
+  // Review i3-F2: a package name is not a relative path, whatever directory of its name the extension holds.
+  esm(
+    "import.meta.resolve of a package beside a directory of its name",
+    'import.meta.resolve("left-pad");\n',
+    ERROR,
+    { "dist/left-pad/index.js": "" },
+  ),
+  // Review i3-F3: require.main is the main module's require, so its load is checked as process.mainModule's is.
+  cjs("require.main.require of a package", 'require.main.require("left-pad");\n', ERROR),
+  cjs(
+    "require.main of an ordinary object",
+    'const require = { main: { require() { return 1; } } };\nrequire.main.require("left-pad");\n',
+    OK,
+  ),
+  // Review i3-F1: an imported __require is esbuild's external require, wherever a chunk exports it; a name that is not one is not.
+  esm(
+    "an imported __require from a shared chunk",
+    'import { __require } from "./chunk.js";\n__require("left-pad");\n',
+    ERROR,
+    { "dist/chunk.js": "export var __require = () => {};\n" },
+  ),
+  esm(
+    "an imported __require under another local name",
+    'import { __require as load } from "./chunk.js";\nload("left-pad");\n',
+    ERROR,
+    { "dist/chunk.js": "export var __require = () => {};\n" },
+  ),
+  esm(
+    "an imported function that is not a require",
+    'import { helper } from "./chunk.js";\nhelper("left-pad");\n',
+    OK,
+    { "dist/chunk.js": "export function helper() {}\n" },
+  ),
   esm("import.meta.resolve of a package", 'import.meta.resolve("left-pad");\n', ERROR),
   esm("import.meta.resolve of a file of the extension", 'import.meta.resolve("./a.js");\n', OK, {
     "dist/a.js": "",
