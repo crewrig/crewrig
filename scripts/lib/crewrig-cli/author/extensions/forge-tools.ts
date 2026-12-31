@@ -148,7 +148,12 @@ function listOf(value: unknown): unknown[] {
 
 /** The items of a list of pages: a page that is itself an array contributes its items. */
 function itemsOf(value: unknown): unknown[] {
-  return listOf(value).flatMap((item) => (Array.isArray(item) ? item : [item]));
+  const items: unknown[] = [];
+  for (const item of listOf(value)) {
+    if (Array.isArray(item)) items.push(...(item as unknown[]));
+    else items.push(item);
+  }
+  return items;
 }
 
 /** The JSON of a tool's output: an empty output is an empty list, and a text that does not parse refuses the operation, never throws. */
