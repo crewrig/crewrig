@@ -1,0 +1,91 @@
+# CrewRig: publishes the organization's extensions and proposes the lock that names them (spec 0333 R9).
+#
+# An example, never copied by `node crewrig init` or by any command: copy it to .gitea/workflows/ and edit it freely. On a pull
+# request, `author check --base` refuses a changed extension whose version did not change. On a push to the default branch,
+# `author publish --propose` publishes each new version as a release and opens a pull request that proposes the lock naming them.
+# A colleague receives a version only after that pull request is merged. Needs Gitea 1.26 or later, for `concurrency`.
+#
+# Token. Events of the job's own user start no workflow, so the publication needs the access token of a bot user with write
+# access to this repository, stored as the secret CREWRIG_PUBLISH_TOKEN (required). Its contents and pull request rights are write.
+name: CrewRig publish
+
+on:
+  pull_request:
+  push:
+    # A workflow file cannot name "the default branch". Change this list when yours has another name.
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      # fetch-depth 0 brings the target branch, which the comparison of versions reads from origin.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false
+      - name: Check the organization extensions against the target branch
+        env:
+          BASE: ${{ github.base_ref }}
+        run: |
+          set -o pipefail
+          node crewrig author check --base "origin/$BASE" | tee check.log
+          # `author check` prints a notice and still exits 0 when the comparison is skipped; a skipped comparison fails here.
+          if grep -q '^versions: skipped' check.log; then
+            echo "The version comparison was skipped: the target branch is not readable." >&2
+            exit 1
+          fi
+
+  publish:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # Only what the publication needs: releases, the dedicated branch and its pull request.
+    permissions:
+      contents: write
+      pull-requests: write
+    # Two publications never run at once. A queued run waits and is not cancelled.
+    concurrency:
+      group: crewrig-publish
+      cancel-in-progress: false
+    steps:
+      # The default branch's tip at the start of this job, so a run that waits behind another builds the newest tree.
+      # The checkout keeps no credential: the token below reaches only the publish step.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24.24.0
+          package-manager-cache: false
+      # tea, pinned, and checked against the SHA-256 that Gitea publishes next to the binary (tea 0.16.0).
+      - name: Install tea
+        run: |
+          curl --fail --location --silent --show-error --output "$RUNNER_TEMP/tea" "https://dl.gitea.com/tea/0.16.0/tea-0.16.0-linux-amd64"
+          echo "9c142c8a0b31485eea2387031c1c404f12b7141075eb4ffbd7ced49441590636  $RUNNER_TEMP/tea" | sha256sum -c -
+          mkdir -p "$HOME/.local/bin" && install -m 0755 "$RUNNER_TEMP/tea" "$HOME/.local/bin/tea"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Build each organization extension that declares a build
+        run: |
+          for manifest in extensions/org/*/package.json; do
+            [ -f "$manifest" ] || continue
+            # An extension whose package.json has no build script has nothing to build.
+            node -e 'const p = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); process.exit(p.scripts && p.scripts.build ? 0 : 1)' "$manifest" || continue
+            dir="$(dirname "$manifest")"
+            (cd "$dir" && { if [ -f package-lock.json ]; then npm ci; else npm install; fi; } && npm run build)
+          done
+      - name: Publish the releases and propose the lock
+        env:
+          GITEA_INSTANCE_URL: ${{ github.server_url }}
+          GITEA_TOKEN: ${{ secrets.CREWRIG_PUBLISH_TOKEN }}
+        run: node crewrig author publish --propose

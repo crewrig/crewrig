@@ -1,0 +1,70 @@
+# CrewRig: publishes the organization's extensions and proposes the lock that names them (spec 0333 R9).
+#
+# An example, never copied by `node crewrig init` or by any command. To use it, copy this file to `.gitlab/crewrig-publish.yml`
+# and add `include: { local: .gitlab/crewrig-publish.yml }` to `.gitlab-ci.yml`. A merge request runs `author check --base`, which
+# refuses a changed extension whose version did not change. A push to the default branch runs `author publish --propose`, which
+# publishes each new version as a release and opens a merge request that proposes the lock naming them. A colleague receives a
+# version only after that merge request is merged.
+#
+# Token. CI_JOB_TOKEN reads merge requests but its pushes start no pipeline, so the publication needs a project or group access
+# token with the scopes api and write_repository, stored as the variable CREWRIG_PUBLISH_TOKEN (masked and protected). Its role is
+# Developer. The variable reaches the whole publication job, build steps included: that is GitLab's behaviour for a job variable.
+# The publication runs only on the default branch, after review.
+
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS'
+      when: never
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+
+crewrig-check:
+  stage: test
+  image: node:24.24.0-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 # 24.24.0-slim
+  timeout: 10 minutes
+  interruptible: true
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+  variables:
+    GIT_DEPTH: "0"
+  # The version comparison reads the target branch: it is fetched under the name that `--base` gives.
+  script:
+    - git fetch --no-tags origin "+refs/heads/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME:refs/remotes/origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME"
+    - HOME="$CI_PROJECT_DIR/.crewrig-home" node crewrig author check --base "origin/$CI_MERGE_REQUEST_TARGET_BRANCH_NAME" > check.log 2>&1 || { cat check.log; exit 1; }
+    - cat check.log
+    # `author check` prints a notice and still exits 0 when the comparison is skipped; a skipped comparison fails here.
+    - |
+      if grep -q '^versions: skipped' check.log; then
+        echo "The version comparison was skipped: the target branch is not readable." >&2
+        exit 1
+      fi
+
+crewrig-publish:
+  stage: deploy
+  image: node:24.24.0-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 # 24.24.0-slim
+  timeout: 30 minutes
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH'
+  # Two publications never run at once. GitLab does not order the jobs of a resource group, so each run builds from the tip below.
+  resource_group: crewrig-publish
+  variables:
+    GITLAB_TOKEN: $CREWRIG_PUBLISH_TOKEN
+  before_script:
+    # glab, pinned, and checked against the SHA-256 that GitLab publishes with the release (glab 1.141.0).
+    - apt-get update -qq && apt-get install -y -qq --no-install-recommends curl ca-certificates > /dev/null
+    - curl --fail --location --silent --show-error --output /tmp/glab.tar.gz "https://gitlab.com/api/v4/projects/gitlab-org%2Fcli/packages/generic/glab/1%2E141%2E0/glab_1%2E141%2E0_linux_amd64%2Etar%2Egz"
+    - echo "0147da1669cc0833533cc31d444294a9cac14577637eb181a327383c7a063893  /tmp/glab.tar.gz" | sha256sum -c -
+    - tar -xzf /tmp/glab.tar.gz -C /tmp bin/glab && install -m 0755 /tmp/bin/glab /usr/local/bin/glab
+  script:
+    # The tip of the default branch, read now: a run that waited behind another one builds the newest tree.
+    - git fetch --no-tags origin "+refs/heads/$CI_DEFAULT_BRANCH:refs/remotes/origin/$CI_DEFAULT_BRANCH"
+    - git checkout --quiet --detach "refs/remotes/origin/$CI_DEFAULT_BRANCH"
+    - |
+      for manifest in extensions/org/*/package.json; do
+        [ -f "$manifest" ] || continue
+        # An extension whose package.json has no build script has nothing to build.
+        node -e 'const p = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")); process.exit(p.scripts && p.scripts.build ? 0 : 1)' "$manifest" || continue
+        dir="$(dirname "$manifest")"
+        (cd "$dir" && { if [ -f package-lock.json ]; then npm ci; else npm install; fi; } && npm run build)
+      done
+    - HOME="$CI_PROJECT_DIR/.crewrig-home" node crewrig author publish --propose
