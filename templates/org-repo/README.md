@@ -568,6 +568,7 @@ and `update` do not need them.
 | `node crewrig author promote <skill\|agent\|command> <name> [--dry-run]` | optional | Moves a component from `artifacts/community/` to `artifacts/org/` after the checks; the move is then reviewed in a pull request. |
 | `node crewrig author pack [<name>...]` | optional | Writes the archive `dist/extensions/<name>-<version>.tgz` of each organization extension, or of each one when none is named. Run it after `build`. |
 | `node crewrig author lock <name>...` | optional | Records in `extensions/org/crewrig-extensions.lock.json` the archive of each named extension, after `author pack`. |
+| `node crewrig author publish [--dry-run \| --propose]` | optional | Publishes each organization extension as a release of the publication place, with its archive as the asset, then records the digest the forge holds in the lock. `--propose` also commits the lock to the branch `crewrig/extension-lock` and opens the request that merges it. `--dry-run` prints the plan and writes nothing. |
 
 ### Organization extensions
 
@@ -598,6 +599,42 @@ commands below read them; nothing runs the extension's own code.
   arguments. A backslash, `%`, `^`, a backtick, `$(`, a double quote inside single quotes, or a shell operator (`;`, `&`,
   `|`, `<`, `>`, `(` or `)`) that is not inside double quotes is refused, these being forms that a POSIX shell and `cmd`
   read differently. The check does not promise that every command it accepts reads alike in both (spec 0332 R11).
+
+#### Publish the extensions
+
+`node crewrig author publish` runs in the continuous integration of the organization repository, not on a workstation.
+It runs every check of `author pack` first and refuses before it writes anything on the forge. Then it publishes each
+version that is not yet released as a release tagged `<name>-v<version>`, with the archive as its one asset. A release
+is never replaced, deleted or moved. It then reads each asset back from the forge and records its digest in the lock.
+With `--propose`, it commits the lock alone to the branch `crewrig/extension-lock` as one commit on the default branch,
+and opens the request that merges it, or leaves the open one as it is. Publishing a version and proposing its lock are
+two steps: a release that is published while the request is refused stays published, and the run exits 1 and says how
+to propose the lock by hand.
+
+The framework ships three example pipelines, one per forge, in `templates/org-ci/`: `github-publish.yml`,
+`gitlab-publish.yml` and `gitea-publish.yml`. No command copies them. To use one, copy it from the CrewRig release that
+the pin names into `.github/workflows/` (GitHub), into `.gitlab/` and include it from `.gitlab-ci.yml` (GitLab), or into
+`.gitea/workflows/` (Gitea), then edit it. Each one runs `author check --base` on every pull or merge request, so a
+changed extension whose version did not change is refused before it is merged, and runs `author publish --propose`
+after a push to the default branch.
+
+The rights and the secret each one needs:
+
+- **GitHub.** The secret `CREWRIG_PUBLISH_TOKEN`, a personal access token or a GitHub App token with contents write and
+  pull requests write on this repository. Without it the job uses its own token, but a request that token opens starts
+  its workflow runs only after a maintainer approves them. On GitHub Enterprise Server, `gh` takes its token from
+  `GH_ENTERPRISE_TOKEN` rather than `GH_TOKEN`, so the example sets both.
+- **GitLab.** The variable `CREWRIG_PUBLISH_TOKEN` is required: a project or group access token with the scopes `api`
+  and `write_repository`, of the Developer role, masked and protected. `CI_JOB_TOKEN` cannot start the pipeline of a
+  pushed branch. Every script of the publication job receives the variable.
+- **Gitea.** The secret `CREWRIG_PUBLISH_TOKEN` is required: the access token of a bot user with write access to this
+  repository. Gitea 1.26 or later is needed for the `concurrency` of its file.
+
+A colleague receives a version only after the lock request is merged. Until then the released archive exists on the
+forge, and `node crewrig build` and `node crewrig setup` of a colleague ignore it. Configure the default branch so that
+a request must be up to date with it before it merges (*require branches up to date*): two requests then cannot merge
+the same version. When you delete an organization extension, run `node crewrig author lock <name>`: it removes that
+name from the lock, and the request that removes it is reviewed like any other.
 
 ### The pin
 

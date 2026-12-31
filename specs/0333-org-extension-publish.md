@@ -1,7 +1,7 @@
 ---
 id: "0333"
 slug: org-extension-publish
-status: approved
+status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 2664

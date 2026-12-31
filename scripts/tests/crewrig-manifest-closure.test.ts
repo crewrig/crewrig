@@ -78,6 +78,9 @@ describe("R18: the manifest entries of WP3", () => {
       "config/level",
       "templates/org-ci/github.yml",
       "templates/org-ci/gitlab-ci.yml",
+      "templates/org-ci/github-publish.yml",
+      "templates/org-ci/gitlab-publish.yml",
+      "templates/org-ci/gitea-publish.yml",
     ]) {
       assert.ok(entries.includes(required), `manifest.txt lists ${required}`);
     }

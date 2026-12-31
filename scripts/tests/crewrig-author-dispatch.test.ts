@@ -1,4 +1,4 @@
-// crewrig-author-dispatch.test.ts — `node crewrig author check|evals|promote` THROUGH THE LAUNCHER (spec 0320 R1, R16, R18,
+// crewrig-author-dispatch.test.ts — `node crewrig author check|evals|promote|publish` THROUGH THE LAUNCHER (spec 0320 R1, R16, R18,
 // R24 to R26 at the command level). The archive is the one of manifest.txt, served to a temporary HOME; the organization
 // directory is a fixture clone of the template with its own git history; every run is `node <org>/crewrig author ...`.
 // The library suites (crewrig-author-check, -evals, -promote) test each outcome on its own; these cases prove that the
@@ -132,6 +132,22 @@ describe("R16: each subcommand runs from the archive of manifest.txt alone", () 
     assert.equal(run.code, 0, run.out);
     assert.match(run.stdout, /artifacts\/org\/skills\/beta/);
     assert.ok(fs.existsSync(path.join(world.org, "artifacts", "community", "skills", "beta")));
+  });
+});
+
+describe("spec 0333 R1: author publish runs from the archive of manifest.txt alone", () => {
+  test("no extension and no lock entry: one line, exit 0; an unknown option is exit 2", async () => {
+    const sandbox = makeSandbox();
+    const empty = makeOrg(sandbox);
+
+    const run = await world.run(["author", "publish", "--org-dir", empty]);
+    const usage = await world.run(["author", "publish", "--bogus", "--org-dir", empty]);
+
+    assertNoMissingModule(run, "author publish");
+    assert.equal(run.code, 0, run.out);
+    assert.match(run.stdout, /nothing is published/);
+    assert.equal(usage.code, 2, usage.out);
+    sandbox.dispose();
   });
 });
 

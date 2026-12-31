@@ -76,6 +76,11 @@ config/level
 templates/org-ci/github.yml
 templates/org-ci/gitlab-ci.yml
 
+# The example publication pipelines, one per forge (spec 0333 R9). No command copies them: an organization copies one by hand.
+templates/org-ci/github-publish.yml
+templates/org-ci/gitlab-publish.yml
+templates/org-ci/gitea-publish.yml
+
 # The archive-root package.json (spec 0315 R11): a mapped file, `<archive-path> <- <source>`, that ships
 # the tracked `{"name": "crewrig", "type": "module"}` under the archive's own package.json. It is not the
 # repository's package.json.

@@ -26,8 +26,8 @@ const VERSION_ROOT = path.resolve(import.meta.dirname, "..");
 const COMMANDS =
   "init, build, setup, update, catalog, author, components, mempalace, history, machine, usage, extension";
 
-/** The subcommands of the `author` family (spec 0320 R1, spec 0332 R13): `format`, `check`, `evals`, `promote`, `pack` and `lock`. */
-const AUTHOR_SUBCOMMANDS = ["format", "check", "evals", "promote", "pack", "lock"];
+/** The subcommands of the `author` family (spec 0320 R1, spec 0332 R13, spec 0333 R1): `format`, `check`, `evals`, `promote`, `pack`, `lock` and `publish`. */
+const AUTHOR_SUBCOMMANDS = ["format", "check", "evals", "promote", "pack", "lock", "publish"];
 
 const io = {
   out: (line: string) => void process.stdout.write(`${line}\n`),
@@ -116,7 +116,7 @@ async function runComponentsCommand(rest: readonly string[]): Promise<number> {
 }
 
 /**
- * `author format|check|evals|promote|pack|lock` (spec 0320 R1, spec 0332 R13): the subcommand names the module, which parses the rest and checks the
+ * `author format|check|evals|promote|pack|lock|publish` (spec 0320 R1, spec 0332 R13, spec 0333 R1): the subcommand names the module, which parses the rest and checks the
  * organization directory itself. An absent or unknown subcommand is a usage error that names the four (exit 2); the unknown
  * one is not echoed, since a message never echoes an argument.
  */
@@ -148,6 +148,10 @@ async function runAuthorCommand(rest: readonly string[]): Promise<number> {
   if (subcommand === "lock") {
     const { runAuthorLock } = await import("./lib/crewrig-cli/author/lock.ts");
     return commandCode(await runAuthorLock(request));
+  }
+  if (subcommand === "publish") {
+    const { runAuthorPublish } = await import("./lib/crewrig-cli/author/publish.ts");
+    return commandCode(await runAuthorPublish(request));
   }
   const { runAuthorPromote } = await import("./lib/crewrig-cli/author/promote.ts");
   return commandCode(await runAuthorPromote(request));

@@ -13,7 +13,8 @@ import { checkOrgDir } from "../org-dir.ts";
 import { escapeOutput, formatFinding, type Finding } from "./output.ts";
 import { parseExtensionArguments } from "./extensions/args.ts";
 import { blockingFindings, judge } from "./extensions/judge.ts";
-import { listExtensions } from "./extensions/model.ts";
+import type { ExtensionReport } from "./extensions/findings.ts";
+import { listExtensions, type OrgExtension } from "./extensions/model.ts";
 import { artifactDir, writeAtomically } from "./extensions/publish.ts";
 
 export interface AuthorPackRequest {
@@ -26,6 +27,23 @@ export interface AuthorPackRequest {
 /** The archive file name of an extension at a version (spec 0332 R10). */
 export function artifactName(name: string, version: string): string {
   return `${name}-${version}.tgz`;
+}
+
+/** An artifact built in memory: its file name, its bytes and the number of files it holds. */
+export interface Archive {
+  readonly file: string;
+  readonly bytes: Buffer;
+  readonly files: number;
+}
+
+/** The archive of an extension from its report (spec 0332 R10), built in memory; undefined when the report holds no file list. */
+export function archiveOf(ext: OrgExtension, report: ExtensionReport): Archive | undefined {
+  if (report.files === undefined || report.version === undefined) return undefined;
+  return {
+    file: artifactName(report.name, report.version),
+    bytes: gzipTar(buildTar(fileEntries(ext.dir, report.files))),
+    files: report.files.length,
+  };
 }
 
 /** The findings that refuse the run, printed as the check prints them, with the one line that says nothing was written. */
@@ -61,17 +79,12 @@ async function pack(
     return 0;
   }
   // Every archive is built before the first write: one refusal leaves none written.
-  const archives: { file: string; bytes: Buffer; files: number }[] = [];
+  const archives: Archive[] = [];
   for (const report of judgement.reports) {
     const ext = judgement.model.extensions.find((item) => item.name === report.name);
-    if (ext === undefined || report.files === undefined || report.version === undefined) {
-      return refuse(request, report.findings);
-    }
-    archives.push({
-      file: artifactName(report.name, report.version),
-      bytes: gzipTar(buildTar(fileEntries(ext.dir, report.files))),
-      files: report.files.length,
-    });
+    const archive = ext === undefined ? undefined : archiveOf(ext, report);
+    if (archive === undefined) return refuse(request, report.findings);
+    archives.push(archive);
   }
   // The warnings of the check are printed here too: an author or a CI that runs pack alone sees them (spec 0332 R11).
   for (const report of judgement.reports) {
