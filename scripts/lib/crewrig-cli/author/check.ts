@@ -12,6 +12,8 @@
 // `checkComponents` runs the checks on an explicit list of components; `author promote` runs them on its one component
 // through the same function (spec 0320 R15 (b)), so the two commands print the same findings in the same format.
 // In the run without names, the list file CREWRIG-COMPONENTS.md is checked too (spec 0331 R13): see check-list.ts.
+// The organization extensions of `extensions/org/` (spec 0332 R8) are checked by extensions/judge.ts when any exists, and their
+// version comparison by extensions/versions.ts; with none, the run reports nothing about them.
 
 import fs from "node:fs";
 import path from "node:path";
@@ -31,6 +33,9 @@ import { outputFindings, type OutputScope } from "./dist.ts";
 import { frontFindings, notBuiltFindings, provenanceVersion } from "./metadata.ts";
 import { mappingFindings } from "./mappings.ts";
 import { escapeOutput, formatFinding, jsonFinding, type Finding } from "./output.ts";
+import { judge, wholeFindings, type Judgement } from "./extensions/judge.ts";
+import { extensionVersionFindings } from "./extensions/versions.ts";
+import { EXTENSIONS_DIR } from "./extensions/model.ts";
 import { modifiedFiles, resolveBase, versionFindings, type VersionSource } from "./versions.ts";
 
 export interface AuthorCheckRequest {
@@ -46,6 +51,8 @@ export interface Report {
   readonly components: number;
   readonly notices: readonly string[];
   readonly base: string | undefined;
+  /** The organization extensions checked, when the organization has any extension, declarations or lock (spec 0332 R8). */
+  readonly extensions?: number;
 }
 
 /**
@@ -83,8 +90,13 @@ export function printReport(io: Io, json: boolean, strict: boolean, report: Repo
   );
   const errors = findings.filter((finding) => finding.severity === "error").length;
   const warnings = findings.length - errors;
-  const notices = report.notices.map((notice) => escapeOutput(notice));
-  const summary = `author check: ${report.components} component(s) checked: ${errors} error(s), ${warnings} warning(s).`;
+  // A notice that two checks print alike (the same skipped version check) is printed once.
+  const notices = [...new Set(report.notices)].map((notice) => escapeOutput(notice));
+  const counted =
+    report.extensions === undefined
+      ? `${report.components} component(s)`
+      : `${report.components} component(s) and ${report.extensions} extension(s)`;
+  const summary = `author check: ${counted} checked: ${errors} error(s), ${warnings} warning(s).`;
   const text = [...notices, ...findings.map(formatFinding), summary].join("\n");
   if (json) {
     io.out(
@@ -92,6 +104,7 @@ export function printReport(io: Io, json: boolean, strict: boolean, report: Repo
         ok: errors === 0,
         data: {
           components: report.components,
+          ...(report.extensions === undefined ? {} : { extensions: report.extensions }),
           errors,
           warnings,
           base: report.base ?? null,
@@ -201,6 +214,7 @@ async function check(
 ): Promise<0 | 1 | 2> {
   const listing = listComponents(orgDir);
   const named = args.names.length > 0;
+  const judgement = await judge(orgDir, request.versionRoot, named ? args.names : undefined, false);
   if (listing.candidates.length > MAX_COMPONENTS) {
     const tooMany: Finding = {
       severity: "error",
@@ -215,8 +229,11 @@ async function check(
       base: undefined,
     });
   }
+  // A name may be a component, an organization extension or a lock entry, or two of them (spec 0332 R8).
   const unknown = args.names.find(
-    (name) => !listing.candidates.some((component) => component.name === name),
+    (name) =>
+      !listing.candidates.some((component) => component.name === name) &&
+      !judgement.names.has(name),
   );
   if (unknown !== undefined) {
     request.io.err(
@@ -246,12 +263,62 @@ async function check(
   );
   // The list file is read only in the run without names: a named run and `author promote` leave it alone (R13).
   const list = named ? undefined : await listFile(request.versionRoot, orgDir);
+  const extension = extensionFindings(orgDir, args, judgement);
   return printReport(request.io, args.json, args.strict, {
-    findings: [...listing.findings, ...report.findings, ...(list?.findings ?? [])],
+    findings: [
+      ...listing.findings,
+      ...report.findings,
+      ...extension.findings,
+      ...(list?.findings ?? []),
+    ],
     components: report.components,
-    notices: [...notices, ...report.notices, ...(list?.notices ?? [])],
+    notices: [...notices, ...report.notices, ...extension.notices, ...(list?.notices ?? [])],
     base: report.base,
+    ...(judgement.present ? { extensions: judgement.reports.length } : {}),
   });
+}
+
+/**
+ * The findings of the organization extensions (spec 0332 R8): the whole-run findings of extensions/judge.ts, and the version
+ * comparison of the selected extensions against the base, skipped with one notice (and a `versions-skipped` error under --strict)
+ * when the base cannot be read, as the component comparison is.
+ */
+function extensionFindings(
+  orgDir: string,
+  args: CheckArguments,
+  judgement: Judgement,
+): { findings: Finding[]; notices: string[] } {
+  if (!judgement.present) return { findings: [], notices: [] };
+  const findings: Finding[] = [...wholeFindings(judgement)];
+  const notices: string[] = [];
+  const skip = (reason: string): void => {
+    notices.push(skipped(reason));
+    if (args.strict) {
+      findings.push({
+        severity: "error",
+        file: "artifacts",
+        rule: "versions-skipped",
+        message: `the version check did not run (${reason}); --strict makes that an error`,
+      });
+    }
+  };
+  const judged = judgement.reports
+    .filter((report) => report.version !== undefined)
+    .map((report) => ({
+      name: report.name,
+      rel: `${EXTENSIONS_DIR}/${report.name}`,
+      version: report.version,
+    }));
+  if (judged.length > 0) {
+    const resolved = resolveBase(orgDir, args.base);
+    if (!resolved.ok) skip(resolved.reason);
+    else {
+      const versions = extensionVersionFindings(orgDir, resolved.sha, judged);
+      if (!versions.ok) skip(versions.reason);
+      else findings.push(...versions.findings);
+    }
+  }
+  return { findings, notices };
 }
 
 /**

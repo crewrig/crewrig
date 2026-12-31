@@ -19,6 +19,7 @@
     }
   },
   "dependencies": {
+    "acorn": "^8.19.2",
     "js-yaml": "^4.3.2"
   },
   "devDependencies": {

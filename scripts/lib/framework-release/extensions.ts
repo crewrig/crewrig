@@ -12,6 +12,8 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { clean, listedFiles } from "../extension/tree-files.ts";
+import type { Json } from "../extension/tree-files.ts";
 import type { Bundle } from "./self-contained-types.ts";
 
 export class ExtensionsError extends Error {}
@@ -22,15 +24,6 @@ export const EXTENSIONS_DIR = "dist/extensions";
 const TIERS = ["core", "library"] as const;
 const SDK = "@modelcontextprotocol/sdk";
 const ROOT_PREFIX = "${extensionRoot}/";
-
-/** The content directories the installers read, with the location they use when extension.json names none. */
-const LOCATIONS = [
-  ["commands", "commands/"],
-  ["skills", "skills/"],
-  ["agents", "agents/"],
-] as const;
-
-type Json = Record<string, unknown>;
 
 /** A launched file and the TypeScript source that the tsconfig.json of its extension maps it from. */
 export interface EntryPoint {
@@ -54,16 +47,6 @@ interface Plan {
 
 function isObject(value: unknown): value is Json {
   return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-/** A repository-relative POSIX path that stays beneath its root, or undefined. */
-function clean(p: string): string | undefined {
-  if (p.includes("\\")) return undefined;
-  const posix = path.posix.normalize(p).replace(/\/+$/, "");
-  if (posix === "" || posix === ".." || posix.startsWith("../") || posix.startsWith("/")) {
-    return undefined;
-  }
-  return posix;
 }
 
 function readJsonObject(file: string, what: string): Json {
@@ -124,14 +107,6 @@ export function entryPoints(where: string, manifest: Json, tsconfig: () => Json)
   if (names.size === 0) return [];
   const config = tsconfig();
   return [...names].sort().map((entry) => sourceOf(where, entry, config));
-}
-
-/** The location of a content directory: extension.json's `<subject>.location`, else the installers' default. */
-function locationOf(manifest: Json, subject: string, dflt: string): string | undefined {
-  const section = manifest[subject];
-  const declared = isObject(section) && typeof section["location"] === "string";
-  const value = declared ? (section["location"] as string) : dflt;
-  return clean(value);
 }
 
 function plan(root: string, tier: string, name: string): Plan {
@@ -195,31 +170,13 @@ export function checkSdkLock(root: string): void {
   }
 }
 
-function copyContent(from: string, to: string, isDir: boolean): void {
-  if (!fs.existsSync(from)) return;
-  if (isDir) fs.cpSync(from, to, { recursive: true });
-  else fs.copyFileSync(from, to);
-}
-
-/** The files of one tree that R8 lists, copied from the extension directory into `treeOut`. */
+/** The files of one tree that R8 lists (spec 0332 R10 reads the same list), copied from the extension directory into `treeOut`. */
 function copyTree(p: Plan, treeOut: string): void {
   fs.mkdirSync(treeOut, { recursive: true });
-  copyContent(path.join(p.dir, "extension.json"), path.join(treeOut, "extension.json"), false);
-  copyContent(path.join(p.dir, "package.json"), path.join(treeOut, "package.json"), false);
-  const context = isObject(p.manifest["context"]) ? p.manifest["context"]["source"] : undefined;
-  if (typeof context === "string" && context !== "") {
-    const source = clean(context);
-    if (source === undefined) throw new ExtensionsError(`${p.where}: context source is not clean`);
-    copyContent(path.join(p.dir, source), path.join(treeOut, source), false);
-  }
-  for (const [subject, dflt] of LOCATIONS) {
-    const dir = locationOf(p.manifest, subject, dflt);
-    if (dir === undefined)
-      throw new ExtensionsError(`${p.where}: ${subject} location is not clean`);
-    copyContent(path.join(p.dir, dir), path.join(treeOut, dir), true);
-  }
-  if (Array.isArray(p.manifest["hooks"]) && p.manifest["hooks"].length > 0) {
-    copyContent(path.join(p.dir, "hooks"), path.join(treeOut, "hooks"), true);
+  for (const rel of listedFiles(p.dir, p.manifest, p.where)) {
+    const to = path.join(treeOut, rel);
+    fs.mkdirSync(path.dirname(to), { recursive: true });
+    fs.copyFileSync(path.join(p.dir, rel), to);
   }
 }
 

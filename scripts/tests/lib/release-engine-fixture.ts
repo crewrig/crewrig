@@ -40,7 +40,7 @@ import {
 export * from "./release-engine-env.ts";
 
 /** The packages copied for real (not linked) into the fixture's own `node_modules`. */
-const STAGED_NODE_PACKAGES = ["js-yaml", "argparse"];
+const STAGED_NODE_PACKAGES = ["acorn", "argparse", "js-yaml"];
 
 const hasEngine = fs.existsSync(path.join(REPO, "node_modules", "semantic-release"));
 

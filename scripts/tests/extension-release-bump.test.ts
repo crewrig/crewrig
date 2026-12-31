@@ -37,7 +37,7 @@ const RELEASE = "999.0.0";
 /** Not copied: nothing the four sites read, and the bulk of the tree. */
 const LEFT_OUT: readonly string[] = ["docs/", "specs/", ".github/"];
 /** The packages the build loads from the root's `node_modules` (a real copy, never a link). */
-const STAGED_PACKAGES: readonly string[] = ["js-yaml", "argparse"];
+const STAGED_PACKAGES: readonly string[] = ["acorn", "argparse", "js-yaml"];
 const SUITES: readonly string[] = [
   "scripts/tests/build-extension-suite-render.test.ts",
   "scripts/tests/extension-golden.test.ts",

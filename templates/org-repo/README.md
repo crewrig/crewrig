@@ -424,7 +424,7 @@ line. A present one that is not valid stops the command with exit code 1 and nam
 | `model-prices.org.json` | The organization's model prices; `build` and `setup` check it, and `node crewrig usage price` prices with it (`--org-dir <path>`, else the working directory). |
 | `model-mappings/<cli>.org.yml` | The models of one AI CLI (`claude`, `gemini`, `copilot` or `antigravity`), merged over CrewRig's. |
 | `artifacts/org/`, `artifacts/community/` | The two tiers of components: `skills/`, `agents/`, `commands/`, `policies/`, `mcp-servers/` and `themes/`. `setup` asks once per tier. |
-| `extensions/org/` | Reserved for organization extensions; this version reads nothing in it. |
+| `extensions/org/` | Organization extensions, each in `extensions/org/<name>/`, with the declarations `crewrig-extensions.json` and the lock `crewrig-extensions.lock.json` beside them. The `author` commands read them; `build` and `setup` do not (see *Organization extensions*). |
 
 When a component or a server leaves the repository, the next `setup` removes the copy it
 had installed and prints one line for it. It removes only what it installed itself, as
@@ -566,6 +566,38 @@ and `update` do not need them.
 | `node crewrig author check [<name>...] [--strict] [--json] [--base <ref>]` | optional | Runs the quality, description-length, version and metadata checks on the components of `artifacts/org/` and `artifacts/community/`. |
 | `node crewrig author evals <skill> --mock` | optional | Checks the wiring of a skill's evals offline; a real run is not offered from this repository in this version. |
 | `node crewrig author promote <skill\|agent\|command> <name> [--dry-run]` | optional | Moves a component from `artifacts/community/` to `artifacts/org/` after the checks; the move is then reviewed in a pull request. |
+| `node crewrig author pack [<name>...]` | optional | Writes the archive `dist/extensions/<name>-<version>.tgz` of each organization extension, or of each one when none is named. Run it after `build`. |
+| `node crewrig author lock <name>...` | optional | Records in `extensions/org/crewrig-extensions.lock.json` the archive of each named extension, after `author pack`. |
+
+### Organization extensions
+
+An organization extension is a directory `extensions/org/<name>/` that holds an `extension.json` in the format of the
+`core` and `library` extensions, a `package.json` with the same version, and the files the extension launches. The
+commands below read them; nothing runs the extension's own code.
+
+- `extensions/org/crewrig-extensions.json` declares where the organization publishes its extensions:
+  `schemaVersion` (`1`), `publication` (`forge` `github`, `gitlab` or `gitea`, `host`, and `repository`, the path on
+  that host, with two segments on GitHub and Gitea and at least two on GitLab), and optionally `assistants` (the
+  assistants the extensions support, `claude`, `gemini`, `copilot` or `antigravity`; absent means all four),
+  `forced` (the extensions that every colleague receives) and `removal` (`default` and `byName`, each `report`,
+  `ask` or `auto`, for an extension that the lock no longer holds). It is required once an extension exists.
+- `extensions/org/crewrig-extensions.lock.json` records what colleagues receive: `schemaVersion` (`1`) and, for each
+  extension, its `version`, `tag` (`<name>-v<version>`), `asset` (the archive file name) and `sha256` (the digest of the
+  archive). An extension the lock does not hold is not offered to colleagues.
+- Order: `node crewrig build`, then `node crewrig author pack`, then `node crewrig author lock <name>...`. `build`
+  replaces `dist/`, so an archive written before it is lost; `author lock` names the archive it cannot find.
+- `node crewrig author check` checks the declarations, the lock and each extension, and `author pack` and
+  `author lock` refuse to write while one of them has an error.
+- A launched file is `node` followed by one file of the extension, written as `${extensionRoot}/<file>`, for an MCP
+  server, a language server (`claude.lsp`) or a hook. Every module that the launched file imports must be built into
+  Node.js or be a file of the extension, so a dependency is bundled into the file (for example with esbuild) and a
+  bare package name or a `#` import is refused. A file that a launched file loads through a relative path is packed
+  with it. A launched file that no installer delivers yet (a language server, a hook file outside `hooks/`, an MCP
+  entry point outside `dist/`) is packed, but it does not run for a colleague until the delivery of a later slice.
+- A hook command is one line: `node`, then one file of the extension written as `${extensionRoot}/<file>`, then its
+  arguments. A backslash, `%`, `^`, a backtick, `$(`, a double quote inside single quotes, or a shell operator (`;`, `&`,
+  `|`, `<`, `>`, `(` or `)`) that is not inside double quotes is refused, these being forms that a POSIX shell and `cmd`
+  read differently. The check does not promise that every command it accepts reads alike in both (spec 0332 R11).
 
 ### The pin
 

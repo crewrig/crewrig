@@ -12,6 +12,7 @@ import { main } from "../lib/framework-release/build-main.ts";
 import { type Exemption, INTERIM_EXEMPTIONS } from "../lib/framework-release/self-contained.ts";
 import { Fixture } from "./lib/framework-release-fixture.ts";
 import { REPO, check, FINDING_CLASSES } from "./lib/framework-release-self-contained-rig.ts";
+import { vendorPackages } from "./lib/vendor-packages.ts";
 
 // ------------------------------------------------------------------------------ build integration
 
@@ -35,20 +36,6 @@ describe("framework release build runs the self-contained check (spec 0310 R20)"
     manifestFile = path.join(fx.root, "manifest.txt");
   });
   afterEach(() => fx.dispose());
-
-  /** The js-yaml package beside the fixture, as `npm ci` leaves it: the build stages it. */
-  function vendorYaml(): void {
-    const src = path.join(REPO, "node_modules", "js-yaml");
-    const dst = path.join(fx.work, "node_modules", "js-yaml");
-    fs.mkdirSync(path.join(dst, "dist"), { recursive: true });
-    const pkg = fs.readFileSync(path.join(src, "package.json"), "utf8");
-    fs.writeFileSync(path.join(dst, "package.json"), pkg);
-    fs.copyFileSync(path.join(src, "LICENSE"), path.join(dst, "LICENSE"));
-    fs.copyFileSync(path.join(src, "dist", "js-yaml.mjs"), path.join(dst, "dist", "js-yaml.mjs"));
-    const version = (JSON.parse(pkg) as { version: string }).version;
-    const lock = { packages: { "node_modules/js-yaml": { version } } };
-    fs.writeFileSync(path.join(fx.work, "package-lock.json"), JSON.stringify(lock));
-  }
 
   async function build(entries: string[]) {
     fs.writeFileSync(manifestFile, `${entries.join("\n")}\n`);
@@ -97,7 +84,7 @@ describe("framework release build runs the self-contained check (spec 0310 R20)"
   };
 
   function seedClean(): string[] {
-    vendorYaml();
+    vendorPackages(REPO, fx.work);
     fx.commit({ ...CLEAN_SKILL });
     return [...Object.keys(CLEAN_SKILL), ...seedEntry()];
   }
@@ -138,7 +125,7 @@ describe("framework release build runs the self-contained check (spec 0310 R20)"
   const STALE = `stale exemption: ${ENTRY.file} ${ENTRY.token} (owner ${ENTRY.ticket}): remove the entry`;
 
   it("fails on a stale exemption, with its message, and writes no archive", async () => {
-    vendorYaml();
+    vendorPackages(REPO, fx.work);
     fx.commit({ ...CLEAN_SKILL });
     const seeded = seedEntry("# clean\n");
 
@@ -150,7 +137,7 @@ describe("framework release build runs the self-contained check (spec 0310 R20)"
   });
 
   it("takes only the interim entries of the files a --manifest lists: unlisted ones are not stale", async () => {
-    vendorYaml();
+    vendorPackages(REPO, fx.work);
     fx.commit({ ...CLEAN_SKILL });
     seedEntry("# clean\n");
 

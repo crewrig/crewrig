@@ -95,7 +95,8 @@ artifacts/core/fragments
 artifacts/core/shared/references
 model-mappings
 
-# The YAML library that build and setup load from the version root (framework-release vendor step).
+# The vendored libraries that build and setup load from the version root: js-yaml (framework-release vendor step), and
+# acorn, which `author check` and `author pack` parse the launched files of an organization extension with (spec 0332 R11).
 dist/vendor
 
 # The checker of spec 0199 that the preflight of `build` and `setup` runs on each organization mapping file (spec
@@ -271,3 +272,10 @@ scripts/lib/governance/agent-profiles.ts
 scripts/lib/governance/agent-profiles-tuning.ts
 scripts/lib/governance/agent-profiles-yq.ts
 scripts/lib/first-line.ts
+
+# The packaging modules of `author pack` (spec 0332 R10, plan v2 step 12): the digest of an artifact, the ustar writer
+# and its header, and the file walk that the writer lists. The rest of scripts/lib/packaging is release tooling, not shipped.
+scripts/lib/packaging/digest.ts
+scripts/lib/packaging/tar-header.ts
+scripts/lib/packaging/tar-writer.ts
+scripts/lib/packaging/tree-walk.ts

@@ -13,8 +13,8 @@ import path from "node:path";
 
 export const REPO = path.resolve(import.meta.dirname, "..", "..", "..");
 
-/** Packages the build loads from the root's own `node_modules` (production closure of `js-yaml`). */
-export const STAGED_PACKAGES: readonly string[] = ["js-yaml", "argparse"];
+/** Packages the build loads from the root's own `node_modules` (production closure of js-yaml and acorn, spec 0332 R11). */
+export const STAGED_PACKAGES: readonly string[] = ["acorn", "argparse", "js-yaml"];
 
 const SKIPPED_PREFIXES: readonly string[] = ["scripts/tests/", "docs/", "specs/", ".github/"];
 

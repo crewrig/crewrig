@@ -6,7 +6,8 @@
 // names a filter driver is hashed raw, so the configuration of the repository runs no program. A source is compared by
 // blob id, never by `git diff`: a diff applies the filters of the attributes, and `--attr-source` does not cover
 // `.git/info/attributes` (git 2.54). An added, deleted or renamed source is not governed, so a promotion by move needs
-// no bump.
+// no bump. The organization extensions (spec 0332 R8) use the same base, skipping and hashing, over their own pathspec
+// (extensions/versions.ts).
 
 import { spawnSync } from "node:child_process";
 import fs from "node:fs";
@@ -35,7 +36,7 @@ export interface VersionSource {
   readonly version: unknown;
 }
 
-interface GitOutput {
+export interface GitOutput {
   /** git exited with a failure, or could not run, or its output exceeded the bound. */
   readonly failed: boolean;
   /** The output exceeded the bound (`failed` is then true). */
@@ -64,11 +65,30 @@ function gitEnv(extra: Readonly<Record<string, string>> = {}): NodeJS.ProcessEnv
   return { ...scrubGitEnv(process.env), ...safeGitConfigEnv(), ...extra };
 }
 
-/** The reason of a path under a component location that is not compared (see `modifiedFiles`). */
-const UNDER_COMPONENT_REASON =
-  "a path under a component location with a control character, a leading quote or a byte that is not UTF-8 is not compared";
+/**
+ * What a version comparison lists and governs (spec 0320 R12 (c), spec 0332 R8). `pathspec` bounds the base listing; `governed`
+ * says whether a path is judged at all. An odd name (see `ambiguousName`) under a governed path skips the whole comparison
+ * with `reason`, since git could read it as another file; an odd name elsewhere is not compared and skips nothing.
+ */
+export interface ChangeScope {
+  readonly pathspec: string;
+  readonly governed: (file: string) => boolean;
+  readonly reason: string;
+}
 
-function git(orgDir: string, args: readonly string[], bound: number = GIT_OUTPUT_BOUND): GitOutput {
+/** The scope of the components (spec 0320 R12 (c)): the whole organization directory, the component locations governed. */
+export const COMPONENT_SCOPE: ChangeScope = {
+  pathspec: ".",
+  governed: underComponentLocation,
+  reason:
+    "a path under a component location with a control character, a leading quote or a byte that is not UTF-8 is not compared",
+};
+
+export function git(
+  orgDir: string,
+  args: readonly string[],
+  bound: number = GIT_OUTPUT_BOUND,
+): GitOutput {
   // core.precomposeunicode=false: when the global file sets it to true (common on macOS), git precomposes a path argument
   // to NFC, while a name on stdin keeps its bytes. One attribute could then judge one spelling of a name and another
   // command hash the other, and run its filter. Every call of this module reads a name as its bytes.
@@ -119,14 +139,14 @@ export function resolveBase(orgDir: string, requested: string | undefined): Base
   return { ok: true, sha: found.stdout.toString("utf8").trim() };
 }
 
-/**
- * The paths under the organization directory whose content against `sha` is modified: each regular file of the base tree
- * is hashed by git and compared with its blob id (see below for the conversions). A symbolic link on the way to a file is
- * not read; added, deleted and renamed paths are left out (not governed).
- */
-export function modifiedFiles(orgDir: string, sha: string): Modified {
-  const listed = git(orgDir, ["ls-tree", "-r", "-z", sha, "--", "."]);
-  if (listed.failed) return { ok: false, reason: "git ls-tree of the base failed" };
+/** The regular blobs of the base commit under `pathspec` (relative to the organization directory), by path: their blob ids. */
+export function baseBlobs(
+  orgDir: string,
+  sha: string,
+  pathspec: string,
+): Map<string, string> | undefined {
+  const listed = git(orgDir, ["ls-tree", "-r", "-z", sha, "--", pathspec]);
+  if (listed.failed) return undefined;
   const base = new Map<string, string>();
   for (const entry of listed.stdout.toString("utf8").split("\0")) {
     const tab = entry.indexOf("\t");
@@ -135,12 +155,28 @@ export function modifiedFiles(orgDir: string, sha: string): Modified {
     if (type !== "blob" || mode === "120000") continue;
     base.set(entry.slice(tab + 1), oid ?? "");
   }
+  return base;
+}
+
+/**
+ * The paths under the organization directory whose content against `sha` is modified: each regular file of the base tree
+ * is hashed by git and compared with its blob id (see below for the conversions). A symbolic link on the way to a file is
+ * not read; added, deleted and renamed paths are left out (not governed). `scope` bounds the listing and the governed paths
+ * (`COMPONENT_SCOPE` by default, the comparison of spec 0320 R12 (c)).
+ */
+export function modifiedFiles(
+  orgDir: string,
+  sha: string,
+  scope: ChangeScope = COMPONENT_SCOPE,
+): Modified {
+  const base = baseBlobs(orgDir, sha, scope.pathspec);
+  if (base === undefined) return { ok: false, reason: "git ls-tree of the base failed" };
   const candidates: string[] = [];
   for (const file of base.keys()) {
     if (ambiguousName(file)) {
-      // Not compared: git could read such a name as other bytes, and no other name depends on it. Under a component
-      // location it could be a component source, so the whole version check is skipped instead (fail-safe).
-      if (underComponentLocation(file)) return { ok: false, reason: UNDER_COMPONENT_REASON };
+      // Not compared: git could read such a name as other bytes, and no other name depends on it. Under a governed path
+      // it could be a source of the check, so the whole comparison is skipped instead (fail-safe).
+      if (scope.governed(file)) return { ok: false, reason: scope.reason };
       continue;
     }
     if (linkOn(orgDir, file) !== undefined) continue;
@@ -175,7 +211,7 @@ export function modifiedFiles(orgDir: string, sha: string): Modified {
  * A path name that git could read as other than its bytes, so that it is not compared: a quote at the start, a control
  * character (a line break and a CR included) or a byte that is not UTF-8 (decoded as U+FFFD).
  */
-function ambiguousName(file: string): boolean {
+export function ambiguousName(file: string): boolean {
   return file.startsWith('"') || file.includes(String.fromCharCode(0xfffd)) || /\p{Cc}/u.test(file);
 }
 
@@ -241,13 +277,13 @@ function filterDriven(orgDir: string, paths: readonly string[]): Set<string> | u
   return driven;
 }
 
-type BaseFile =
+export type BaseFile =
   | { readonly kind: "text"; readonly text: string }
   | { readonly kind: "too-large" }
   | { readonly kind: "absent" };
 
 /** The text of `file` in the base commit, read as git stores it (no filter, no text conversion). */
-function baseFile(orgDir: string, sha: string, file: string): BaseFile {
+export function baseFile(orgDir: string, sha: string, file: string): BaseFile {
   const blob = git(orgDir, ["cat-file", "blob", `${sha}:./${file}`], MAX_FILE_BYTES);
   if (blob.overflow) return { kind: "too-large" };
   if (blob.failed) return { kind: "absent" };

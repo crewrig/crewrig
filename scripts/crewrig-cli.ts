@@ -4,7 +4,7 @@
 // `machine` and `usage` families of spec 0319, the internal `extension` family of spec 0321, and refuses any other
 // command with exit 2, never with a launcher code (10 to 14). The command modules live under scripts/lib/crewrig-cli/
 // and the setup and build modules they reuse under scripts/lib/setup/ and scripts/lib/build-components/. The `author`
-// family (spec 0320 R1, 0315 R55) runs its four subcommands here, each module parsing its own arguments.
+// family (spec 0320 R1, 0315 R55) runs its six subcommands here, each module parsing its own arguments.
 //
 // The first import strips the CrewRig environment that the commands must not read (spec 0315 R12): it runs before
 // any other module of this file is evaluated. `init` keeps CREWRIG_GITLAB_HOSTS, which it parses once below (spec 0314 R21).
@@ -26,8 +26,8 @@ const VERSION_ROOT = path.resolve(import.meta.dirname, "..");
 const COMMANDS =
   "init, build, setup, update, catalog, author, components, mempalace, history, machine, usage, extension";
 
-/** The subcommands of the `author` family (spec 0320 R1): `format`, `check`, `evals` and `promote`. */
-const AUTHOR_SUBCOMMANDS = ["format", "check", "evals", "promote"];
+/** The subcommands of the `author` family (spec 0320 R1, spec 0332 R13): `format`, `check`, `evals`, `promote`, `pack` and `lock`. */
+const AUTHOR_SUBCOMMANDS = ["format", "check", "evals", "promote", "pack", "lock"];
 
 const io = {
   out: (line: string) => void process.stdout.write(`${line}\n`),
@@ -116,7 +116,7 @@ async function runComponentsCommand(rest: readonly string[]): Promise<number> {
 }
 
 /**
- * `author format|check|evals|promote` (spec 0320 R1): the subcommand names the module, which parses the rest and checks the
+ * `author format|check|evals|promote|pack|lock` (spec 0320 R1, spec 0332 R13): the subcommand names the module, which parses the rest and checks the
  * organization directory itself. An absent or unknown subcommand is a usage error that names the four (exit 2); the unknown
  * one is not echoed, since a message never echoes an argument.
  */
@@ -140,6 +140,14 @@ async function runAuthorCommand(rest: readonly string[]): Promise<number> {
   if (subcommand === "evals") {
     const { runAuthorEvals } = await import("./lib/crewrig-cli/author/evals.ts");
     return commandCode(await runAuthorEvals(request));
+  }
+  if (subcommand === "pack") {
+    const { runAuthorPack } = await import("./lib/crewrig-cli/author/pack.ts");
+    return commandCode(await runAuthorPack(request));
+  }
+  if (subcommand === "lock") {
+    const { runAuthorLock } = await import("./lib/crewrig-cli/author/lock.ts");
+    return commandCode(await runAuthorLock(request));
   }
   const { runAuthorPromote } = await import("./lib/crewrig-cli/author/promote.ts");
   return commandCode(await runAuthorPromote(request));

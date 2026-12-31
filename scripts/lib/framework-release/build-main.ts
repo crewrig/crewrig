@@ -11,7 +11,7 @@ import { EXTENSIONS_DIR, stageExtensions } from "./extensions.ts";
 import { MANIFEST_FILE, parseManifestEntries, resolveManifest } from "./manifest.ts";
 import { REFERENCE_PATH } from "../format-reference/generate.ts";
 import { findSelfContainedViolations, formatReport, INTERIM_EXEMPTIONS } from "./self-contained.ts";
-import { stageJsYaml } from "./vendor.ts";
+import { stageVendored } from "./vendor.ts";
 import { releaseNotes } from "./notes.ts";
 import { RELEASE_BRANCH } from "./guard-main.ts";
 import { assetName, parseTag } from "./version.ts";
@@ -48,8 +48,9 @@ export async function main(
       throw new UsageError("--repository or GITHUB_REPOSITORY is required");
     const manifest = typeof flags["manifest"] === "string" ? flags["manifest"] : MANIFEST_FILE;
 
-    // js-yaml for `build` and `setup` (spec 0315 step 6): staged before the manifest is resolved.
-    stageJsYaml(root);
+    // js-yaml for `build` and `setup` (spec 0315 step 6), and acorn for the organization extensions (spec 0332 R11):
+    // staged before the manifest is resolved.
+    stageVendored(root);
     // The extension trees of `core` and `library`, bundled at release (spec 0321 R8, R12): staged before the manifest too.
     const bundles = await stageExtensions(root, path.join(root, EXTENSIONS_DIR));
     // The component index of this release (spec 0331 R6, R7): written before the manifest is resolved, which lists it.

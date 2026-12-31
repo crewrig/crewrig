@@ -75,3 +75,80 @@ export function walkTree(root: string, opts: WalkOptions = {}): TreeEntry[] {
   // Compare UTF-8 bytes, not UTF-16 code units: `<` would order astral characters differently.
   return entries.sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)));
 }
+
+/**
+ * `lstat` of `file`, or undefined when nothing is there: a missing entry, and a path through a file, which names nothing (the
+ * system's ENOTDIR). Any other failure is raised.
+ */
+export function lstatIfPresent(file: string): fs.Stats | undefined {
+  try {
+    return fs.lstatSync(file);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return undefined;
+    throw error;
+  }
+}
+
+/**
+ * The first segment of `rel`, from `root` down, that is a symbolic link or a junction, or undefined. Every segment is
+ * `lstat`ed: a link on the way to a file is never followed, so the file beneath it is never read (spec 0320 R11). The walk
+ * stops at the first segment that is missing or is not a directory, since nothing can lie beneath it.
+ */
+export function linkedPrefix(root: string, rel: string): string | undefined {
+  const segments = rel.split("/");
+  for (let depth = 1; depth <= segments.length; depth += 1) {
+    const prefix = segments.slice(0, depth).join("/");
+    const stat = lstatIfPresent(path.join(root, prefix));
+    if (stat === undefined) return undefined;
+    if (stat.isSymbolicLink()) return prefix;
+    if (depth < segments.length && !stat.isDirectory()) return undefined;
+  }
+  return undefined;
+}
+
+/**
+ * The entries of an archive of an explicit list of files (spec 0332 R10): the root, each directory above a listed file, and
+ * the files, in byte order of their archive path, spelled and moded as `walkTree` does. `rels` are repository-relative
+ * POSIX paths beneath `root`; nothing else under `root` is listed. A listed path that is absent, a link or another
+ * non-regular entry, and a path that leaves `root`, are refused before anything is listed.
+ */
+export function fileEntries(
+  root: string,
+  rels: readonly string[],
+  opts: WalkOptions = {},
+): TreeEntry[] {
+  const platform = opts.platform ?? process.platform;
+  const files = new Map<string, TreeEntry>();
+  const dirs = new Set<string>();
+  for (const rel of new Set(rels)) {
+    const segments = rel.split("/");
+    if (rel === "" || rel.includes("\\") || segments.some((part) => part === "" || part === "..")) {
+      throw new ArchiveError(`cannot archive '${rel}': not a clean relative path`);
+    }
+    const link = linkedPrefix(root, rel);
+    if (link !== undefined) {
+      throw new ArchiveError(`cannot archive '${rel}': ${link} is a link, which is not followed`);
+    }
+    const abs = path.join(root, ...segments);
+    const stat = lstatIfPresent(abs);
+    if (stat === undefined || !stat.isFile()) {
+      throw new ArchiveError(`cannot archive '${rel}': not a regular file`);
+    }
+    files.set(`./${rel}`, {
+      path: `./${rel}`,
+      type: "file",
+      mode: fileMode(abs, stat.mode, platform),
+      abs,
+    });
+    for (let depth = 1; depth < segments.length; depth += 1) {
+      dirs.add(segments.slice(0, depth).join("/"));
+    }
+  }
+  const entries: TreeEntry[] = [{ path: "./", type: "dir", mode: 0o755, abs: root }];
+  for (const dir of dirs) {
+    entries.push({ path: `./${dir}/`, type: "dir", mode: 0o755, abs: path.join(root, dir) });
+  }
+  entries.push(...files.values());
+  return entries.sort((a, b) => Buffer.compare(Buffer.from(a.path), Buffer.from(b.path)));
+}
