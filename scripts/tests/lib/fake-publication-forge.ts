@@ -136,8 +136,8 @@ function vector(args: readonly string[], pattern: readonly string[]): string[] |
 
 function gh(forge: FakeForge, a: readonly string[]): ToolRun | undefined {
   let m: string[] | undefined;
-  if ((m = vector(a, ["api", "--hostname", "*", "--paginate", "--slurp", "*"]))) {
-    if (!/^repos\/.+\/releases\?per_page=100$/.test(m[1] ?? "")) return undefined;
+  if ((m = vector(a, ["api", "--paginate", "--slurp", "*"]))) {
+    if (!/^repos\/.+\/releases\?per_page=100$/.test(m[0] ?? "")) return undefined;
     // Two pages, as --slurp gives them: one array per page.
     const all = forge.releases.map(listed);
     return ok(JSON.stringify([all.slice(0, 1), all.slice(1)]));
@@ -171,9 +171,9 @@ function gh(forge: FakeForge, a: readonly string[]): ToolRun | undefined {
 
 function glab(forge: FakeForge, a: readonly string[]): ToolRun | undefined {
   let m: string[] | undefined;
-  const api = ["api", "--hostname", "*", "--paginate", "--output", "ndjson", "*"];
+  const api = ["api", "--paginate", "--output", "ndjson", "*"];
   if ((m = vector(a, api))) {
-    if (!/^projects\/[^/]+\/releases\?per_page=100$/.test(m[1] ?? "")) return undefined;
+    if (!/^projects\/[^/]+\/releases\?per_page=100$/.test(m[0] ?? "")) return undefined;
     const lines = forge.releases.map((item) =>
       JSON.stringify({
         tag_name: item.tag,

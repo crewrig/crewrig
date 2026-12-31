@@ -26,6 +26,7 @@ import { artifactDir, writeAtomically } from "./extensions/publish.ts";
 import {
   forgeClient,
   redact,
+  scrub,
   spawnTool,
   type ForgeAsset,
   type ForgeClient,
@@ -43,7 +44,7 @@ import {
   originForge,
   originLocation,
   openRequest,
-  originTarget,
+  requestTarget,
   pushLock,
   PROPOSAL_BRANCH,
   sameLock,
@@ -84,7 +85,7 @@ function refuse(request: AuthorPublishRequest, findings: readonly Finding[]): 1 
 }
 
 function fail(request: AuthorPublishRequest, message: string): 1 {
-  request.io.err(`crewrig author publish: ${redact(message, request.env ?? process.env)}`);
+  request.io.err(`crewrig author publish: ${scrub(message, request.env ?? process.env)}`);
   return 1;
 }
 
@@ -448,7 +449,12 @@ async function publish(
           io.err(`crewrig author publish: ${redact(pushed.message, env)}; ${manual}`);
           failures += 1;
         } else {
-          const opened = openRequest(originTarget(location, forge), run, env, view.defaultBranch);
+          const opened = openRequest(
+            requestTarget(location, forge, place),
+            run,
+            env,
+            view.defaultBranch,
+          );
           if (!opened.ok) {
             io.err(`crewrig author publish: ${redact(opened.message, env)}; ${manual}`);
             failures += 1;

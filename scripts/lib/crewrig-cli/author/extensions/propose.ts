@@ -20,6 +20,7 @@ import { LOCK_FILE } from "./model.ts";
 import {
   forgeClient,
   redact,
+  tokenFor,
   type Forge,
   type ForgeTarget,
   type Outcome,
@@ -38,11 +39,6 @@ export const PROPOSAL_BODY = [
 ].join("\n");
 
 const OUTPUT_LIMIT = 64 * 1024 * 1024;
-const TOKEN_VARIABLE: Readonly<Record<Forge, string>> = {
-  github: "GH_TOKEN",
-  gitlab: "GITLAB_TOKEN",
-  gitea: "GITEA_TOKEN",
-};
 
 interface GitRun {
   readonly ok: boolean;
@@ -79,15 +75,26 @@ function hostWithPort(location: RemoteLocation): string {
   return location.port === undefined ? location.host : `${location.host}:${location.port}`;
 }
 
-/** The forge target of a location: the forge that holds the organization repository. */
-export function originTarget(location: RemoteLocation, forge: Forge): ForgeTarget {
-  return { forge, host: hostWithPort(location), repository: location.path };
+/**
+ * The forge target of the request (spec 0333 R6, i1-F4): the declared host when `origin` is the publication host, with the port the
+ * declaration gives; otherwise the host of `origin`, with its port only for an http or https remote, since an ssh port is not a web port.
+ */
+export function requestTarget(
+  location: RemoteLocation,
+  forge: Forge,
+  place: PublicationPlace | undefined,
+): ForgeTarget {
+  if (place !== undefined && hostMatches(place.host, location)) {
+    return { forge, host: place.host, repository: location.path };
+  }
+  const web = location.scheme === "http" || location.scheme === "https";
+  return { forge, host: web ? hostWithPort(location) : location.host, repository: location.path };
 }
 
 function git(cwd: string, env: NodeJS.ProcessEnv, args: readonly string[]): GitRun {
   const result = spawnSync("git", ["-c", "core.fsmonitor=false", ...args], {
     cwd,
-    env,
+    env: { ...env, LC_ALL: "C" },
     encoding: "utf8",
     maxBuffer: OUTPUT_LIMIT,
     shell: false,
@@ -97,9 +104,19 @@ function git(cwd: string, env: NodeJS.ProcessEnv, args: readonly string[]): GitR
   return { ok: result.status === 0, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
 }
 
-/** The environment of a git command: the GIT_* variables scrubbed, prompts off, and `extra` on top. */
+/**
+ * The environment of a git command: the GIT_* variables of `base` scrubbed, the C locale (git in another language changes its output),
+ * prompts off, and `extra` on top (spec 0333 R4, i1-F1).
+ */
+export function commandEnvironment(
+  base: NodeJS.ProcessEnv,
+  extra: Record<string, string>,
+): NodeJS.ProcessEnv {
+  return { ...scrubGitEnv(base), LC_ALL: "C", GIT_TERMINAL_PROMPT: "0", ...extra };
+}
+
 function gitEnv(extra: Record<string, string>): NodeJS.ProcessEnv {
-  return { ...scrubGitEnv(process.env), GIT_TERMINAL_PROMPT: "0", ...extra };
+  return commandEnvironment(process.env, extra);
 }
 
 /**
@@ -122,8 +139,9 @@ export function authEnvironment(
 ): Record<string, string> {
   if (location === undefined || forge === undefined) return {};
   if (location.scheme !== "http" && location.scheme !== "https") return {};
-  const token = env[TOKEN_VARIABLE[forge]];
-  if (token === undefined || token === "") return {};
+  // The token of git's push is the one the forge's tool reads for this host, so self-managed hosts get theirs (i1-F3).
+  const token = tokenFor(forge, location.host, env);
+  if (token === undefined) return {};
   const user = forge === "github" ? "x-access-token" : "oauth2";
   const basic = Buffer.from(`${user}:${token}`).toString("base64");
   return {

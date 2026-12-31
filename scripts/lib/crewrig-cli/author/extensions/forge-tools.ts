@@ -92,13 +92,72 @@ const SECRET_NAME = /TOKEN|PASSWORD|PASSWD|SECRET|CREDENTIAL|(^|_)KEY$|(^|_)PASS
 
 type Json = Record<string, unknown>;
 
+/** Whether `host` is github.com, a subdomain of ghe.com or github.localhost: the hosts that gh reads the cloud token for (spec 0333 R4). */
+export function isGithubCloud(host: string): boolean {
+  const name = host.toLowerCase().split(":")[0] ?? "";
+  return name === "github.com" || name === "github.localhost" || name.endsWith(".ghe.com");
+}
+
+/**
+ * The token of a forge at `host`, from the variables that the forge's tool reads, in the order that its help gives (spec 0333 R4):
+ * gh reads GH_TOKEN or GITHUB_TOKEN for github.com and GH_ENTERPRISE_TOKEN or GITHUB_ENTERPRISE_TOKEN for any other host; glab reads
+ * GITLAB_TOKEN or OAUTH_TOKEN, and GITLAB_ACCESS_TOKEN as the auth help lists it; tea reads GITEA_TOKEN. git's push reads the same one.
+ */
+export function tokenFor(forge: Forge, host: string, env: NodeJS.ProcessEnv): string | undefined {
+  const names =
+    forge === "github"
+      ? isGithubCloud(host)
+        ? ["GH_TOKEN", "GITHUB_TOKEN"]
+        : ["GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"]
+      : forge === "gitlab"
+        ? ["GITLAB_TOKEN", "OAUTH_TOKEN", "GITLAB_ACCESS_TOKEN"]
+        : ["GITEA_TOKEN"];
+  for (const name of names) {
+    const value = env[name];
+    if (value !== undefined && value !== "") return value;
+  }
+  return undefined;
+}
+
+/** The variables that keep a tool from checking for an update, or from sending telemetry, during a run (spec 0333 R4). */
+const QUIET: Readonly<Record<Forge, Readonly<Record<string, string>>>> = {
+  github: { GH_NO_UPDATE_NOTIFIER: "1", GH_NO_EXTENSION_UPDATE_NOTIFIER: "1" },
+  gitlab: { GLAB_CHECK_UPDATE: "false", GLAB_SEND_TELEMETRY: "false" },
+  gitea: {},
+};
+
+/**
+ * The environment of one call of a tool at `target` (spec 0333 R4, plan review of i1-F1 to i1-F3). The locale is C, since a tool or git
+ * in another language changes what it says and does. The host is named by the variable the tool reads (GH_HOST, GITLAB_HOST), never by a
+ * flag, so a port reaches the tool, and the token of the host by the variable it reads for that host.
+ */
+export function toolEnvironment(target: ForgeTarget, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = { ...env, LC_ALL: "C", ...QUIET[target.forge] };
+  const token = tokenFor(target.forge, target.host, env);
+  if (target.forge === "github") {
+    out.GH_HOST = target.host;
+    // A token goes to the host it is for: the cloud ones never reach an enterprise host, and the enterprise ones never a cloud host.
+    const cloud = isGithubCloud(target.host);
+    for (const name of cloud
+      ? ["GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"]
+      : ["GH_TOKEN", "GITHUB_TOKEN"]) {
+      delete out[name];
+    }
+    if (!cloud && token !== undefined) out.GH_ENTERPRISE_TOKEN = token;
+  } else if (target.forge === "gitlab") {
+    out.GITLAB_HOST = target.host;
+    if (token !== undefined) out.GITLAB_TOKEN = token;
+  }
+  return out;
+}
+
 /** The production runner: an argument vector, no shell, stdin closed, and a new empty working directory removed after the call. */
 export function spawnTool(tool: string, args: readonly string[], env: NodeJS.ProcessEnv): ToolRun {
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(), "crewrig-forge-"));
   try {
     const result = spawnSync(tool, [...args], {
       cwd,
-      env: { ...env, GH_PROMPT_DISABLED: "1" },
+      env: { ...env, LC_ALL: "C", GH_PROMPT_DISABLED: "1" },
       encoding: "utf8",
       maxBuffer: OUTPUT_LIMIT,
       shell: false,
@@ -117,16 +176,23 @@ export function spawnTool(tool: string, args: readonly string[], env: NodeJS.Pro
   }
 }
 
-/** A text of a message: the token values and the user part of a URL replaced, control characters escaped, and bounded. */
-export function redact(text: string, env: NodeJS.ProcessEnv): string {
+/**
+ * A text with the values of the secret variables and the user part of a URL replaced, and its control characters escaped. It is not
+ * bounded: a message keeps the sentence that states the state of the run after its detail (i1-F6).
+ */
+export function scrub(text: string, env: NodeJS.ProcessEnv): string {
   let out = text;
   for (const [name, value] of Object.entries(env)) {
     if (value === undefined || value.length < 4 || !SECRET_NAME.test(name)) continue;
     out = out.split(value).join("<redacted>");
   }
-  out = out.replace(/:\/\/[^\s/@]+@/g, "://<redacted>@").trim();
-  const bounded = out.length > DETAIL_LIMIT ? `${out.slice(0, DETAIL_LIMIT)}...` : out;
-  return escapeOutput(bounded);
+  return escapeOutput(out.replace(/:\/\/[^\s/@]+@/g, "://<redacted>@").trim());
+}
+
+/** The detail of a tool or git output for a message: scrubbed and bounded. */
+export function redact(text: string, env: NodeJS.ProcessEnv): string {
+  const out = scrub(text, env);
+  return out.length > DETAIL_LIMIT ? `${out.slice(0, DETAIL_LIMIT)}...` : out;
 }
 
 function fail<T>(message: string): Outcome<T> {
@@ -266,6 +332,7 @@ function downloaded(file: string, tool: string, operation: string): Outcome<stri
 
 function githubClient(ctx: ClientContext): ForgeClient {
   const { host, repository } = ctx.target;
+  // `-R` takes the host with its port (checked against gh 2.108.0); `api` takes the host from GH_HOST, which the environment sets.
   const repo = `${host}/${repository}`;
   const gh = (args: readonly string[], operation: string): Outcome<string> =>
     invoke(ctx, "gh", args, operation);
@@ -273,14 +340,7 @@ function githubClient(ctx: ClientContext): ForgeClient {
     forge: "github",
     listReleases() {
       const out = gh(
-        [
-          "api",
-          "--hostname",
-          host,
-          "--paginate",
-          "--slurp",
-          `repos/${repository}/releases?per_page=100`,
-        ],
+        ["api", "--paginate", "--slurp", `repos/${repository}/releases?per_page=100`],
         "listing the releases",
       );
       if (!out.ok) return out;
@@ -395,15 +455,7 @@ function gitlabClient(ctx: ClientContext): ForgeClient {
     listReleases() {
       // `--output ndjson` writes one item per line, so the pages of the API never run together.
       const out = glab(
-        [
-          "api",
-          "--hostname",
-          host,
-          "--paginate",
-          "--output",
-          "ndjson",
-          `projects/${project}/releases?per_page=100`,
-        ],
+        ["api", "--paginate", "--output", "ndjson", `projects/${project}/releases?per_page=100`],
         "listing the releases",
       );
       if (!out.ok) return out;
@@ -633,7 +685,9 @@ function giteaClient(ctx: ClientContext): ForgeClient {
 }
 
 /** The client of the publication place's forge. */
-export function forgeClient(ctx: ClientContext): ForgeClient {
+export function forgeClient(request: ClientContext): ForgeClient {
+  // Every call of the client runs with the environment of its target: the host, the token, the C locale and the quiet switches.
+  const ctx: ClientContext = { ...request, env: toolEnvironment(request.target, request.env) };
   if (ctx.target.forge === "github") return githubClient(ctx);
   if (ctx.target.forge === "gitlab") return gitlabClient(ctx);
   return giteaClient(ctx);
