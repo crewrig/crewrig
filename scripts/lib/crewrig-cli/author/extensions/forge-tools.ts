@@ -82,14 +82,13 @@ export interface ClientContext {
 const OUTPUT_LIMIT = 64 * 1024 * 1024;
 const DETAIL_LIMIT = 800;
 const PAGE_LIMIT = 1000;
-/** The variables that hold a token a forge tool or git reads; their values never reach a message. */
-const SECRET_NAMES: readonly string[] = [
-  "GH_TOKEN",
-  "GITHUB_TOKEN",
-  "GITLAB_TOKEN",
-  "GITEA_TOKEN",
-  "CI_JOB_TOKEN",
-];
+/**
+ * The names of the variables whose values are secrets, by class rather than by list (spec 0333 R4): every name that says it holds a
+ * token, a password, a secret, a credential or a key. The forge tools read such names of their own (gh: GH_TOKEN, GITHUB_TOKEN,
+ * GH_ENTERPRISE_TOKEN, GITHUB_ENTERPRISE_TOKEN; glab: GITLAB_TOKEN, GITLAB_ACCESS_TOKEN, OAUTH_TOKEN, CI_JOB_TOKEN; tea: GITEA_TOKEN),
+ * and a name added later falls under the same class.
+ */
+const SECRET_NAME = /TOKEN|PASSWORD|PASSWD|SECRET|CREDENTIAL|(^|_)KEY$|(^|_)PASS$/i;
 
 type Json = Record<string, unknown>;
 
@@ -121,9 +120,9 @@ export function spawnTool(tool: string, args: readonly string[], env: NodeJS.Pro
 /** A text of a message: the token values and the user part of a URL replaced, control characters escaped, and bounded. */
 export function redact(text: string, env: NodeJS.ProcessEnv): string {
   let out = text;
-  for (const name of SECRET_NAMES) {
-    const value = env[name];
-    if (value !== undefined && value.length >= 4) out = out.split(value).join("<redacted>");
+  for (const [name, value] of Object.entries(env)) {
+    if (value === undefined || value.length < 4 || !SECRET_NAME.test(name)) continue;
+    out = out.split(value).join("<redacted>");
   }
   out = out.replace(/:\/\/[^\s/@]+@/g, "://<redacted>@").trim();
   const bounded = out.length > DETAIL_LIMIT ? `${out.slice(0, DETAIL_LIMIT)}...` : out;

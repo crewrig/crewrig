@@ -35,7 +35,9 @@ import {
 } from "./extensions/forge-tools.ts";
 import {
   authEnvironment,
-  fetchedView,
+  fetchRemote,
+  probeRemote,
+  type RemoteProbe,
   localView,
   lockAt,
   originForge,
@@ -82,7 +84,7 @@ function refuse(request: AuthorPublishRequest, findings: readonly Finding[]): 1 
 }
 
 function fail(request: AuthorPublishRequest, message: string): 1 {
-  request.io.err(`crewrig author publish: ${escapeOutput(message)}`);
+  request.io.err(`crewrig author publish: ${redact(message, request.env ?? process.env)}`);
   return 1;
 }
 
@@ -186,14 +188,16 @@ async function publish(
   }
   const place: PublicationPlace | undefined = readPublicationPlace(orgDir);
   const location = originLocation(orgDir);
+  const forge = location === undefined ? undefined : originForge(location, place);
+  const auth = authEnvironment(location, forge, env);
 
-  // 2. With --propose, the default branch and the dedicated branch are fetched before anything is written (spec 0333 R6).
+  // 2. With --propose, a read-only look at origin: a refused access stops the run here, before any check that reads a file (R6).
+  let probe: RemoteProbe | undefined;
   let view: RemoteView = localView(orgDir);
   if (args.propose) {
-    const forge = location === undefined ? undefined : originForge(location, place);
-    const fetched = fetchedView(orgDir, authEnvironment(location, forge, env));
-    if (!fetched.ok) return fail(request, `${fetched.message}. Nothing was published.`);
-    view = fetched.value;
+    const looked = probeRemote(orgDir, auth);
+    if (!looked.ok) return fail(request, `${looked.message}. Nothing was published.`);
+    probe = looked.value;
   }
 
   // The version each organization extension declares; a version that cannot be read is a blocking finding above.
@@ -237,7 +241,36 @@ async function publish(
     }
   }
 
-  // 5. The plan: what each extension needs, decided from the listing and the lock (spec 0333 R3, R5).
+  // 5. The packing of spec 0332 R10 and R11 for each extension whose release holds no asset (R2). It is judged and built before the
+  // fetch and before any write; a refusal writes nothing.
+  const heldAsset = (name: string, version: string): boolean =>
+    releaseUnder(releases, `${name}-v${version}`)?.assets.some(
+      (item) => item.name === `${name}-${version}.tgz`,
+    ) ?? false;
+  const packing = declared
+    .filter(({ name, version }) => !heldAsset(name, version))
+    .map((item) => item.name);
+  const archives = new Map<string, Archive>();
+  if (packing.length > 0) {
+    const packed = await judge(orgDir, request.versionRoot, packing, true);
+    const refused = blockingFindings(packed);
+    if (refused.length > 0) return refuse(request, refused);
+    for (const report of packed.reports) {
+      const ext = packed.model.extensions.find((item) => item.name === report.name);
+      const archive = ext === undefined ? undefined : archiveOf(ext, report);
+      if (archive === undefined) return refuse(request, report.findings);
+      archives.set(report.name, archive);
+    }
+  }
+
+  // 6. With --propose, the fetch of the default branch and of the dedicated branch, after the checks above (plan v1-F5).
+  if (probe !== undefined) {
+    const fetched = fetchRemote(orgDir, probe);
+    if (!fetched.ok) return fail(request, `${fetched.message}. Nothing was published.`);
+    view = fetched.value;
+  }
+
+  // 7. The plan: what each extension needs, decided from the listing and the lock (spec 0333 R3, R5).
   const plans: Plan[] = declared.map(({ name, version }) => {
     const tag = `${name}-v${version}`;
     const asset = `${name}-${version}.tgz`;
@@ -253,52 +286,47 @@ async function publish(
     else action = "attach";
     return { name, version, tag, asset, action, release, recorded };
   });
-
-  // The packing of spec 0332 R10 and R11 for the extensions whose release holds no asset. A refusal writes nothing.
-  const packing = plans
-    .filter((plan) => plan.action === "create" || plan.action === "attach")
-    .map((plan) => plan.name);
-  const archives = new Map<string, Archive>();
-  if (packing.length > 0) {
-    const packed = await judge(orgDir, request.versionRoot, packing, true);
-    const refused = blockingFindings(packed);
-    if (refused.length > 0) return refuse(request, refused);
-    for (const report of packed.reports) {
-      const ext = packed.model.extensions.find((item) => item.name === report.name);
-      const archive = ext === undefined ? undefined : archiveOf(ext, report);
-      if (archive === undefined) return refuse(request, report.findings);
-      archives.set(report.name, archive);
-    }
-  }
+  const declaredNames = new Set(extensions.map((ext) => ext.name));
+  const stale = [...first.lock.entries.keys()].filter((name) => !declaredNames.has(name));
 
   if (args.dryRun) {
     for (const plan of plans) io.out(`author publish: ${escapeOutput(planned(plan))}`);
-    // The digest of an asset is known only once it is published, so the lock is named as changing where it holds no digest for the version.
-    const pending = plans.filter(
-      (plan) =>
-        plan.action !== "gone" &&
-        digestAt(first.lock.entries, plan.name, plan.version) === undefined,
-    );
+    // The digest of an asset is known only once it is published; a stale entry is removed by the run (R7).
+    const changes = [
+      ...plans
+        .filter(
+          (plan) =>
+            plan.action !== "gone" &&
+            digestAt(first.lock.entries, plan.name, plan.version) === undefined,
+        )
+        .map((plan) => `${escapeOutput(plan.name)} ${escapeOutput(plan.version)}`),
+      ...stale.map((name) => `remove ${escapeOutput(name)}`),
+    ];
     io.out(
-      pending.length === 0
+      changes.length === 0
         ? "author publish: the lock would not change."
-        : `author publish: the lock would change for ${pending.map((plan) => `${escapeOutput(plan.name)} ${escapeOutput(plan.version)}`).join(", ")}; their digests are known after publication.`,
+        : `author publish: the lock would change for ${changes.join(", ")}; the digests are known after publication.`,
     );
     io.out("author publish: dry run; nothing was written, published or proposed.");
     return plans.some((plan) => plan.action === "gone") ? 1 : 0;
   }
 
-  // 6. The archives are written beneath dist/extensions/ before the first call, and each publication follows in turn.
+  // 8. The archives of the extensions to publish are written beneath dist/extensions/, then each publication follows in turn.
+  const toWrite = plans.flatMap((plan) => {
+    const archive = archives.get(plan.name);
+    return (plan.action === "create" || plan.action === "attach") && archive !== undefined
+      ? [archive]
+      : [];
+  });
   let distDir: string | undefined;
-  if (archives.size > 0) {
+  if (toWrite.length > 0) {
     const dir = artifactDir(orgDir, true);
     if (!dir.ok) {
       io.err(dir.message);
       return 1;
     }
     distDir = dir.dir;
-    for (const archive of archives.values())
-      writeAtomically(path.join(dir.dir, archive.file), archive.bytes);
+    for (const archive of toWrite) writeAtomically(path.join(dir.dir, archive.file), archive.bytes);
   }
   const uploaded = new Map<string, string>();
   let published = 0;
@@ -313,7 +341,7 @@ async function publish(
     if (refusedBy !== undefined) {
       return fail(
         request,
-        `${plan.tag}: ${redact(refusedBy, env)}. Stopped after ${published} publication(s); a rerun completes what is missing.`,
+        `${plan.tag}: ${refusedBy}. Stopped after ${published} publication(s); a rerun completes what is missing.`,
       );
     }
     published += 1;
@@ -321,11 +349,15 @@ async function publish(
     io.out(`author publish: ${escapeOutput(done(plan))}`);
   }
 
-  // 7. The lock is written from the bytes of each asset as the forge holds it, read again when this run published (spec 0333 R5).
+  // 9. The lock is written from the bytes of each asset as the forge holds it, read again when this run published (spec 0333 R5).
   let failures = 0;
   const entries = new Map<string, JsonValue>(first.lock.entries);
-  const declaredNames = new Set(extensions.map((ext) => ext.name));
-  for (const name of [...entries.keys()]) if (!declaredNames.has(name)) entries.delete(name);
+  for (const name of stale) entries.delete(name);
+  // Every version the lock records keeps its digest, whatever happens to its asset below: a refused read never drops it (R5).
+  for (const plan of plans) {
+    if (plan.recorded !== undefined)
+      entries.set(plan.name, lockEntry(plan.name, plan.version, plan.recorded));
+  }
   let current = releases;
   if (published > 0 && client !== undefined) {
     const again = relisted(client);
@@ -344,8 +376,6 @@ async function publish(
         io.err(
           `crewrig author publish: ${escapeOutput(plan.name)} ${escapeOutput(plan.version)}: its asset is gone from the publication place; a new version repairs it. The lock keeps the locked digest.`,
         );
-        if (plan.recorded !== undefined)
-          entries.set(plan.name, lockEntry(plan.name, plan.version, plan.recorded));
         continue;
       }
       const release = releaseUnder(current, plan.tag);
@@ -380,7 +410,6 @@ async function publish(
         io.err(
           `crewrig author publish: ${escapeOutput(plan.name)} ${escapeOutput(plan.version)}: the published asset has another digest than the locked one; the lock keeps the locked digest.`,
         );
-        entries.set(plan.name, lockEntry(plan.name, plan.version, plan.recorded));
         continue;
       }
       if (sent === undefined && !readableArchive(bytes)) {
@@ -401,13 +430,12 @@ async function publish(
     io.out(`author publish: ${escapeOutput(LOCK_FILE)} written`);
   }
 
-  // 8. The request, when asked for and when the lock differs from the default branch (spec 0333 R6).
+  // 10. The request, when asked for and when the lock differs from the default branch (spec 0333 R6).
   if (args.propose) {
     const defaultEntries = lockAt(orgDir, view, view.defaultSha) ?? new Map<string, JsonValue>();
     if (sameLock(defaultEntries, entries)) {
       io.out("author publish: the lock matches the default branch; no request is opened.");
     } else {
-      const forge = location === undefined ? undefined : originForge(location, place);
       const manual = `propose the lock by hand: push ${PROPOSAL_BRANCH} with one commit on the default branch that holds ${LOCK_FILE}, and open a request from it.`;
       if (location === undefined || forge === undefined || view.defaultBranch === undefined) {
         io.err(

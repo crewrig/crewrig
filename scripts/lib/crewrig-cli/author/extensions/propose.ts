@@ -159,11 +159,20 @@ export function localView(orgDir: string): RemoteView {
   };
 }
 
+/** What a read-only look at `origin` finds: the default branch, and whether the dedicated branch exists there (nothing is fetched). */
+export interface RemoteProbe {
+  /** The organization directory in its repository, with a trailing slash when it is not the root. */
+  readonly prefix: string;
+  readonly defaultBranch: string;
+  readonly branchExists: boolean;
+  readonly env: NodeJS.ProcessEnv;
+}
+
 /**
- * The view of the repository after a fetch (spec 0333 R6, with the order of `publish`): the default branch and the dedicated branch of
- * `origin` are fetched, the second only when the remote holds it. A failure is returned before any write of the run.
+ * The read-only part of the fetch (spec 0333 R6): the repository and `origin` are read with `ls-remote`, which writes nothing. It runs
+ * before any check that reads a file, so a refused access is found first; the fetch itself follows the packing checks.
  */
-export function fetchedView(orgDir: string, auth: Record<string, string>): Outcome<RemoteView> {
+export function probeRemote(orgDir: string, auth: Record<string, string>): Outcome<RemoteProbe> {
   const env = gitEnv(auth);
   const prefix = prefixOf(orgDir, env);
   if (prefix === undefined)
@@ -172,7 +181,6 @@ export function fetchedView(orgDir: string, auth: Record<string, string>): Outco
   const named = /^ref: refs\/heads\/(\S+)\s+HEAD$/m.exec(head.stdout);
   if (!head.ok || named === null)
     return fail("git ls-remote could not read the default branch of origin");
-  const defaultBranch = named[1] ?? "";
   const listed = git(orgDir, env, [
     "ls-remote",
     "--heads",
@@ -180,19 +188,37 @@ export function fetchedView(orgDir: string, auth: Record<string, string>): Outco
     `refs/heads/${PROPOSAL_BRANCH}`,
   ]);
   if (!listed.ok) return fail("git ls-remote could not read the lock branch of origin");
-  const exists = listed.stdout.trim() !== "";
+  return {
+    ok: true,
+    value: {
+      prefix,
+      defaultBranch: named[1] ?? "",
+      branchExists: listed.stdout.trim() !== "",
+      env,
+    },
+  };
+}
+
+/**
+ * The fetch of spec 0333 R6: the default branch, and the dedicated branch only when the remote holds it. It writes remote-tracking refs
+ * and nothing else; `publish` runs it after the packing checks and before the first publication.
+ */
+export function fetchRemote(orgDir: string, probe: RemoteProbe): Outcome<RemoteView> {
+  const { env, defaultBranch } = probe;
   const refspecs = [`+refs/heads/${defaultBranch}:refs/remotes/origin/${defaultBranch}`];
-  if (exists)
+  if (probe.branchExists)
     refspecs.push(`+refs/heads/${PROPOSAL_BRANCH}:refs/remotes/origin/${PROPOSAL_BRANCH}`);
   const fetched = git(orgDir, env, ["fetch", "--no-tags", "--quiet", "origin", ...refspecs]);
   if (!fetched.ok) return fail(`git fetch could not read origin: ${redact(fetched.stderr, env)}`);
   return {
     ok: true,
     value: {
-      prefix,
+      prefix: probe.prefix,
       defaultBranch,
       defaultSha: refSha(orgDir, env, `refs/remotes/origin/${defaultBranch}`),
-      branchSha: exists ? refSha(orgDir, env, `refs/remotes/origin/${PROPOSAL_BRANCH}`) : undefined,
+      branchSha: probe.branchExists
+        ? refSha(orgDir, env, `refs/remotes/origin/${PROPOSAL_BRANCH}`)
+        : undefined,
       env,
     },
   };
