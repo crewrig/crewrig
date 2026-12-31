@@ -8,7 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { linkedPrefix } from "../packaging/tree-walk.ts";
+import { linkedPrefix, lstatIfPresent } from "../packaging/tree-walk.ts";
 
 /** A parsed extension.json as plain values, the shape `JSON.parse` gives. */
 export type Json = Record<string, unknown>;
@@ -55,7 +55,7 @@ function filesAt(dir: string, rel: string, where: string, out: string[]): void {
     );
   }
   const abs = path.join(dir, rel);
-  const stat = fs.lstatSync(abs, { throwIfNoEntry: false });
+  const stat = lstatIfPresent(abs);
   if (stat === undefined) return;
   if (stat.isFile()) {
     out.push(rel);

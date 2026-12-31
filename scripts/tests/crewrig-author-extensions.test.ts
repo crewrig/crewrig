@@ -327,6 +327,46 @@ describe("spec 0332 R10 (review i1): links and the archive", () => {
     assert.ok(packedFiles(org, "demo-1.0.0.tgz").includes("./dist/d/lib/index.js"));
   });
 
+  // Review i2-F2: require("..") and require(".") name the directory, as Node.js reads them, even beside a file of the same name.
+  test("a parent or current directory require beside a file of the same name packs the file Node.js loads", () => {
+    const sb = makeSandbox();
+    const org = organization(
+      sb,
+      extension("demo", {
+        manifest: { mcpServers: { main: { command: "node", args: [`${X}/dist/lib/sub/a.cjs`] } } },
+        files: {
+          "dist/lib/sub/a.cjs": 'module.exports = require("..");\n',
+          "dist/lib/sub/b.cjs": 'module.exports = require(".");\n',
+          "dist/lib/index.js": "module.exports = 2;\n",
+          "dist/lib.js": "module.exports = 1;\n",
+        },
+      }),
+    );
+
+    ok(sb, org, ["pack"]);
+
+    const packed = packedFiles(org, "demo-1.0.0.tgz");
+    assert.ok(packed.includes("./dist/lib/index.js"), packed.join(" "));
+  });
+
+  test("a parent require of a directory with no file beside it packs the directory's index", () => {
+    const sb = makeSandbox();
+    const org = organization(
+      sb,
+      extension("demo", {
+        manifest: { mcpServers: { main: { command: "node", args: [`${X}/dist/lib/sub/a.cjs`] } } },
+        files: {
+          "dist/lib/sub/a.cjs": 'module.exports = require("..");\n',
+          "dist/lib/index.js": "module.exports = 2;\n",
+        },
+      }),
+    );
+
+    ok(sb, org, ["pack"]);
+
+    assert.ok(packedFiles(org, "demo-1.0.0.tgz").includes("./dist/lib/index.js"));
+  });
+
   // Review i1-F4: the warnings of the check are printed by pack too, so a run of pack alone shows them.
   test("pack prints the warnings of the check, each naming its file and line", () => {
     const sb = makeSandbox();

@@ -113,6 +113,14 @@ const ROWS: readonly Row[] = [
     "dist/lib.js": "",
     "dist/lib/index.js": "",
   }),
+  // Review i2-F3: a path through a file is not a path: it is reported as a missing file, never as a system error.
+  esm("an import through a file", 'import "./a.js/b";\n', ERROR, { "dist/a.js": "" }),
+  cjs("a guarded require through a file", 'try { require("./a.js/b"); } catch {}\n', WARNING, {
+    "dist/a.js": "",
+  }),
+  cjs("an ordinary require of a file with a dot in its name", 'require("./a.b");\n', OK, {
+    "dist/a.b": "",
+  }),
   cjs("require of the parent with a trailing slash", 'require("../");\n', OK, {
     "index.js": "",
   }),
@@ -130,6 +138,56 @@ const ROWS: readonly Row[] = [
     "dist/d/index.js": 'import "left-pad";\n',
   }),
   // Review i1-F5: forms that load a module by a literal name, and a require bound through createRequire.
+  // Review i2-F1: only module and process.mainModule load by name; any other object's require method is ordinary code.
+  cjs(
+    "a require method of an ordinary object, called with a name",
+    'const cli = { require() { return cli; } };\ncli.require("input", "input is required");\n',
+    OK,
+  ),
+  cjs(
+    "a require method of an ordinary object, called with a computed name",
+    "const cli = { require() { return cli; } };\ncli.require(process.argv[2]);\n",
+    OK,
+  ),
+  cjs(
+    "a require method of a module that is a local binding",
+    'const module = { require() { return 1; } };\nmodule.require("left-pad");\n',
+    OK,
+  ),
+  cjs(
+    "a module parameter whose require method is called with a name",
+    'function f(module) {\n  return module.require("left-pad");\n}\nf({ require() { return 1; } });\n',
+    OK,
+  ),
+  esm("import.meta.resolve of a built-in module", 'import.meta.resolve("node:fs");\n', OK),
+  cjs(
+    "require of a file whose name is also a directory's, with no slash",
+    'require("./lib");\n',
+    OK,
+    {
+      "dist/lib.js": "",
+      "dist/lib/index.js": "",
+    },
+  ),
+  cjs(
+    "process.mainModule.require of a package",
+    'process.mainModule.require("left-pad");\n',
+    ERROR,
+  ),
+  // Review i2-F1: import.meta.resolve of a directory of the extension resolves in Node.js, so it is not a missing file.
+  esm("import.meta.resolve of the directory of the module", 'import.meta.resolve("./");\n', OK, {
+    "dist/a.js": "",
+  }),
+  esm("import.meta.resolve of a directory", 'import.meta.resolve("./d");\n', OK, {
+    "dist/d/index.js": "",
+  }),
+  esm(
+    "import.meta.resolve of a directory with a trailing slash",
+    'import.meta.resolve("./d/");\n',
+    OK,
+    { "dist/d/index.js": "" },
+  ),
+  esm("import.meta.resolve of a missing file", 'import.meta.resolve("./missing.js");\n', ERROR),
   esm("import.meta.resolve of a package", 'import.meta.resolve("left-pad");\n', ERROR),
   esm("import.meta.resolve of a file of the extension", 'import.meta.resolve("./a.js");\n', OK, {
     "dist/a.js": "",

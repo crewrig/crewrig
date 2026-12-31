@@ -77,25 +77,42 @@ export function walkTree(root: string, opts: WalkOptions = {}): TreeEntry[] {
 }
 
 /**
- * The entries of an archive of an explicit list of files (spec 0332 R10): the root, each directory above a listed file, and
- * the files, in byte order of their archive path, spelled and moded as `walkTree` does. `rels` are repository-relative
- * POSIX paths beneath `root`; nothing else under `root` is listed. A listed path that is absent, a link or another
- * non-regular entry, and a path that leaves `root`, are refused before anything is listed.
+ * `lstat` of `file`, or undefined when nothing is there: a missing entry, and a path through a file, which names nothing (the
+ * system's ENOTDIR). Any other failure is raised.
  */
+export function lstatIfPresent(file: string): fs.Stats | undefined {
+  try {
+    return fs.lstatSync(file);
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    if (code === "ENOENT" || code === "ENOTDIR") return undefined;
+    throw error;
+  }
+}
+
 /**
  * The first segment of `rel`, from `root` down, that is a symbolic link or a junction, or undefined. Every segment is
- * `lstat`ed: a link on the way to a file is never followed, so the file beneath it is never read (spec 0320 R11).
+ * `lstat`ed: a link on the way to a file is never followed, so the file beneath it is never read (spec 0320 R11). The walk
+ * stops at the first segment that is missing or is not a directory, since nothing can lie beneath it.
  */
 export function linkedPrefix(root: string, rel: string): string | undefined {
   const segments = rel.split("/");
   for (let depth = 1; depth <= segments.length; depth += 1) {
     const prefix = segments.slice(0, depth).join("/");
-    const stat = fs.lstatSync(path.join(root, prefix), { throwIfNoEntry: false });
-    if (stat?.isSymbolicLink() === true) return prefix;
+    const stat = lstatIfPresent(path.join(root, prefix));
+    if (stat === undefined) return undefined;
+    if (stat.isSymbolicLink()) return prefix;
+    if (depth < segments.length && !stat.isDirectory()) return undefined;
   }
   return undefined;
 }
 
+/**
+ * The entries of an archive of an explicit list of files (spec 0332 R10): the root, each directory above a listed file, and
+ * the files, in byte order of their archive path, spelled and moded as `walkTree` does. `rels` are repository-relative
+ * POSIX paths beneath `root`; nothing else under `root` is listed. A listed path that is absent, a link or another
+ * non-regular entry, and a path that leaves `root`, are refused before anything is listed.
+ */
 export function fileEntries(
   root: string,
   rels: readonly string[],
@@ -114,7 +131,7 @@ export function fileEntries(
       throw new ArchiveError(`cannot archive '${rel}': ${link} is a link, which is not followed`);
     }
     const abs = path.join(root, ...segments);
-    const stat = fs.lstatSync(abs, { throwIfNoEntry: false });
+    const stat = lstatIfPresent(abs);
     if (stat === undefined || !stat.isFile()) {
       throw new ArchiveError(`cannot archive '${rel}': not a regular file`);
     }

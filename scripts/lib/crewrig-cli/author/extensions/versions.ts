@@ -16,6 +16,7 @@ import {
   modifiedFiles,
   type ChangeScope,
 } from "../versions.ts";
+import { lstatIfPresent } from "../../../packaging/tree-walk.ts";
 import { EXTENSIONS_DIR, MANIFEST_NAME } from "./model.ts";
 
 /** The reason of an extension comparison that an odd name skips (spec 0320 R25, extended by spec 0332 R8). */
@@ -47,7 +48,7 @@ function trackedPaths(orgDir: string): Set<string> | undefined {
 
 /** Whether `rel` is not on disk any more (a deleted path); a path that exists, as a file or otherwise, is not deleted. */
 function absent(orgDir: string, rel: string): boolean {
-  return fs.lstatSync(path.join(orgDir, rel), { throwIfNoEntry: false }) === undefined;
+  return lstatIfPresent(path.join(orgDir, rel)) === undefined;
 }
 
 /**

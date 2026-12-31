@@ -92,6 +92,27 @@ function mainOf(
 }
 
 /**
+ * Whether Node.js reads a request as a directory (Module._findPath): one that ends in a slash, or that ends in `.` or `..` as a
+ * path segment (`.`, `..`, `x/.`, `x/..`). Such a request never names a file.
+ */
+export function namesDirectory(spec: string): boolean {
+  if (spec.endsWith("/")) return true;
+  if (!spec.endsWith(".")) return false;
+  return spec === "." || spec === ".." || spec.endsWith("/.") || spec.endsWith("/..");
+}
+
+/** The request without its trailing slashes; `.` for a request that is only slashes. */
+function bareOf(spec: string): string {
+  return spec.endsWith("/") ? spec.replace(/\/+$/, "") || "." : spec;
+}
+
+/** Whether a relative `import.meta.resolve` names a directory of the extension: Node.js resolves it without a file check. */
+export function namesDirectoryOfExtension(from: string, spec: string, lookup: Lookup): boolean {
+  const rel = joined(from, bareOf(spec));
+  return rel !== undefined && lookup.dirs.has(rel);
+}
+
+/**
  * The CommonJS lookup (`require`, `require.resolve`, a createRequire loader), as Node.js runs it. A specifier with a trailing
  * slash names a directory and no file. A file is the exact name, then the suffixes. A directory is its package.json `main`
  * (the file, with the suffixes, else the main directory's index), then the directory's own index. `readText` reads a file of the
@@ -103,11 +124,10 @@ export function cjsTarget(
   lookup: Lookup,
   readText: (rel: string) => string | undefined,
 ): Resolved {
-  const trailing = spec.endsWith("/");
-  const rel = joined(from, trailing ? spec.replace(/\/+$/, "") || "." : spec);
+  const rel = joined(from, bareOf(spec));
   if (rel === undefined) return outside(spec);
   const file =
-    trailing || rel === ""
+    namesDirectory(spec) || rel === ""
       ? undefined
       : firstFile(
           SUFFIXES.map((suffix) => `${rel}${suffix}`),

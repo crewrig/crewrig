@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 import { readTrees } from "../../extension/trees.ts";
+import { lstatIfPresent } from "../../../packaging/tree-walk.ts";
 import { linkOn } from "../components.ts";
 import type { Finding } from "../output.ts";
 import { declarationFindings, type Declarations } from "./declarations.ts";
@@ -35,10 +36,7 @@ export interface Judgement {
 
 /** Whether something exists at `rel` under the organization directory, a link included. */
 function existsAt(orgDir: string, rel: string): boolean {
-  return (
-    linkOn(orgDir, rel) !== undefined ||
-    fs.lstatSync(path.join(orgDir, rel), { throwIfNoEntry: false }) !== undefined
-  );
+  return linkOn(orgDir, rel) !== undefined || lstatIfPresent(path.join(orgDir, rel)) !== undefined;
 }
 
 /**

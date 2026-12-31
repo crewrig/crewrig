@@ -14,7 +14,13 @@ import { Worker } from "node:worker_threads";
 
 import { linkedPrefix } from "../../../packaging/tree-walk.ts";
 import type { Finding } from "../output.ts";
-import { isRelative, cjsTarget, esmTarget, type Lookup } from "./resolve.ts";
+import {
+  cjsTarget,
+  esmTarget,
+  isRelative,
+  namesDirectoryOfExtension,
+  type Lookup,
+} from "./resolve.ts";
 import type { ParseReply, Request } from "./specifiers-worker.ts";
 
 /** The bound of one parsed file (spec 0332 R11): a larger file is an error, not read. */
@@ -167,6 +173,8 @@ export async function scanExtension(input: ScanInput): Promise<Scan> {
     }
     const spec = request.spec;
     if (isBuiltin(spec)) return;
+    // Node.js resolves an import.meta.resolve of a directory of the extension without a file check (review i2-F1).
+    if (request.kind === "meta" && namesDirectoryOfExtension(from, spec, input.lookup)) return;
     const severity: Finding["severity"] = request.guarded ? "warning" : "error";
     if (!isRelative(spec)) {
       finding(

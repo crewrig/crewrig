@@ -29,6 +29,13 @@ export type Request =
       readonly guarded: boolean;
     }
   | {
+      /** `import.meta.resolve(spec)`: Node.js resolves a directory of the extension without a file check (review i2-F1). */
+      readonly kind: "meta";
+      readonly spec: string;
+      readonly line: number;
+      readonly guarded: boolean;
+    }
+  | {
       readonly kind: "computed";
       readonly load: string;
       readonly line: number;
@@ -143,6 +150,25 @@ function literalOf(node: unknown): string | undefined {
 
 const LINE = (node: Node): number => node.loc?.start.line ?? 0;
 
+/**
+ * Whether an object is the CommonJS module object (`module`) or `process.mainModule`, and neither name is bound by the program
+ * (a binding of `module` or `process` is ordinary code, so its `require` method is not a load).
+ */
+function isModuleObject(object: Node, scope: Scope): boolean {
+  if (object.type === "Identifier") {
+    return object["name"] === "module" && scope.lookup("module") === undefined;
+  }
+  if (object.type === "MemberExpression" && propertyName(object) === "mainModule") {
+    const base = object["object"] as Node;
+    return (
+      base.type === "Identifier" &&
+      base["name"] === "process" &&
+      scope.lookup("process") === undefined
+    );
+  }
+  return false;
+}
+
 /** Whether a node is `import.meta`. */
 function isImportMeta(node: Node): boolean {
   if (node.type !== "MetaProperty") return false;
@@ -187,18 +213,22 @@ function collect(program: Node): Request[] {
     const value = literalOf(node["source"]);
     return value === "module" || value === "node:module";
   };
+  // Every import binds its local name: a binding of `require`, `module` or `process` shadows the global one.
   for (const statement of program["body"] as Node[]) {
     if (statement.type !== "ImportDeclaration") continue;
     for (const spec of statement["specifiers"] as Node[]) {
       const local = ((spec["local"] as Node)["name"] as string) ?? "";
-      if (!isModuleSource(statement)) continue;
-      if (
+      if (!isModuleSource(statement)) {
+        root.names.set(local, "shadow");
+      } else if (
         spec.type === "ImportSpecifier" &&
         ((spec["imported"] as Node)["name"] as string) === "createRequire"
       ) {
         root.names.set(local, "factory");
       } else if (spec.type !== "ImportSpecifier") {
         root.names.set(local, "namespace");
+      } else {
+        root.names.set(local, "shadow");
       }
     }
   }
@@ -313,19 +343,19 @@ function collect(program: Node): Request[] {
           guardChain(callee["object"] as Node);
         }
       }
-      // `<object>.require("name")` (module.require, process.mainModule.require) and `import.meta.resolve("name")` take a module
-      // specifier written as a literal: each is read as the load it makes (spec 0332 R11).
+      // `module.require("name")` and `process.mainModule.require("name")` load a module by a literal name, as require does, and
+      // `import.meta.resolve("name")` names one too (spec 0332 R11). Any other object's method of that name is ordinary code.
       if (callee.type === "MemberExpression" && isNode(callee["object"])) {
         const method = propertyName(callee);
         const object = callee["object"] as Node;
         const metaResolve = method === "resolve" && isImportMeta(object);
-        if (method === "require" || metaResolve) {
+        if (metaResolve || (method === "require" && isModuleObject(object, scope))) {
           const spec = literalOf((node["arguments"] as unknown[])[0]);
-          const load = metaResolve ? "import.meta.resolve()" : ".require()";
+          const load = metaResolve ? "import.meta.resolve()" : "module.require()";
           if (spec === undefined) {
             requests.push({ kind: "computed", load, line: LINE(node), guarded });
           } else if (metaResolve) {
-            requests.push({ kind: "static", spec, line: LINE(node), guarded });
+            requests.push({ kind: "meta", spec, line: LINE(node), guarded });
           } else {
             requests.push({ kind: "cjs", spec, line: LINE(node), guarded });
           }

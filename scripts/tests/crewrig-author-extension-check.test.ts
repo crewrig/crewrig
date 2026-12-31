@@ -401,6 +401,28 @@ describe("spec 0332 R10 (review i1): links on the way to a file", () => {
     });
   }
 
+  // Review i2-F3: a launched path through a file is not built, and the run reports it as such, never as a system error.
+  test("a launched path through a file is reported as not built, with no system error", () => {
+    const sb = makeSandbox();
+    const org = organization(
+      sb,
+      extension("demo", {
+        manifest: {
+          mcpServers: { main: { command: "node", args: ["${extensionRoot}/package.json/x.js"] } },
+        },
+      }),
+    );
+
+    const run = checkJson(sb, org);
+
+    assert.equal(run.code, 0, run.out);
+    assert.doesNotMatch(run.out, /ENOTDIR/);
+    assert.ok(
+      run.findings.some((f) => f.rule === "launched-missing"),
+      run.out,
+    );
+  });
+
   // Review i1-F6: a launched file behind a linked directory is an error that names the link, never a file to build.
   test("a launched file behind a linked directory names the link, and is not 'not built'", (t) => {
     const sb = makeSandbox();
