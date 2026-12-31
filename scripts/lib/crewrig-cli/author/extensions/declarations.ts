@@ -187,3 +187,42 @@ export function declarationFindings(
   findings.push(...removalFindings(doc.get("removal")));
   return { present: true, findings };
 }
+
+/** The publication place of the declarations (spec 0332 R1): the forge, the host (with its port when written) and the repository. */
+export interface PublicationPlace {
+  readonly forge: "github" | "gitlab" | "gitea";
+  readonly host: string;
+  readonly repository: string;
+}
+
+/**
+ * The publication place of the declarations of `orgDir`, or undefined when the file is absent, a link or unreadable. `publish` calls it
+ * only after `declarationFindings` has passed the file, so the values it returns are the checked ones.
+ */
+export function readPublicationPlace(orgDir: string): PublicationPlace | undefined {
+  if (linkOn(orgDir, DECLARATIONS_FILE) !== undefined) return undefined;
+  if (!regularFileAt(orgDir, DECLARATIONS_FILE)) return undefined;
+  let doc: JsonValue;
+  try {
+    doc = parseJson(
+      fs.readFileSync(path.join(orgDir, DECLARATIONS_FILE), "utf8"),
+      DECLARATIONS_FILE,
+    );
+  } catch {
+    return undefined;
+  }
+  const place = isObjectValue(doc) ? doc.get("publication") : undefined;
+  if (!isObjectValue(place)) return undefined;
+  const forge = place.get("forge");
+  const host = place.get("host");
+  const repository = place.get("repository");
+  if (
+    typeof forge !== "string" ||
+    !FORGES.includes(forge) ||
+    typeof host !== "string" ||
+    typeof repository !== "string"
+  ) {
+    return undefined;
+  }
+  return { forge: forge as PublicationPlace["forge"], host, repository };
+}

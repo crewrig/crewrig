@@ -158,3 +158,19 @@ export function lockText(entries: ReadonlyMap<string, JsonValue>): string {
     ]),
   );
 }
+
+/**
+ * The entries of the lock text `text` (spec 0332 R5), by name, or undefined when the text is not a lock of that shape. `publish` reads
+ * the lock of the default branch with it, to compare and never to write it.
+ */
+export function lockEntriesOf(text: string): Map<string, JsonValue> | undefined {
+  let doc: JsonValue;
+  try {
+    doc = parseJson(text, LOCK_FILE);
+  } catch {
+    return undefined;
+  }
+  if (!isObjectValue(doc)) return undefined;
+  const extensions = doc.get("extensions");
+  return isObjectValue(extensions) ? new Map(extensions) : undefined;
+}

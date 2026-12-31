@@ -18,6 +18,16 @@ import { lockText } from "./extensions/lock-file.ts";
 import { artifactDir, writeAtomically } from "./extensions/publish.ts";
 import { artifactName } from "./pack.ts";
 
+/** The lock entry of an extension at a version, whose artifact has the digest `sha256` (spec 0332 R5). */
+export function lockEntry(name: string, version: string, sha256: string): Map<string, JsonValue> {
+  return new Map<string, JsonValue>([
+    ["version", version],
+    ["tag", `${name}-v${version}`],
+    ["asset", artifactName(name, version)],
+    ["sha256", sha256],
+  ]);
+}
+
 export interface AuthorLockRequest {
   readonly argv: readonly string[];
   readonly cwd: string;
@@ -71,15 +81,7 @@ async function lock(
       return 1;
     }
     const sha256 = createHash("sha256").update(fs.readFileSync(artifact)).digest("hex");
-    entries.set(
-      name,
-      new Map<string, JsonValue>([
-        ["version", report.version],
-        ["tag", `${name}-v${report.version}`],
-        ["asset", asset],
-        ["sha256", sha256],
-      ]),
-    );
+    entries.set(name, lockEntry(name, report.version, sha256));
     written.push(name);
   }
 
