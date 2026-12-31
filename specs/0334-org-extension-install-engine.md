@@ -1,7 +1,7 @@
 ---
 id: "0334"
 slug: org-extension-install-engine
-status: draft
+status: approved
 complexity: large
 interaction-mode: INTERMEDIATE
 related-issue: 2665
