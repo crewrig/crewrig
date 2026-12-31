@@ -15,6 +15,7 @@ afterEach(() => disposeSandboxes());
 interface Step {
   readonly uses?: string;
   readonly run?: string;
+  readonly env?: Record<string, string>;
   readonly with: {
     readonly ref?: string;
     readonly "fetch-depth"?: number;
@@ -125,6 +126,29 @@ for (const forge of ["github", "gitea"]) {
     });
   });
 }
+
+// i2-F3: the GitHub example sets both token variables gh reads, so an Enterprise Server host is published to as well as github.com.
+describe("i2-F3: the GitHub example sets GH_ENTERPRISE_TOKEN with the same secret as GH_TOKEN", () => {
+  const publishStep = (): Step => {
+    const doc = pipeline("github").doc as Workflow;
+    const step = doc.jobs.publish.steps?.find((item) => item.run?.includes(PUBLISH));
+    assert.ok(step, "the publish step runs author publish --propose");
+    return step;
+  };
+
+  test("the publish step names GH_ENTERPRISE_TOKEN", () => {
+    assert.ok(
+      publishStep().env?.GH_ENTERPRISE_TOKEN !== undefined,
+      JSON.stringify(publishStep().env),
+    );
+  });
+
+  test("GH_ENTERPRISE_TOKEN holds the same value as GH_TOKEN", () => {
+    const env = publishStep().env ?? {};
+
+    assert.equal(env.GH_ENTERPRISE_TOKEN, env.GH_TOKEN);
+  });
+});
 
 describe("R9: the gitlab example", () => {
   const { text, doc } = pipeline("gitlab");
