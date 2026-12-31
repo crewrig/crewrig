@@ -276,6 +276,7 @@ capabilities:
       - ".github/workflows/_ci-governance.yml"
       - "ci/capabilities/governance-ci2.yml"
       - "scripts/lib/git-env.ts" # gap
+      - "scripts/lib/crewrig-cli/author/publish.ts" # gap
       - "scripts/lib/crewrig-cli/author/extensions/publish.ts" # gap
       - "scripts/lib/framework-release/publish.ts" # gap
       - "scripts/lib/monorepo-release/scratch.ts" # gap
