@@ -57,9 +57,7 @@ const LSP_FILES = ["server/lsp.js", "server/lib/word.js"];
 const HOOK_AND_MCP: FileMap = {
   "extension.json": manifest({
     mcpServers: { audit: { command: "node", args: [`${TOKEN}/mcp/main.cjs`] } },
-    hooks: [
-      { id: "h", event: "session-start", command: `node ${TOKEN}/tools/guard.cjs` },
-    ],
+    hooks: [{ id: "h", event: "session-start", command: `node ${TOKEN}/tools/guard.cjs` }],
   }),
   "package.json": json({ type: "commonjs" }),
   "mcp/main.cjs": 'process.stdout.write(require("./name.cjs"));\n',
@@ -247,8 +245,8 @@ describe("the root token of a language server (spec 0334 R2)", () => {
       installRoot: "C:\\Users\\Jane Doe\\.crewrig\\copy",
     });
 
-    const args = JSON.parse(lspOf(built))["audit-ls"].args as string[];
-    assert.equal(args[0], "C:/Users/Jane Doe/.crewrig/copy/server/lsp.js");
+    const lsp = JSON.parse(lspOf(built)) as Record<string, { args: string[] }>;
+    assert.equal(lsp["audit-ls"]?.args[0], "C:/Users/Jane Doe/.crewrig/copy/server/lsp.js");
   });
 
   test("claude: without a delivery the token is left as written", async () => {
