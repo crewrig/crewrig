@@ -251,6 +251,7 @@ export async function runFlow(
   const err: string[] = [];
   const status = await runExtension(request, {
     versionRoot,
+    orgDir: process.cwd(),
     env: rig.env,
     io: { out: (line) => out.push(line), err: (line) => err.push(line) },
   });
@@ -262,7 +263,7 @@ export function installRequest(
   names: readonly string[],
   clis: readonly ExtensionCli[] = [],
 ): ExtensionRequest {
-  return { subcommand: "install", names, clis };
+  return { subcommand: "install", names, clis, allowHooks: false };
 }
 
 /** Every file and directory under `dir`, keyed by its relative path: a directory is `dir`, a file its SHA-256 digest. */

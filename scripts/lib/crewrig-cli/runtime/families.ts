@@ -171,10 +171,14 @@ export const FAMILIES: readonly FamilySpec[] = [
     subcommands: [
       {
         name: "install",
-        maxOptions: EXTENSION_CLIS.length,
-        options: [{ name: "--cli", takesValue: true, values: EXTENSION_CLIS, repeatable: true }],
+        maxOptions: EXTENSION_CLIS.length + 1,
+        options: [
+          { name: "--cli", takesValue: true, values: EXTENSION_CLIS, repeatable: true },
+          { name: "--allow-hooks", takesValue: false },
+        ],
         positionals: [{ label: "<name>", variadic: true, alone: "all" }],
-        stdin: false,
+        // The standard input is inherited: the flow asks before it writes the hooks of an organization extension (spec 0334 R11).
+        stdin: true,
         stdoutJson: false,
       },
       bare("list"),

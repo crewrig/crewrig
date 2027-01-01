@@ -21,6 +21,7 @@ export function runExtensionChild(
     argv: ["extension", sub.name, ...args],
     env: child.env,
     stdin: sub.stdin,
+    cwd: process.cwd(),
     stdout: child.stdout,
     stderr: child.stderr,
   });
@@ -42,12 +43,15 @@ export async function runExtensionModule(
     run.io.err("crewrig extension: the arguments are not a request the family takes.");
     return 2;
   }
-  return (await import("../extension/index.ts")).runExtension(request, run);
+  // The working directory of the command is the organization directory (spec 0334 R3); the assistants start from the version root, as before.
+  const orgDir = process.cwd();
+  process.chdir(run.versionRoot);
+  return (await import("../extension/index.ts")).runExtension(request, { ...run, orgDir });
 }
 
 /**
  * The request of the arguments that the parser accepted. For `install` the names come first, then `--cli <value>` pairs and
- * nothing else (families.ts); undefined when a value is not one of the assistants, which the parser has already refused.
+ * `--allow-hooks`, in any order (families.ts); undefined when a value is not one of the assistants, which the parser has already refused.
  */
 function requestOf(subcommand: string, args: readonly string[]): ExtensionRequest | undefined {
   if (subcommand === "list") return { subcommand: "list" };
@@ -58,10 +62,17 @@ function requestOf(subcommand: string, args: readonly string[]): ExtensionReques
     index += 1;
   }
   const clis: ExtensionCli[] = [];
-  for (; index < args.length; index += 2) {
+  let allowHooks = false;
+  while (index < args.length) {
+    if (args[index] === "--allow-hooks") {
+      allowHooks = true;
+      index += 1;
+      continue;
+    }
     const cli = EXTENSION_CLIS.find((name) => name === args[index + 1]);
-    if (cli === undefined) return undefined;
+    if (args[index] !== "--cli" || cli === undefined) return undefined;
     clis.push(cli);
+    index += 2;
   }
-  return { subcommand: "install", names, clis };
+  return { subcommand: "install", names, clis, allowHooks };
 }
