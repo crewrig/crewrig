@@ -11,6 +11,7 @@ import { readManifest } from "../../../extension/manifest.ts";
 import type { Manifest } from "../../../extension/manifest.ts";
 import { validateManifest } from "../../../extension/validate.ts";
 import { ACORN_FILE } from "../../author/extensions/findings.ts";
+import { pathFaults } from "./artifact-paths.ts";
 import { launchesOf } from "../../author/extensions/launched.ts";
 import { lookupOf, scanExtension } from "../../author/extensions/specifiers.ts";
 import { MANIFEST_NAME, stringMember } from "../../author/extensions/model.ts";
@@ -47,6 +48,8 @@ export async function verifyArtifact(input: {
   readonly locked: LockedExtension;
   readonly dir: string;
   readonly versionRoot: string;
+  /** The js-yaml namespace, which the command names are read with, as the builders read them. */
+  readonly yaml: unknown;
 }): Promise<Outcome<Verified>> {
   const { locked, dir } = input;
   const fault = (message: string): Outcome<Verified> => ({
@@ -85,6 +88,10 @@ export async function verifyArtifact(input: {
       `native hook file ${native} is not written by the flow; an artifact may not hold one`,
     );
   }
+
+  // The values that the builders join into a path stay inside the extension, and a command's name is one segment (spec 0334 R7, R11).
+  const escaping = pathFaults(dir, manifest, input.yaml);
+  if (escaping.length > 0) return fault(escaping.join("; "));
 
   const scan = launchesOf(locked.name, manifest);
   const errors = scan.findings.filter((finding) => finding.severity === "error");

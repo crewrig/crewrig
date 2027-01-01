@@ -75,6 +75,7 @@ async function verifiedOf(
     locked,
     dir: path.join(input.staging, "extract", locked.name),
     versionRoot: input.versionRoot,
+    yaml: input.yaml,
   });
 }
 
