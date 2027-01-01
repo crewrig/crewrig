@@ -191,20 +191,14 @@ describe("install of a published extension (R1, R4, R8)", () => {
     assert.match(clash.text, /hello-world.*clash/s);
   });
 
-  // DEFECT (spec 0334 R4): install.ts reads the organization files only for a name outside core and library, and
-  // install-org.ts resolveLocked skips core names, so a clash named explicitly installs the core extension and says nothing.
-  it(
-    "refuses a locked name that a core extension also holds when it is named explicitly (R4)",
-    {
-      todo: "defect: the clash is only checked for `all`",
-    },
-    async () => {
-      const rig = makeOrgRig({ clis: ["claude"], core: ["hello-world"] });
-      publish(rig, [artifact(rig, "hello-world")]);
-      const res = await runOrg(rig, { names: ["hello-world"] });
-      assert.equal(res.status, 1, res.text);
-    },
-  );
+  it("refuses a locked name that a core extension also holds when it is named explicitly (R4)", async () => {
+    const rig = makeOrgRig({ clis: ["claude"], core: ["hello-world"] });
+    publish(rig, [artifact(rig, "hello-world")]);
+    const res = await runOrg(rig, { names: ["hello-world"] });
+    assert.equal(res.status, 1, res.text);
+    assert.match(res.text, /hello-world.*clash/s);
+    assert.deepEqual(writesOf(rig), []);
+  });
 
   it("serves core only outside an organization directory, and refuses any other name (R3)", async () => {
     const rig = makeOrgRig({ clis: ["claude"], core: ["hello-world"] });

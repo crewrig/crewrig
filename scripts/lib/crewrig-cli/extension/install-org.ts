@@ -41,10 +41,9 @@ export function resolveLocked(
   if (all) chosen.push(...source.locked);
   else {
     for (const name of names) {
-      if (coreNames.has(name)) continue;
       const entry = lockedNamed(source, name);
-      if (entry === undefined) unknown.push(name);
-      else chosen.push(entry);
+      if (entry !== undefined) chosen.push(entry);
+      else if (!coreNames.has(name)) unknown.push(name);
     }
   }
   if (unknown.length > 0) {
@@ -117,34 +116,27 @@ export async function installWithOrg(request: InstallRequest, run: OrgRun): Prom
       scope.run.io.err(`[FAILED] ${cli}: ${failed}`);
       return 1;
     }
-    if (place !== undefined) {
-      const placed = placeFor({
-        prepared: prepared.value,
-        consented: consent.consented,
-        cli,
-        home: run.home,
-        env: scope.run.env,
-        platform: process.platform,
-        io,
-        publication: place,
-      });
-      if (!placed.ok) {
-        scope.run.io.err(`[FAILED] ${cli}: ${placed.message}`);
-        return 1;
-      }
-      for (const line of placed.value) scope.run.io.out(line);
-    }
-    const names = [
-      ...run.picked.map((extension) => extension.name),
-      ...prepared.value.extensions
-        .filter(
-          (item) =>
-            consent.consented.has(item.locked.name) &&
-            item.builds.some((build) => build.cli === cli),
-        )
-        .map((item) => item.locked.name),
-    ];
+    const placed =
+      place === undefined
+        ? { ok: true as const, placed: [] }
+        : placeFor({
+            prepared: prepared.value,
+            consented: consent.consented,
+            cli,
+            home: run.home,
+            env: scope.run.env,
+            platform: process.platform,
+            io,
+            publication: place,
+            say: (line) => scope.run.io.out(line),
+          });
+    // The copies that completed are reported even when a later one fails, so that the caller knows what is installed (spec 0334 R10).
+    const names = [...run.picked.map((extension) => extension.name), ...placed.placed];
     scope.run.io.out(`[INSTALLED] ${cli}: ${names.join(", ")}`);
+    if (!placed.ok) {
+      scope.run.io.err(`[FAILED] ${cli}: ${placed.message}`);
+      return 1;
+    }
   }
   return 0;
 }

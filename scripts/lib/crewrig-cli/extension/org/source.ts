@@ -19,6 +19,9 @@ import type { Finding } from "../../author/output.ts";
 import { checkOrgDir, CONFIG_FILE } from "../../org-dir.ts";
 import { EXTENSION_CLIS, type ExtensionCli } from "../../runtime/families.ts";
 
+/** The name of an organization extension as one folder: not `.` or `..`, and no separator (spec 0334 R7, R8). */
+const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+
 /** A locked extension: the version, tag, asset and digest the lock names (spec 0332 R5). */
 export interface LockedExtension {
   readonly name: string;
@@ -104,6 +107,14 @@ export function readOrg(orgDir: string, command: string): OrgReading {
   // The lock is read twice: first for its own names, then with each of them held at its own version, so that the lock's stale and
   // version findings do not refuse an entry whose directory is absent or older (spec 0334 R4, R5). Its shape and digests still do.
   const names0 = readLock(orgDir, new Map());
+  // A lock name becomes a folder of the install (spec 0334 R7, R8): only one path segment may be one.
+  for (const name of names0.entries.keys()) {
+    if (!SAFE_NAME.test(name)) {
+      faults.push(
+        `${LOCK_FILE}: the name ${JSON.stringify(name)} is not one path segment of letters, digits, dots, dashes and underscores`,
+      );
+    }
+  }
   const held = new Map<string, string | undefined>();
   for (const [name, entry] of names0.entries) held.set(name, textMember(entry, "version"));
   const lock = readLock(orgDir, held);

@@ -31,16 +31,19 @@ export function cachedArtifact(home: string, locked: LockedExtension): Buffer | 
   return undefined;
 }
 
+/** The folders of the flow hold downloaded artifacts, so only their owner may reach them. */
+const PRIVATE_DIR = { recursive: true, mode: 0o700 } as const;
+
 /** A new private staging directory for one run, under the staging root; the caller removes it on every exit path. */
 export function makeStaging(home: string): string {
-  fs.mkdirSync(stagingRootOf(home), { recursive: true });
+  fs.mkdirSync(stagingRootOf(home), PRIVATE_DIR);
   return fs.mkdtempSync(path.join(stagingRootOf(home), "run-"));
 }
 
 /** Keep verified bytes in the cache under their digest: written beside the entry, then renamed over it. */
 function keepInCache(home: string, digest: string, bytes: Buffer): void {
   const dir = cacheDirOf(home);
-  fs.mkdirSync(dir, { recursive: true });
+  fs.mkdirSync(dir, PRIVATE_DIR);
   const file = path.join(dir, `${digest}.tgz`);
   const temp = `${file}.${process.pid}.${crypto.randomBytes(6).toString("hex")}.tmp`;
   try {
@@ -80,10 +83,14 @@ export function downloadArtifact(input: DownloadInput): Outcome<Buffer> {
   if (!listed.ok) return fault(listed.message);
   const release = listed.value.find((item) => item.tag === locked.tag);
   if (release === undefined)
-    return fault(`the release ${locked.tag} is not at the publication place`);
+    return fault(
+      `${client.tool} lists no release ${locked.tag} at ${place.host}/${place.repository}`,
+    );
   const asset = release.assets.find((item) => item.name === locked.asset);
-  if (asset === undefined) return fault(`the release ${locked.tag} holds no asset ${locked.asset}`);
-  if (!asset.complete) return fault(`the asset ${locked.asset} is incompletely uploaded`);
+  if (asset === undefined)
+    return fault(`${client.tool} finds no asset ${locked.asset} in release ${locked.tag}`);
+  if (!asset.complete)
+    return fault(`${client.tool} reports asset ${locked.asset} as incompletely uploaded`);
   const got = client.download(locked.tag, asset, input.staging);
   if (!got.ok) return fault(got.message);
   const bytes = fs.readFileSync(got.value);

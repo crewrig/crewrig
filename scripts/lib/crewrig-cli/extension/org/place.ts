@@ -22,12 +22,11 @@ import {
   type RecordedCopy,
 } from "./record.ts";
 
-/** The placement's result: the record entry of the copy, and the lines to print. */
+/** The placement's result: the record entry of the copy. */
 export interface Placed {
   readonly cli: ExtensionCli;
   readonly name: string;
   readonly copy: RecordedCopy;
-  readonly lines: readonly string[];
 }
 
 export interface PlaceInput {
@@ -42,16 +41,18 @@ export interface PlaceInput {
   readonly artifactSha256: string;
   /** The manifest of the artifact, for the marketplace entry of Claude Code and Copilot CLI. */
   readonly manifest: Manifest;
+  /** Prints a line as soon as it is known, so that a failure keeps the lines said before it (spec 0334 R9, R10). */
+  readonly say: (line: string) => void;
 }
 
 /** Save the files of a copy that differ from its record, or every file of a copy that has none (spec 0334 R9), and say where. */
-function saveHandEdits(input: PlaceInput, lines: string[]): Outcome<void> {
+function saveHandEdits(input: PlaceInput): Outcome<void> {
   const { built, home } = input;
   if (!fs.existsSync(built.final)) return { ok: true, value: undefined };
   const previous = input.record?.extensions[built.name];
   const current = hashTree(built.final);
   if (previous !== undefined && !previous.checkable) {
-    lines.push(
+    input.say(
       `${built.name}: changes made by hand to the ${built.cli} copy cannot be saved, since that copy cannot be checked`,
     );
     return { ok: true, value: undefined };
@@ -60,7 +61,7 @@ function saveHandEdits(input: PlaceInput, lines: string[]): Outcome<void> {
   if (rels.length === 0) return { ok: true, value: undefined };
   const saved = saveFiles(home, built.cli, built.name, built.final, rels);
   if (!saved.ok) return saved;
-  lines.push(
+  input.say(
     `${built.name}: ${rels.length} file(s) changed by hand in the ${built.cli} copy were saved to ${saved.value}`,
   );
   return { ok: true, value: undefined };
@@ -69,8 +70,7 @@ function saveHandEdits(input: PlaceInput, lines: string[]): Outcome<void> {
 /** The placement of one built copy for its assistant, and the record entry it produces (spec 0334 R8, R10). */
 export function placeOne(input: PlaceInput): Outcome<Placed> {
   const { built } = input;
-  const lines: string[] = [];
-  const saved = saveHandEdits(input, lines);
+  const saved = saveHandEdits(input);
   if (!saved.ok) return { ok: false, message: `${built.name}: ${saved.message}` };
 
   const tool = { env: input.env, platform: input.platform, io: input.io };
@@ -92,7 +92,7 @@ export function placeOne(input: PlaceInput): Outcome<Placed> {
       if (!placed.ok) return placed;
       registration = placed.value.registration;
       checkable = placed.value.checkable;
-      lines.push(...placed.value.notes);
+      for (const note of placed.value.notes) input.say(note);
     }
   } else {
     const marketHome = marketHomeOf(built.cli, input.home);
@@ -108,7 +108,7 @@ export function placeOne(input: PlaceInput): Outcome<Placed> {
     if (!placed.ok) return placed;
     registration = placed.value.registration;
     checkable = placed.value.checkable;
-    lines.push(...placed.value.notes);
+    for (const note of placed.value.notes) input.say(note);
   }
 
   const copy: RecordedCopy = {
@@ -124,10 +124,8 @@ export function placeOne(input: PlaceInput): Outcome<Placed> {
     files: hashTree(built.final),
     hooks: built.hooks,
   };
-  return {
-    ok: true,
-    value: { cli: built.cli, name: built.name, copy, lines: [...lines, ...built.notes] },
-  };
+  for (const note of built.notes) input.say(note);
+  return { ok: true, value: { cli: built.cli, name: built.name, copy } };
 }
 
 function errorText(error: unknown): string {

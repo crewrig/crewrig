@@ -121,6 +121,7 @@ export function giteaTeaClient(ctx: ClientContext): ForgeClient {
   };
   return {
     forge: "gitea",
+    tool: "tea",
     listReleases() {
       return withLogin("listing the releases", (login) => {
         const listed = pages(login, `repos/${repo}/releases`, "listing the releases");

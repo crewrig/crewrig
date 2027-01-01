@@ -46,14 +46,13 @@ export async function askHookConsent(input: {
   readonly ask: (question: string) => Promise<string>;
 }): Promise<ConsentOutcome> {
   if (input.pending.size === 0) return { ok: true, consented: new Set() };
-  if (input.allowHooks) {
+  // The hooks are printed first, whether --allow-hooks answers yes or a run with no terminal stops (spec 0334 R11).
+  if (input.allowHooks || !input.interactive) {
     input.print(HOOK_STATEMENT);
     for (const [name, hooks] of input.pending) {
       for (const line of hookLinesOf(name, hooks)) input.print(line);
     }
-    return { ok: true, consented: new Set(input.pending.keys()) };
-  }
-  if (!input.interactive) {
+    if (input.allowHooks) return { ok: true, consented: new Set(input.pending.keys()) };
     return {
       ok: false,
       usage: true,

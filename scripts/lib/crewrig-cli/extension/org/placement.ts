@@ -3,7 +3,6 @@
 // record true. The first failure stops the placement for this assistant and is returned; the caller stops the run and exits 1.
 
 import type { PublicationPlace } from "../../author/extensions/declarations.ts";
-import type { Outcome } from "../../author/extensions/forge-tools.ts";
 import type { Io } from "../../../extension/types.ts";
 import type { ExtensionCli } from "../../runtime/families.ts";
 import { placeOne } from "./place.ts";
@@ -20,17 +19,24 @@ export interface PlacementInput {
   readonly platform: NodeJS.Platform;
   readonly io: Io;
   readonly publication: PublicationPlace;
+  /** Prints each line as it is known (spec 0334 R9, R10). */
+  readonly say: (line: string) => void;
 }
 
-/** Place the consented copies for `cli`, writing its record after each one; the lines to print, or the first failure. */
-export function placeFor(input: PlacementInput): Outcome<readonly string[]> {
-  const lines: string[] = [];
+/** The names of the copies placed for `cli`, and for a failure the message of the first one that failed (spec 0334 R10). */
+export type PlacementOutcome =
+  | { readonly ok: true; readonly placed: readonly string[] }
+  | { readonly ok: false; readonly message: string; readonly placed: readonly string[] };
+
+/** Place the consented copies for `cli`, writing its record after each one; the first failure stops it, with the names placed before. */
+export function placeFor(input: PlacementInput): PlacementOutcome {
+  const placed: string[] = [];
   const base = input.prepared.records.get(input.cli);
   const extensions: Record<string, RecordedCopy> = { ...(base?.extensions ?? {}) };
   for (const item of input.prepared.extensions) {
     const build = item.builds.find((built) => built.cli === input.cli);
     if (build === undefined || !input.consented.has(item.locked.name)) continue;
-    const placed = placeOne({
+    const result = placeOne({
       built: build,
       home: input.home,
       env: input.env,
@@ -40,11 +46,12 @@ export function placeFor(input: PlacementInput): Outcome<readonly string[]> {
       publication: input.publication,
       artifactSha256: item.locked.sha256,
       manifest: item.verified.manifest,
+      say: input.say,
     });
-    if (!placed.ok) return placed;
-    extensions[item.locked.name] = placed.value.copy;
+    if (!result.ok) return { ok: false, message: result.message, placed };
+    extensions[item.locked.name] = result.value.copy;
     writeRecord(input.home, { assistant: input.cli, extensions });
-    lines.push(...placed.value.lines);
+    placed.push(item.locked.name);
   }
-  return { ok: true, value: lines };
+  return { ok: true, placed };
 }

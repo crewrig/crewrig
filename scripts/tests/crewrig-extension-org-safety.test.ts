@@ -12,8 +12,12 @@ import {
   ALL_CLIS,
   artifact,
   assistantState,
+  cacheFile,
   copyDirOf,
+  json,
   knobs,
+  lockEntry,
+  lockFile,
   makeOrgRig,
   publish,
   recordFile,
@@ -188,40 +192,44 @@ describe("order and failure (R10)", () => {
     assert.equal(fs.existsSync(recordFile(rig, "copilot")), false);
   });
 
-  // DEFECT (spec 0334 R10): placement.ts returns only the failure, so install-org.ts reports nothing for the copies that were
-  // placed for the same assistant before it.
-  it(
-    "reports each extension placed before a failure for the same assistant",
-    {
-      todo: "defect: the lines of the earlier placements are dropped",
-    },
-    async () => {
-      const rig = makeOrgRig({ clis: ["claude"] });
-      publish(rig, [artifact(rig, "audit"), artifact(rig, "bravo")]);
-      knobs(rig, { fail: ["install bravo@"] });
-      const res = await runOrg(rig, { names: ["audit", "bravo"] });
-      assert.equal(res.status, 1);
-      assert.equal(recordOf(rig, "claude").extensions["audit"]?.version, "1.0.0");
-      assert.match(res.out.join("\n"), /audit/);
-    },
-  );
+  it("reports each extension placed before a failure for the same assistant", async () => {
+    const rig = makeOrgRig({ clis: ["claude"] });
+    publish(rig, [artifact(rig, "audit"), artifact(rig, "bravo")]);
+    knobs(rig, { fail: ["install bravo@"] });
+    const res = await runOrg(rig, { names: ["audit", "bravo"] });
+    assert.equal(res.status, 1);
+    assert.equal(recordOf(rig, "claude").extensions["audit"]?.version, "1.0.0");
+    assert.match(res.out.join("\n"), /audit/);
+  });
 
-  // DEFECT (spec 0334 R9): place.ts collects the "saved to" line and drops it when the placement then fails.
-  it(
-    "says where hand edits were saved even when the placement then fails",
-    {
-      todo: "defect: the save location is never printed on a failed placement",
-    },
-    async () => {
-      const rig = makeOrgRig({ clis: ["claude"] });
-      publish(rig, [artifact(rig, "audit")]);
-      assert.equal((await runOrg(rig, { names: ["audit"] })).status, 0);
-      fs.writeFileSync(path.join(copyDirOf(rig, "claude", "audit"), "dist", "index.js"), "edit");
-      knobs(rig, { fail: ["claude plugin update"] });
-      const res = await runOrg(rig, { names: ["audit"] });
-      assert.equal(res.status, 1);
-      assert.ok(fs.existsSync(savedRoot(rig.home)), "the edit is saved");
-      assert.match(res.text, /saved to/);
-    },
-  );
+  it("says where hand edits were saved even when the placement then fails", async () => {
+    const rig = makeOrgRig({ clis: ["claude"] });
+    publish(rig, [artifact(rig, "audit")]);
+    assert.equal((await runOrg(rig, { names: ["audit"] })).status, 0);
+    fs.writeFileSync(path.join(copyDirOf(rig, "claude", "audit"), "dist", "index.js"), "edit");
+    knobs(rig, { fail: ["claude plugin update"] });
+    const res = await runOrg(rig, { names: ["audit"] });
+    assert.equal(res.status, 1);
+    assert.ok(fs.existsSync(savedRoot(rig.home)), "the edit is saved");
+    assert.match(res.text, /saved to/);
+  });
+});
+
+describe("the names of the lock are path segments (R7, R8)", () => {
+  it("refuses a lock name that escapes the install folders, before any write", async () => {
+    const rig = makeOrgRig({ clis: ["gemini"] });
+    const evil = artifact(rig, "../../victim");
+    fs.mkdirSync(path.dirname(cacheFile(rig, evil.sha256)), { recursive: true });
+    fs.writeFileSync(cacheFile(rig, evil.sha256), evil.bytes);
+    fs.mkdirSync(path.dirname(lockFile(rig.org)), { recursive: true });
+    fs.writeFileSync(
+      lockFile(rig.org),
+      json({ schemaVersion: 1, extensions: { "../../victim": lockEntry(evil) } }),
+    );
+    const res = await runOrg(rig, { names: ["all"] });
+    assert.equal(res.status, 1, res.text);
+    assert.match(res.text, /\.\.\/\.\.\/victim/);
+    assert.deepEqual(writesOf(rig), []);
+    assert.equal(fs.existsSync(path.join(rig.home, "victim")), false);
+  });
 });

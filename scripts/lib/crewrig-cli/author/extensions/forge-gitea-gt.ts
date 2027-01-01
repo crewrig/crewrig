@@ -96,6 +96,7 @@ export function giteaGtClient(ctx: ClientContext): ForgeClient {
     invoke(ctx, "gt", args, operation);
   return {
     forge: "gitea",
+    tool: "gt",
     listReleases() {
       const out = gt(
         ["api", "--paginate", "--slurp", `repos/${repository}/releases?limit=50`],

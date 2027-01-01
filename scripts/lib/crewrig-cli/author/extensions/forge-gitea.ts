@@ -31,6 +31,11 @@ export function giteaClient(ctx: ClientContext): ForgeClient {
   };
   return {
     forge: "gitea",
+    // The tool chosen at the first operation; when neither serves, that operation fails and names both (spec 0334 R12).
+    get tool() {
+      const picked = client();
+      return picked.ok ? picked.value.tool : "gt or tea";
+    },
     listReleases: () => via((forge) => forge.listReleases()),
     createRelease: (tag, file) => via((forge) => forge.createRelease(tag, file)),
     attachAsset: (tag, file) => via((forge) => forge.attachAsset(tag, file)),

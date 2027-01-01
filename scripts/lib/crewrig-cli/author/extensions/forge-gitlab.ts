@@ -25,6 +25,7 @@ export function gitlabClient(ctx: ClientContext): ForgeClient {
     invoke(ctx, "glab", args, operation);
   return {
     forge: "gitlab",
+    tool: "glab",
     listReleases() {
       // `--output ndjson` writes one item per line, so the pages of the API never run together.
       const out = glab(

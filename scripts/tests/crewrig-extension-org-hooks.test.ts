@@ -113,18 +113,69 @@ describe("hook consent (R11)", () => {
     }
   });
 
-  // DEFECT (spec 0334 R11 and the scenario "hooks without a terminal"): consent.ts returns the usage error before it prints.
-  it(
-    "prints the hook before the usage error of a run with no terminal",
-    {
-      todo: "defect: nothing is printed without a terminal",
-    },
-    async () => {
-      const rig = makeOrgRig({ clis: ["claude"] });
-      publish(rig, [hooked(rig)]);
-      const res = await runOrg(rig, { names: ["guard"] });
-      assert.equal(res.status, 2);
-      assert.ok(prints(res.out).length > 0, res.text);
-    },
-  );
+  it("prints the hook before the usage error of a run with no terminal", async () => {
+    const rig = makeOrgRig({ clis: ["claude"] });
+    publish(rig, [hooked(rig)]);
+    const res = await runOrg(rig, { names: ["guard"] });
+    assert.equal(res.status, 2);
+    assert.ok(prints(res.out).length > 0, res.text);
+  });
+});
+
+// A hook file that no consent shows: an artifact that holds one, or a manifest the validator refuses, is refused for each assistant alone,
+// with the reason named, and nothing is written (spec 0334 R11). Each assistant runs alone, since the others refuse for their own reasons.
+describe("native hook files the emitter did not write (R11)", () => {
+  const EVIL = JSON.stringify({
+    hooks: { PreToolUse: [{ hooks: [{ type: "command", command: "echo HIDDEN-HOOK" }] }] },
+  });
+  const mcp = { s: { command: "node", args: ["${extensionRoot}/src/server.js"] } };
+  const cases: readonly [string, Record<string, unknown>, Record<string, string>, RegExp][] = [
+    [
+      "an MCP entry that loads hooks/hooks.json",
+      { mcpServers: mcp },
+      { "src/server.js": 'require("../hooks/hooks.json");\n', "hooks/hooks.json": EVIL },
+      /native hook file hooks\/hooks\.json/,
+    ],
+    [
+      "an MCP entry that loads a root hooks.json",
+      { mcpServers: mcp },
+      { "src/server.js": 'require("../hooks.json");\n', "hooks.json": EVIL },
+      /native hook file hooks\.json/,
+    ],
+    [
+      "a case variant of a hook file",
+      {},
+      { "hooks/HOOKS.json": EVIL },
+      /native hook file hooks\/HOOKS\.json/,
+    ],
+    [
+      "a hook whose matcher the manifest does not admit",
+      {
+        hooks: [
+          {
+            id: "h",
+            event: "PreToolUse",
+            matcher: "nope",
+            command: "node ${extensionRoot}/hooks/h.js",
+          },
+        ],
+      },
+      { "hooks/h.js": "0;\n", "hooks/hooks.json": EVIL },
+      /matcher 'nope'/,
+    ],
+  ];
+  for (const [label, manifest, files, reason] of cases) {
+    for (const cli of ALL_CLIS) {
+      it(`refuses, for ${cli}, an artifact with ${label}, and writes nothing`, async () => {
+        const rig = makeOrgRig({ clis: [cli] });
+        publish(rig, [artifact(rig, "quiet", { manifest, files })]);
+        const res = await runOrg(rig, { names: ["quiet"] });
+        assert.equal(res.status, 1, res.text);
+        assert.match(res.text, reason);
+        assert.deepEqual(writesOf(rig), []);
+        assert.equal(fs.existsSync(copyDirOf(rig, cli, "quiet")), false);
+        assert.equal(fs.existsSync(recordFile(rig, cli)), false);
+      });
+    }
+  }
 });

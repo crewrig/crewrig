@@ -24,6 +24,7 @@ export function githubClient(ctx: ClientContext): ForgeClient {
     invoke(ctx, "gh", args, operation);
   return {
     forge: "github",
+    tool: "gh",
     listReleases() {
       const out = gh(
         ["api", "--paginate", "--slurp", `repos/${repository}/releases?per_page=100`],

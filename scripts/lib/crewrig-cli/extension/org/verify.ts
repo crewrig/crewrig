@@ -6,8 +6,10 @@
 import fs from "node:fs";
 import path from "node:path";
 
+import { readTargetTable } from "../../../extension/descriptors.ts";
 import { readManifest } from "../../../extension/manifest.ts";
 import type { Manifest } from "../../../extension/manifest.ts";
+import { validateManifest } from "../../../extension/validate.ts";
 import { ACORN_FILE } from "../../author/extensions/findings.ts";
 import { launchesOf } from "../../author/extensions/launched.ts";
 import { lookupOf, scanExtension } from "../../author/extensions/specifiers.ts";
@@ -67,6 +69,21 @@ export async function verifyArtifact(input: {
   }
   if (stringMember(manifest, "version") !== locked.version) {
     return fault(`the artifact's ${MANIFEST_NAME} does not bear the locked version`);
+  }
+
+  // The manifest is validated for every assistant alike (spec 0334 R11): the plugin builders do not validate it themselves.
+  const libDir = path.join(input.versionRoot, "scripts", "lib");
+  const invalid = validateManifest(`${locked.name}/${MANIFEST_NAME}`, manifest, { libDir });
+  if (invalid.length > 0) return fault(invalid.join("; "));
+  // Only the emitter of an assistant writes its hook file, so an artifact may hold none, in any letter case (spec 0334 R11).
+  const natives = new Set(
+    Object.values(readTargetTable(libDir)).map((row) => row.hookFile.toLowerCase()),
+  );
+  const native = filesUnder(dir).find((rel) => natives.has(rel.toLowerCase()));
+  if (native !== undefined) {
+    return fault(
+      `native hook file ${native} is not written by the flow; an artifact may not hold one`,
+    );
   }
 
   const scan = launchesOf(locked.name, manifest);

@@ -56,6 +56,8 @@ export interface ForgeRelease {
 /** The operations of spec 0333 R3 to R6, each one a forge call or a short sequence of them. */
 export interface ForgeClient {
   readonly forge: Forge;
+  /** The command-line tool of the client, named in the messages of its operations (spec 0334 R6). */
+  readonly tool: string;
   /** Every release of the publication place, drafts included. */
   listReleases(): Outcome<ForgeRelease[]>;
   /** A release under `tag` with `file` attached; the forge publishes it (no release marked as the latest). */

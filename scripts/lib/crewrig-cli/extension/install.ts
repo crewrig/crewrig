@@ -47,8 +47,10 @@ export async function installFlow(
   const all = request.names.includes("all");
   const outside = request.names.filter((name) => name !== "all" && !coreNames.has(name));
 
+  // A core or library name is read against the lock too, for the clash of R4; a run that names only those succeeds whatever the files say (R5).
+  const coreNamed = request.names.some((name) => coreNames.has(name));
   let org: OrgPart | undefined;
-  if (all || outside.length > 0) {
+  if (all || outside.length > 0 || coreNamed) {
     const reading = readOrg(run.orgDir, "extension install");
     if (!reading.configured) {
       if (outside.length > 0) {
@@ -57,17 +59,21 @@ export async function installFlow(
         );
         return 1;
       }
-    } else {
-      if (reading.faults.length > 0 || reading.source === undefined) {
+    } else if (reading.faults.length > 0 || reading.source === undefined) {
+      if (all || outside.length > 0) {
         for (const line of reading.faults) run.io.err(`Error: ${line}`);
         return 1;
       }
+    } else {
       const resolved = resolveLocked(reading.source, request.names, coreNames, trees, all);
       if (!resolved.ok) {
         run.io.err(`Error: ${resolved.message}`);
         return 1;
       }
-      org = { source: reading.source, selected: resolved.selected };
+      // Core or library names that the lock does not hold keep the core path, as before the clash check (R4).
+      if (all || outside.length > 0 || resolved.selected.length > 0) {
+        org = { source: reading.source, selected: resolved.selected };
+      }
     }
   }
 

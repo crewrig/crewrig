@@ -25,6 +25,23 @@ import {
 
 const orgState = (home: string): string => path.join(home, ".crewrig", "org-extensions");
 
+describe("the folders of the flow are private (R7)", () => {
+  it(
+    "creates the organization folder and its cache 0700",
+    { skip: process.platform === "win32" },
+    async () => {
+      const rig = makeOrgRig({ clis: ["claude"] });
+      const audit = artifact(rig, "audit");
+      publish(rig, [audit], false);
+      ghServing(rig, [audit]);
+      assert.equal((await runOrg(rig, { names: ["audit"] })).status, 0);
+      for (const dir of [orgState(rig.home), path.join(orgState(rig.home), "cache")]) {
+        assert.equal(fs.statSync(dir).mode & 0o777, 0o700, dir);
+      }
+    },
+  );
+});
+
 describe("download, verify, cache (R6, R7)", () => {
   it("downloads through the forge tool, caches by digest, then installs offline with no tool", async () => {
     const rig = makeOrgRig({ clis: ["claude"] });
@@ -77,21 +94,14 @@ describe("download, verify, cache (R6, R7)", () => {
     assert.equal(res.text.includes("ghp_secretvalue123"), false);
   });
 
-  // DEFECT (spec 0334 R6): fetch.ts names no tool for a missing release or a missing asset.
-  it(
-    "names the tool, the extension and the operation for a missing release",
-    {
-      todo: "defect: the message of a missing release or asset names no tool",
-    },
-    async () => {
-      const rig = makeOrgRig({ clis: ["claude"] });
-      publish(rig, [artifact(rig, "audit")], false);
-      ghServing(rig, []);
-      const res = await runOrg(rig, { names: ["audit"] });
-      assert.equal(res.status, 1);
-      assert.match(res.text, /audit.*\bgh\b|\bgh\b.*audit/);
-    },
-  );
+  it("names the tool, the extension and the operation for a missing release", async () => {
+    const rig = makeOrgRig({ clis: ["claude"] });
+    publish(rig, [artifact(rig, "audit")], false);
+    ghServing(rig, []);
+    const res = await runOrg(rig, { names: ["audit"] });
+    assert.equal(res.status, 1);
+    assert.match(res.text, /audit.*\bgh\b|\bgh\b.*audit/);
+  });
 
   const mismatches: [string, Record<string, unknown>][] = [
     ["another name", { name: "other" }],
