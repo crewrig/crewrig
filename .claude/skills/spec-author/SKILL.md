@@ -12,7 +12,7 @@ user-invocable: true
 metadata:
   provenance:
     package: "crewrig"
-    version: "2.0.2"
+    version: "2.0.3"
     canonical: "https://github.com/crewrig/crewrig"
     feedback: "https://github.com/crewrig/crewrig"
 ---
@@ -108,8 +108,8 @@ delta-spec is retired (ADR-0029; `docs/spec-format.md` → *Amending a spec*).
    changes a shared contract (ADR-0024 criteria).
 4. **Fold first.** If the spec still has legacy `*.delta-NN.md` files, fold them
    into the base (`docs/spec-format.md` → *Fold-on-touch*), applying the fold
-   status rule first. If the evidence fails or the content was abandoned, stop
-   and escalate to the user; never amend over an unfolded delta.
+   status rule first. If that rule escalates the case, stop and tell the user;
+   never amend over an unfolded delta.
 5. **Edit.** Change the requirements, scenarios and out-of-scope items directly.
    Never reuse or renumber a requirement id: a removed requirement becomes a
    tombstone line in its numbering style, and a new one takes the next free
