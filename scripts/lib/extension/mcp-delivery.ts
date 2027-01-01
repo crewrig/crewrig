@@ -14,7 +14,7 @@ export function mcpDelivery(target: Target, table: TargetTable): boolean {
 }
 
 /** `walk(if type == "string" then gsub(token; $root) else . end)`: values only, keys untouched. */
-function rewriteRoot(value: JsonValue, root: string): JsonValue {
+export function rewriteRoot(value: JsonValue, root: string): JsonValue {
   if (typeof value === "string") return value.split(NEUTRAL_ROOT_TOKEN).join(root);
   if (Array.isArray(value)) return value.map((v) => rewriteRoot(v, root));
   if (value instanceof Map) {

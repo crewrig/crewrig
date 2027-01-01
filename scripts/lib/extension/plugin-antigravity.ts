@@ -18,6 +18,7 @@ import {
   startPlugin,
 } from "./plugin-common.ts";
 import type { PluginPlan } from "./plugin-common.ts";
+import { deliverLaunched } from "./launched-delivery.ts";
 import { obj, writeJsonText } from "./json-write.ts";
 import { stampFile, writeSidecar } from "./provenance-stamp.ts";
 import { subjectLocation, subjectPresent } from "./manifest.ts";
@@ -69,6 +70,7 @@ export function buildAntigravityPlugin(
   copyAgents(plan);
   copyHooks(plan);
 
+  if (!deliverLaunched(plan)) return 1;
   writeSidecar(outDir, plan.fields);
   ctx.io.out("");
   ctx.io.out(`Plugin built: ${outDir}`);

@@ -19,6 +19,7 @@ import {
 } from "./plugin-common.ts";
 import type { PluginPlan } from "./plugin-common.ts";
 import { obj, writeJsonText } from "./json-write.ts";
+import { deliverLaunched } from "./launched-delivery.ts";
 import { stampFile, writeSidecar } from "./provenance-stamp.ts";
 import { subjectLocation, subjectPresent } from "./manifest.ts";
 import type { ExtCtx } from "./types.ts";
@@ -77,6 +78,7 @@ export function buildCopilotPlugin(
   if (!copyAgents(plan)) return 1;
   copyHooks(plan);
 
+  if (!deliverLaunched(plan)) return 1;
   writeSidecar(outDir, plan.fields);
   ctx.io.out("");
   ctx.io.out(`Plugin built: ${outDir}`);
