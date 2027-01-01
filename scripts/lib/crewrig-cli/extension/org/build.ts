@@ -79,6 +79,9 @@ function declares(manifest: Map<string, JsonValue>, ...at: string[]): boolean {
   return true;
 }
 
+/** The progress lines of a builder: the install prints its own, so only the builder's warnings (on standard error) remain. */
+const quiet = (): void => undefined;
+
 /** The lines for the launched commands that `cli` cannot receive (spec 0334 R2): a language server outside Claude Code, an MCP server with no delivery. */
 function notesOf(cli: ExtensionCli, verified: Verified, table: TargetTable): string[] {
   const notes: string[] = [];
@@ -132,7 +135,7 @@ export async function buildFor(input: BuildInput): Promise<Outcome<Built>> {
     const code = await buildMain({
       ...base,
       argv: ["--target", "gemini", verified.dir],
-      io: { out: io.err, err: io.err, errRaw: io.errRaw },
+      io: { out: quiet, err: io.err, errRaw: io.errRaw },
       buildRoot: root,
     });
     if (code !== 0) return fault("refused");
@@ -151,7 +154,7 @@ export async function buildFor(input: BuildInput): Promise<Outcome<Built>> {
   // The plugin builders print their lines on standard error, as build-extension does (plugin-delegate.ts).
   const out = path.join(root, verified.name);
   const build = await pluginBuilder(cli);
-  const code = await build({ ...ctx, io: { ...io, out: io.err } }, verified.dir, out);
+  const code = await build({ ...ctx, io: { ...io, out: quiet } }, verified.dir, out);
   if (code !== 0) return fault("refused");
   const target = cli as Target;
   emitHooks(ctx, target, verified.manifest, out, createGapChannel());
