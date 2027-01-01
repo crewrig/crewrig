@@ -196,6 +196,11 @@ node crewrig extension install <name> --allow-hooks
   place `gt` (2.3.0 or later) or `tea`, whichever is logged in for the declared host. It is
   checked against the lock's SHA-256 before anything is extracted, and kept in
   `~/.crewrig/org-extensions/cache/`; a cached artifact installs with no forge tool and no network.
+- A token variable (`GH_TOKEN`, `GITLAB_TOKEN`, `GITEA_TOKEN` and their enterprise forms) reaches the
+  tool only for a host that your environment names: `GH_HOST`, `GITLAB_HOST` or `GITEA_INSTANCE_URL`,
+  the CI's own server variables, or a login of the tool for that host. `github.com` and `gitlab.com` need
+  no variable. The declared host never designates one: a token for any other host stops the run before
+  its first call, naming the variable to set. `author publish` follows the same rule.
 - Each extension is built for every assistant it supports before anything is written. A refusal
   of any build, or of any check, writes nothing.
 - A hook of the extension runs with your privileges on every matching tool call or session end, and

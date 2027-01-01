@@ -3,10 +3,8 @@
 // helpers that the callers and the tests use. The clients sit beside it: forge-common.ts (the shared helpers), forge-github.ts,
 // forge-gitlab.ts, and the two Gitea tools forge-gitea-tea.ts and forge-gitea-gt.ts, chosen by forge-gitea.ts.
 
-import { type ClientContext, type ForgeClient, toolEnvironment } from "./forge-common.ts";
-import { giteaClient } from "./forge-gitea.ts";
-import { githubClient } from "./forge-github.ts";
-import { gitlabClient } from "./forge-gitlab.ts";
+import type { ClientContext, ForgeClient } from "./forge-common.ts";
+import { gatedClient } from "./forge-token.ts";
 
 export type {
   ClientContext,
@@ -28,11 +26,12 @@ export {
   toolEnvironment,
 } from "./forge-common.ts";
 
-/** The client of the publication place's forge. */
+/**
+ * The client of the publication place's forge. Every call runs with the environment of its target (the host, the C locale and the quiet
+ * switches), and a token reaches the tool only for a host the user designates (spec 0333 R4, forge-token.ts).
+ */
 export function forgeClient(request: ClientContext): ForgeClient {
-  // Every call of the client runs with the environment of its target: the host, the token, the C locale and the quiet switches.
-  const ctx: ClientContext = { ...request, env: toolEnvironment(request.target, request.env) };
-  if (ctx.target.forge === "github") return githubClient(ctx);
-  if (ctx.target.forge === "gitlab") return gitlabClient(ctx);
-  return giteaClient(ctx);
+  return gatedClient(request);
 }
+
+export { tokenGrant } from "./forge-token.ts";

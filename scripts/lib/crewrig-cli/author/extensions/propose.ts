@@ -20,12 +20,13 @@ import { LOCK_FILE } from "./model.ts";
 import {
   forgeClient,
   redact,
-  tokenFor,
+  spawnTool,
   type Forge,
   type ForgeTarget,
   type Outcome,
   type ToolRunner,
 } from "./forge-tools.ts";
+import { tokenGrant } from "./forge-token.ts";
 
 /** The dedicated branch of the lock request (spec 0333 R6). */
 export const PROPOSAL_BRANCH = "crewrig/extension-lock";
@@ -130,24 +131,30 @@ export function originLocation(orgDir: string): RemoteLocation | undefined {
 
 /**
  * The HTTP header that authenticates git to the forge of `origin`, as environment: nothing when the forge is undetermined, the remote is
- * not http or https, or no token variable of that forge is set (git then uses its own credentials).
+ * not http or https, or no token variable of that forge is set (git then uses its own credentials). A token for a host that the user does
+ * not designate is refused, naming the variable to set, before git runs (spec 0333 R4, spec 0334 R14).
  */
 export function authEnvironment(
   location: RemoteLocation | undefined,
   forge: Forge | undefined,
   env: NodeJS.ProcessEnv,
-): Record<string, string> {
-  if (location === undefined || forge === undefined) return {};
-  if (location.scheme !== "http" && location.scheme !== "https") return {};
-  // The token of git's push is the one the forge's tool reads for this host, so self-managed hosts get theirs (i1-F3).
-  const token = tokenFor(forge, location.host, env);
-  if (token === undefined) return {};
+  run: ToolRunner = spawnTool,
+): Outcome<Record<string, string>> {
+  if (location === undefined || forge === undefined) return { ok: true, value: {} };
+  if (location.scheme !== "http" && location.scheme !== "https") return { ok: true, value: {} };
+  // The token of git's push is the one the forge's tool reads for this host, granted only for a host the user designates (i1-F3).
+  const grant = tokenGrant({ forge, host: hostWithPort(location), repository: "" }, env, run);
+  if (!grant.ok) return grant;
+  if (grant.value === undefined) return { ok: true, value: {} };
   const user = forge === "github" ? "x-access-token" : "oauth2";
-  const basic = Buffer.from(`${user}:${token}`).toString("base64");
+  const basic = Buffer.from(`${user}:${grant.value}`).toString("base64");
   return {
-    GIT_CONFIG_COUNT: "1",
-    GIT_CONFIG_KEY_0: `http.${location.scheme}://${hostWithPort(location)}/.extraheader`,
-    GIT_CONFIG_VALUE_0: `Authorization: Basic ${basic}`,
+    ok: true,
+    value: {
+      GIT_CONFIG_COUNT: "1",
+      GIT_CONFIG_KEY_0: `http.${location.scheme}://${hostWithPort(location)}/.extraheader`,
+      GIT_CONFIG_VALUE_0: `Authorization: Basic ${basic}`,
+    },
   };
 }
 

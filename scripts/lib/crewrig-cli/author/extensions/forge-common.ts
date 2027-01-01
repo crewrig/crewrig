@@ -106,20 +106,84 @@ export function isGithubCloud(host: string): boolean {
  * GITLAB_TOKEN or OAUTH_TOKEN, and GITLAB_ACCESS_TOKEN and OAUTH_TOKEN in the order glab 1.141.0 applies them (probed); tea and gt read
  * GITEA_TOKEN. git's push reads the same one.
  */
-export function tokenFor(forge: Forge, host: string, env: NodeJS.ProcessEnv): string | undefined {
-  const names =
-    forge === "github"
-      ? isGithubCloud(host)
-        ? ["GH_TOKEN", "GITHUB_TOKEN"]
-        : ["GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"]
-      : forge === "gitlab"
-        ? ["GITLAB_TOKEN", "GITLAB_ACCESS_TOKEN", "OAUTH_TOKEN"]
-        : ["GITEA_TOKEN"];
-  for (const name of names) {
-    const value = env[name];
-    if (value !== undefined && value !== "") return value;
+/** The token variables that the tool of `forge` reads for `host`, in the order it applies them (spec 0333 R4). */
+export function tokenNamesFor(forge: Forge, host: string): readonly string[] {
+  if (forge === "github") {
+    return isGithubCloud(host)
+      ? ["GH_TOKEN", "GITHUB_TOKEN"]
+      : ["GH_ENTERPRISE_TOKEN", "GITHUB_ENTERPRISE_TOKEN"];
   }
-  return undefined;
+  return forge === "gitlab"
+    ? ["GITLAB_TOKEN", "GITLAB_ACCESS_TOKEN", "OAUTH_TOKEN"]
+    : ["GITEA_TOKEN"];
+}
+
+/** Every token variable of `forge`, whatever its host: the ones a tool must not receive unless the token is granted. */
+export function everyTokenName(forge: Forge): readonly string[] {
+  return [...tokenNamesFor(forge, "github.com"), ...tokenNamesFor(forge, "ghe.invalid")].filter(
+    (name, index, all) => all.indexOf(name) === index,
+  );
+}
+
+/** The first token variable of `forge` that `host` reads and `env` holds, or undefined. */
+export function tokenNameFor(
+  forge: Forge,
+  host: string,
+  env: NodeJS.ProcessEnv,
+): string | undefined {
+  return tokenNamesFor(forge, host).find((name) => (env[name] ?? "") !== "");
+}
+
+export function tokenFor(forge: Forge, host: string, env: NodeJS.ProcessEnv): string | undefined {
+  const name = tokenNameFor(forge, host, env);
+  return name === undefined ? undefined : env[name];
+}
+
+/** The variable that names the host of a forge's tool; a refused token names it (spec 0333 R4, amended by spec 0334 R14). */
+export const HOST_VARIABLE: Readonly<Record<Forge, string>> = {
+  github: "GH_HOST",
+  gitlab: "GITLAB_HOST",
+  gitea: "GITEA_INSTANCE_URL",
+};
+
+/** The variables that designate a host for a forge's tools: the user's own environment and the CI's own server (spec 0333 R4). */
+const DESIGNATING: Readonly<Record<Forge, readonly string[]>> = {
+  github: ["GH_HOST", "GITHUB_SERVER_URL"],
+  gitlab: ["GITLAB_HOST", "CI_SERVER_HOST", "CI_SERVER_URL"],
+  gitea: ["GITEA_INSTANCE_URL"],
+};
+
+/** The cloud host that is recognised without a designation, for its own token variables only (spec 0333 R4). */
+const DEFAULT_HOST: Readonly<Partial<Record<Forge, string>>> = {
+  github: "github.com",
+  gitlab: "gitlab.com",
+};
+
+/** The `host[:port]` that a variable names, from a host or a URL; empty when it names none. */
+function hostNamed(value: string): string {
+  const text = value.trim();
+  if (text === "") return "";
+  const location = remoteLocation(text.includes("://") ? text : `https://${text}`);
+  if (location === undefined) return "";
+  const port = location.port === undefined ? "" : `:${location.port}`;
+  return `${location.host}${port}`.toLowerCase();
+}
+
+/**
+ * Whether the user's own environment or the CI's server designates `host` for the tools of `forge` (spec 0333 R4). The declarations never
+ * do: they name the publication place, not the host a token may reach.
+ */
+export function designatedHost(forge: Forge, host: string, env: NodeJS.ProcessEnv): boolean {
+  const wanted = host.toLowerCase();
+  if (DEFAULT_HOST[forge] === wanted) return true;
+  return DESIGNATING[forge].some((name) => hostNamed(env[name] ?? "") === wanted);
+}
+
+/** Every token variable of `forge` removed from `env`: the environment of a login check, which must not carry a token. */
+export function withoutTokens(forge: Forge, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const out: NodeJS.ProcessEnv = { ...env };
+  for (const name of everyTokenName(forge)) delete out[name];
+  return out;
 }
 
 /** The variables that keep a tool from checking for an update, or from sending telemetry, during a run (spec 0333 R4). */
@@ -132,11 +196,14 @@ const QUIET: Readonly<Record<Forge, Readonly<Record<string, string>>>> = {
 /**
  * The environment of one call of a tool at `target` (spec 0333 R4, plan review of i1-F1 to i1-F3). The locale is C, since a tool or git
  * in another language changes what it says and does. The host is named by the variable the tool reads (GH_HOST, GITLAB_HOST), never by a
- * flag, so a port reaches the tool, and the token of the host by the variable it reads for that host.
+ * flag, so a port reaches the tool. `token` is the token granted for this host (tokenGrant): without one, no token variable reaches the tool.
  */
-export function toolEnvironment(target: ForgeTarget, env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+export function toolEnvironment(
+  target: ForgeTarget,
+  env: NodeJS.ProcessEnv,
+  token: string | undefined,
+): NodeJS.ProcessEnv {
   const out: NodeJS.ProcessEnv = { ...env, LC_ALL: "C", ...QUIET[target.forge] };
-  const token = tokenFor(target.forge, target.host, env);
   if (target.forge === "github") {
     out.GH_HOST = target.host;
     // A token goes to the host it is for: the cloud ones never reach an enterprise host, and the enterprise ones never a cloud host.
@@ -147,9 +214,11 @@ export function toolEnvironment(target: ForgeTarget, env: NodeJS.ProcessEnv): No
       delete out[name];
     }
     if (!cloud && token !== undefined) out.GH_ENTERPRISE_TOKEN = token;
+    if (token === undefined) for (const name of everyTokenName("github")) delete out[name];
   } else if (target.forge === "gitlab") {
     out.GITLAB_HOST = target.host;
     if (token !== undefined) out.GITLAB_TOKEN = token;
+    else for (const name of everyTokenName("gitlab")) delete out[name];
   }
   return out;
 }

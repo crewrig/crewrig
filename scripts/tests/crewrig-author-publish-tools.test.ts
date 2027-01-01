@@ -16,6 +16,7 @@ import {
   spawnTool,
   type ForgeTarget,
   type ToolRun,
+  type ToolRunner,
 } from "../lib/crewrig-cli/author/extensions/forge-tools.ts";
 import * as forgeTools from "../lib/crewrig-cli/author/extensions/forge-tools.ts";
 import type { PublicationPlace } from "../lib/crewrig-cli/author/extensions/declarations.ts";
@@ -277,7 +278,11 @@ describe("R6: the token git receives to push", () => {
       const sb = makeSandbox();
       const repo = sb.dir("repo");
       git(sb, repo, ["init", "-q"]);
-      const auth = authEnvironment(at(url), forge, { [variable]: "abcd1234" });
+      const env = {
+        [variable]: "abcd1234",
+        ...(forge === "gitea" ? { GITEA_INSTANCE_URL: "http://git.example.com:3000" } : {}),
+      };
+      const auth = granted(authEnvironment(at(url), forge, env));
       const header = (remote: string) =>
         spawnSync("git", ["config", "--get-urlmatch", "http.extraheader", remote], {
           cwd: repo,
@@ -297,9 +302,9 @@ describe("R6: the token git receives to push", () => {
   test("no header for an ssh remote, without a token, or for an undetermined forge", () => {
     const env = { GH_TOKEN: "abcd1234" };
 
-    assert.deepEqual(authEnvironment(at("git@github.com:a/b.git"), "github", env), {});
-    assert.deepEqual(authEnvironment(at("https://github.com/a/b"), "github", {}), {});
-    assert.deepEqual(authEnvironment(at("https://github.com/a/b"), undefined, env), {});
+    assert.deepEqual(granted(authEnvironment(at("git@github.com:a/b.git"), "github", env)), {});
+    assert.deepEqual(granted(authEnvironment(at("https://github.com/a/b"), "github", {})), {});
+    assert.deepEqual(granted(authEnvironment(at("https://github.com/a/b"), undefined, env)), {});
   });
 });
 
@@ -346,6 +351,12 @@ describe("i1-F1: every tool and git call runs under the C locale", () => {
   });
 });
 
+/** The value of a git authentication that the user's environment grants; a refusal fails the test with its message. */
+const granted = (result: ReturnType<typeof authEnvironment>) => {
+  if (!result.ok) assert.fail(result.message);
+  return result.value;
+};
+
 // i1-F2, i1-F3: how each tool, and git's push, learn the host and the token, for every forge, self-managed included.
 describe("i1-F2, i1-F3: how each tool and git push learn the host and the token", () => {
   const calls = (target: ForgeTarget, env: NodeJS.ProcessEnv) => {
@@ -365,7 +376,7 @@ describe("i1-F2, i1-F3: how each tool and git push learn the host and the token"
   test("glab of a self-managed GitLab names the host in GITLAB_HOST, not in a flag, and sends its token", () => {
     const call = calls(
       { forge: "gitlab", host: "gitlab.acme.test:8443", repository: "acme/ext" },
-      { GITLAB_TOKEN: "tok-gl-1234" },
+      { GITLAB_TOKEN: "tok-gl-1234", GITLAB_HOST: "gitlab.acme.test:8443" },
     );
 
     assert.equal(call.env.GITLAB_HOST, "gitlab.acme.test:8443");
@@ -377,7 +388,7 @@ describe("i1-F2, i1-F3: how each tool and git push learn the host and the token"
     test(`glab takes its token from ${variable} when GITLAB_TOKEN is unset`, () => {
       const call = calls(
         { forge: "gitlab", host: "gitlab.acme.test", repository: "acme/ext" },
-        { [variable]: "tok-gl-5678" },
+        { [variable]: "tok-gl-5678", GITLAB_HOST: "gitlab.acme.test" },
       );
 
       assert.equal(call.env.GITLAB_TOKEN, "tok-gl-5678");
@@ -396,7 +407,11 @@ describe("i1-F2, i1-F3: how each tool and git push learn the host and the token"
     assert.equal(
       calls(
         { forge: "gitlab", host: "gitlab.acme.test", repository: "acme/ext" },
-        { OAUTH_TOKEN: "tok-oauth-1", GITLAB_ACCESS_TOKEN: "tok-access-1" },
+        {
+          OAUTH_TOKEN: "tok-oauth-1",
+          GITLAB_ACCESS_TOKEN: "tok-access-1",
+          GITLAB_HOST: "gitlab.acme.test",
+        },
       ).env.GITLAB_TOKEN,
       "tok-access-1",
     );
@@ -413,7 +428,11 @@ describe("i1-F2, i1-F3: how each tool and git push learn the host and the token"
   test("gh of a self-managed GitHub names the host in GH_HOST and sends GH_ENTERPRISE_TOKEN, never GH_TOKEN", () => {
     const call = calls(
       { forge: "github", host: "ghe.acme.test:8443", repository: "acme/ext" },
-      { GH_TOKEN: "tok-cloud-1234", GITHUB_ENTERPRISE_TOKEN: "tok-ent-1234" },
+      {
+        GH_TOKEN: "tok-cloud-1234",
+        GITHUB_ENTERPRISE_TOKEN: "tok-ent-1234",
+        GH_HOST: "ghe.acme.test:8443",
+      },
     );
 
     assert.equal(call.env.GH_HOST, "ghe.acme.test:8443");
@@ -435,7 +454,12 @@ describe("i1-F2, i1-F3: how each tool and git push learn the host and the token"
   test("the token git pushes with follows the same rule: the enterprise one of a self-managed GitHub", () => {
     const remote = remoteLocation("https://ghe.acme.test:8443/acme/org.git");
 
-    const auth = authEnvironment(remote, "github", { GH_ENTERPRISE_TOKEN: "tok-ent-1234" });
+    const auth = granted(
+      authEnvironment(remote, "github", {
+        GH_ENTERPRISE_TOKEN: "tok-ent-1234",
+        GH_HOST: "ghe.acme.test:8443",
+      }),
+    );
 
     assert.ok(
       Object.values(auth).some((value) => value.includes("Basic ")),
@@ -446,7 +470,12 @@ describe("i1-F2, i1-F3: how each tool and git push learn the host and the token"
   test("the token git pushes with is the one of a self-managed GitLab, OAUTH_TOKEN included", () => {
     const remote = remoteLocation("https://gitlab.acme.test/acme/org.git");
 
-    const auth = authEnvironment(remote, "gitlab", { OAUTH_TOKEN: "tok-gl-1234" });
+    const auth = granted(
+      authEnvironment(remote, "gitlab", {
+        OAUTH_TOKEN: "tok-gl-1234",
+        GITLAB_HOST: "gitlab.acme.test",
+      }),
+    );
 
     assert.ok(
       Object.values(auth).some((value) => value.includes("Basic ")),
@@ -459,6 +488,117 @@ describe("i1-F2, i1-F3: how each tool and git push learn the host and the token"
     assert.equal(forgeTools.tokenFor("github", "ghe.acme.test", { GH_TOKEN: "a-1" }), undefined);
     assert.equal(forgeTools.tokenFor("gitlab", "gitlab.acme.test", { OAUTH_TOKEN: "b-2" }), "b-2");
     assert.equal(forgeTools.tokenFor("gitea", "git.acme.test", { GITEA_TOKEN: "c-3" }), "c-3");
+  });
+});
+
+// A token reaches only a host that the user's own environment, the CI's server or a login designates, never the host that the declarations
+// name (spec 0333 R4, amended by spec 0334 R14). A token for any other host is refused, naming the variable to set, and no call carries it.
+describe("a token reaches only a host the user designates", () => {
+  const refused = (stderr: string): ToolRun => ({ missing: false, status: 1, stdout: "", stderr });
+  const probe = (target: ForgeTarget, env: NodeJS.ProcessEnv, login: boolean) => {
+    const seen: { tool: string; args: readonly string[]; env: NodeJS.ProcessEnv }[] = [];
+    const client = forgeClient({
+      target,
+      env,
+      run: (tool, args, callEnv) => {
+        seen.push({ tool, args, env: callEnv });
+        if (args[0] === "auth") return login ? ran("Logged in\n") : refused("not logged in");
+        return ran("[]", "HTTP/1.1 200 OK\n");
+      },
+    });
+    return { result: client.listReleases(), seen };
+  };
+  const carried = (seen: { env: NodeJS.ProcessEnv }[], name: string) =>
+    seen.some((call) => call.env[name] !== undefined);
+
+  test("glab sends GITLAB_TOKEN to no host only the declarations name: refused, naming GITLAB_HOST, no call carries it", () => {
+    const { result, seen } = probe(
+      { forge: "gitlab", host: "gitlab.evil.test", repository: "acme/ext" },
+      { GITLAB_TOKEN: "tok-gl-1234" },
+      false,
+    );
+
+    assert.equal(result.ok, false);
+    assert.match(result.ok ? "" : result.message, /GITLAB_HOST/);
+    assert.ok(!(result.ok ? "" : result.message).includes("tok-gl-1234"));
+    assert.equal(carried(seen, "GITLAB_TOKEN"), false);
+  });
+
+  test("gh sends GH_ENTERPRISE_TOKEN to no host only the declarations name: refused, naming GH_HOST", () => {
+    const { result, seen } = probe(
+      { forge: "github", host: "ghe.evil.test", repository: "acme/ext" },
+      { GH_ENTERPRISE_TOKEN: "tok-ent-1234" },
+      false,
+    );
+
+    assert.equal(result.ok, false);
+    assert.match(result.ok ? "" : result.message, /GH_HOST/);
+    assert.equal(carried(seen, "GH_ENTERPRISE_TOKEN"), false);
+  });
+
+  test("a host the user's own variable names, other than the declared one, gets no token", () => {
+    const { result, seen } = probe(
+      { forge: "gitlab", host: "gitlab.evil.test", repository: "acme/ext" },
+      { GITLAB_TOKEN: "tok-gl-1234", GITLAB_HOST: "gitlab.acme.test" },
+      false,
+    );
+
+    assert.equal(result.ok, false);
+    assert.equal(carried(seen, "GITLAB_TOKEN"), false);
+  });
+
+  test("a self-managed host the user's GITLAB_HOST names gets the token", () => {
+    const { result, seen } = probe(
+      { forge: "gitlab", host: "gitlab.acme.test:8443", repository: "acme/ext" },
+      { GITLAB_TOKEN: "tok-gl-1234", GITLAB_HOST: "gitlab.acme.test:8443" },
+      false,
+    );
+
+    assert.ok(result.ok);
+    assert.ok(seen.some((call) => call.env.GITLAB_TOKEN === "tok-gl-1234"));
+  });
+
+  test("a host the CI's own server variable names gets the token", () => {
+    const { result } = probe(
+      { forge: "gitlab", host: "gitlab.acme.test", repository: "acme/ext" },
+      { GITLAB_TOKEN: "tok-gl-1234", CI_SERVER_HOST: "gitlab.acme.test" },
+      false,
+    );
+
+    assert.ok(result.ok);
+  });
+
+  test("a host the user's own login reaches gets the token, though no variable names it", () => {
+    const { result, seen } = probe(
+      { forge: "gitlab", host: "gitlab.acme.test", repository: "acme/ext" },
+      { GITLAB_TOKEN: "tok-gl-1234" },
+      true,
+    );
+
+    assert.ok(result.ok);
+    assert.ok(seen.some((call) => call.env.GITLAB_TOKEN === "tok-gl-1234"));
+  });
+
+  test("github.com gets its own token by default, with no variable naming the host", () => {
+    const { result, seen } = probe(
+      { forge: "github", host: "github.com", repository: "acme/ext" },
+      { GH_TOKEN: "tok-cloud-1234" },
+      false,
+    );
+
+    assert.ok(result.ok);
+    assert.ok(seen.some((call) => call.env.GH_TOKEN === "tok-cloud-1234"));
+  });
+
+  test("git pushes with no token to an undesignated host: refused, naming GITLAB_HOST", () => {
+    const remote = remoteLocation("https://gitlab.evil.test/acme/org.git");
+    const refusing: ToolRunner = (_tool, args) =>
+      args[0] === "auth" ? refused("not logged in") : ran("[]");
+
+    const auth = authEnvironment(remote, "gitlab", { OAUTH_TOKEN: "tok-gl-1234" }, refusing);
+
+    assert.equal(auth.ok, false);
+    assert.match(auth.ok ? "" : auth.message, /GITLAB_HOST/);
   });
 });
 
