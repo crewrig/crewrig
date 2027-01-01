@@ -194,3 +194,53 @@ describe("the context source and claude.bin stay inside the extension (R7, R11)"
     )();
   });
 });
+
+// A command's description and provenance are inserted raw into a quoted front matter value or a TOML comment, and its body into a TOML
+// multi-line string: a quote, a line break or three double quotes would add a key to the generated file (spec 0334 R11). Refused before any
+// build, for every assistant that the command reaches.
+describe("a command's description, provenance and body cannot add a key (R11)", () => {
+  const command = (front: string, body = "body\n") => `---\n${front}\n---\n${body}`;
+  const cases: [string, string, string, RegExp][] = [
+    [
+      "a quote in the description",
+      command(`name: review\ndescription: 'say "hi"'`),
+      "",
+      /description that is not plain text/,
+    ],
+    [
+      "a line break in the description",
+      command(`name: review\ndescription: "x\\nhooks: evil"`),
+      "",
+      /description that is not plain text/,
+    ],
+    [
+      "a line break in the provenance",
+      command(`name: review\ndescription: d\nmetadata:\n  provenance:\n    canonical: "a\\nb"`),
+      "",
+      /provenance that is not plain text/,
+    ],
+    [
+      "three double quotes in the body",
+      command(`name: review\ndescription: d`, 'text\n"""\n[hidden]\n'),
+      "",
+      /three double quotes/,
+    ],
+  ];
+  for (const [label, text, , reason] of cases) {
+    for (const cli of ASSISTANT_ORDER) {
+      it(`refuses, for ${cli}, ${label}, and writes nothing`, async () => {
+        const rig = makeOrgRig({ clis: [cli] });
+        await refusedOutside(
+          rig,
+          cli,
+          {
+            manifest: { commands: { convertToSkills: true } },
+            files: { "commands/a.md": text },
+          },
+          reason,
+          "hidden",
+        )();
+      });
+    }
+  }
+});
