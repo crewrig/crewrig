@@ -1459,6 +1459,9 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   release archive serves the Gemini CLI alone (Ruling A, spec 0183):** the Claude Code, GitHub Copilot CLI and
   Antigravity CLI extension and plugin outputs keep their builders (spec 0254) and their local render-and-install paths,
   and are neither packaged nor changed by this row. Evidence: `docs/runbooks/extension-release-install-probe.md`.
+  **Spec 0334 R1:** with a `delivery` on the entry, the render also refuses a launched file that is missing from the build
+  or is not a plain file (a directory, a link or a backslash path), in the extension or the build
+  (`scripts/lib/extension/gemini-render.ts`), as the three plugin builders do.
 - **Copilot CLI:** ✅ `scripts/build-copilot-plugin.ts` — mirrors `build-antigravity-extension.ts`; resolves
   extension name across tiers, reads `extension.json` (no `gemini-extension.json` fallback — retired, spec 0183 R14:
   an extension with no committed `extension.json` fails naming `scripts/migrate-extension.ts`), generates `plugin.json`

@@ -14,6 +14,7 @@ import type { GapChannel } from "./gap-record.ts";
 import { renderHookFile } from "./hooks-emit.ts";
 import { hookGaps } from "./hooks-resolve.ts";
 import { jqText, obj, writeJsonText } from "./json-write.ts";
+import { plainFile } from "./launched-delivery.ts";
 import { mcpNative } from "./mcp-delivery.ts";
 import {
   extensionFields,
@@ -135,16 +136,19 @@ function renderCommands(
 }
 
 /**
- * Spec 0334 R1: with a delivery, a launched file that the copy lost (the generated-class removal, or a skipped folder)
- * fails the build, naming it. Nothing is checked when the entry carries no delivery.
+ * Spec 0334 R1: with a delivery, a launched file must be a plain file (no link, directory or backslash path) both in the
+ * extension and in the build, so one the copy lost (the generated-class removal, a skipped folder) fails the build, and
+ * so does one a link leads out of. Nothing is checked when the entry carries no delivery.
  */
-function launchedFilesPresent(ctx: ExtCtx, buildDir: string): boolean {
+function launchedFilesPresent(ctx: ExtCtx, extDir: string, buildDir: string): boolean {
   const delivery = ctx.delivery;
   if (delivery === undefined) return true;
   let present = true;
   for (const rel of delivery.files) {
-    if (fs.existsSync(`${buildDir}/${rel}`)) continue;
-    ctx.io.err(`Error: launched file ${rel} is missing from the Gemini build in ${buildDir}`);
+    if (plainFile(extDir, rel) && plainFile(buildDir, rel)) continue;
+    ctx.io.err(
+      `Error: launched file ${rel} is missing from the Gemini build in ${buildDir}, or is not a plain file (a directory, a link or a backslash)`,
+    );
     present = false;
   }
   return present;
@@ -171,7 +175,7 @@ export function renderGemini(
   stampTree(fields, place("skills", "skills/"), place("agents", "agents/"));
 
   let rc = 0;
-  if (!launchedFilesPresent(ctx, buildDir)) rc = 1;
+  if (!launchedFilesPresent(ctx, extDir, buildDir)) rc = 1;
   const hasContext = contextSource(manifest) !== "";
   const contextFileName = hasContext
     ? ctx.table.gemini.contextOutput.split("{ext}").join(name).split("{name}").join("")

@@ -304,6 +304,35 @@ describe("a launched file that cannot be delivered fails the build, naming it", 
       assert.match(built.err, /launched file \.\.\/outside\.js/);
       assert.equal(fs.existsSync(path.join(built.outDir, "..", "outside.js")), false);
     });
+
+    // i1-F2: on Windows a backslash separates path parts, so `..\` in one part steps out of the extension.
+    test(
+      `${target}: a part holding a backslash is refused, even when a file of that name exists`,
+      {
+        skip:
+          process.platform === "win32" ? "a backslash is a name character only on POSIX" : false,
+      },
+      async () => {
+        const name = "server\\..\\outside.js";
+        const fx = fixture({ ...LSP_ONLY, [name]: "1;\n" });
+
+        const built = await buildPlugin(fx, target, delivering([name]));
+
+        assert.equal(built.status, 1);
+        assert.ok(built.err.includes(`launched file ${name} `), built.err);
+        assert.equal(fs.existsSync(path.join(built.outDir, name)), false);
+      },
+    );
+
+    test(`${target}: a backslash path that steps out of the extension is refused`, async () => {
+      const fx = fixture(LSP_ONLY);
+      fs.writeFileSync(path.join(fx.tree.root, "outside.js"), "1;\n");
+
+      const built = await buildPlugin(fx, target, delivering(["server\\..\\..\\outside.js"]));
+
+      assert.equal(built.status, 1);
+      assert.equal(fs.existsSync(path.join(built.outDir, "outside.js")), false);
+    });
   }
 
   // The file each builder generates at the root of its output, so a launched file of that name collides.
@@ -340,4 +369,60 @@ describe("a launched file that cannot be delivered fails the build, naming it", 
       assert.ok(built.err.includes(`launched file ${rel} is missing from the Gemini build`));
     });
   }
+
+  // i1-F1: the Gemini render must refuse what the three builders refuse: a link, a directory, a backslash path.
+  test("gemini: reached through a directory link", async () => {
+    const fx = fixture(LSP_ONLY);
+    linkDirectory(path.join(fx.extDir, "server"), path.join(fx.extDir, "linked"));
+
+    const built = await buildGemini(fx, delivering(["linked/lsp.js"]));
+
+    assert.equal(built.status, 1);
+    assert.match(built.err, /launched file linked\/lsp\.js .*link/);
+  });
+
+  test(
+    "gemini: a link to a file outside the extension",
+    {
+      skip: process.platform === "win32" ? "a file link needs a privilege on Windows" : false,
+    },
+    async () => {
+      const fx = fixture(LSP_ONLY);
+      fs.writeFileSync(path.join(fx.tree.root, "outside.js"), "1;\n");
+      fs.symlinkSync(
+        path.join(fx.tree.root, "outside.js"),
+        path.join(fx.extDir, "server", "linked.js"),
+      );
+
+      const built = await buildGemini(fx, delivering(["server/linked.js"]));
+
+      assert.equal(built.status, 1);
+      assert.match(built.err, /launched file server\/linked\.js .*link/);
+    },
+  );
+
+  test("gemini: a directory named as a launched file", async () => {
+    const fx = fixture(LSP_ONLY);
+
+    const built = await buildGemini(fx, delivering(["server"]));
+
+    assert.equal(built.status, 1);
+    assert.match(built.err, /launched file server .*directory/);
+  });
+
+  test(
+    "gemini: a part holding a backslash is refused",
+    {
+      skip: process.platform === "win32" ? "a backslash is a name character only on POSIX" : false,
+    },
+    async () => {
+      const name = "server\\..\\outside.js";
+      const fx = fixture({ ...LSP_ONLY, [name]: "1;\n" });
+
+      const built = await buildGemini(fx, delivering([name]));
+
+      assert.equal(built.status, 1);
+      assert.ok(built.err.includes(`launched file ${name} `), built.err);
+    },
+  );
 });

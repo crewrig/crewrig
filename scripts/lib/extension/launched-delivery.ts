@@ -17,12 +17,15 @@ function lstatOf(p: string): fs.Stats | undefined {
   }
 }
 
-/** A regular file under `root`, reached through no link and no `.` or `..` step: each step is read with `lstat`. */
-function plainFile(root: string, rel: string): boolean {
+/**
+ * A regular file under `root`, reached through no link, no `.` or `..` step and no backslash (a separator on
+ * Windows): each step is read with `lstat`. The refusal of a backslash is the same on every platform.
+ */
+export function plainFile(root: string, rel: string): boolean {
   const parts = rel.split("/");
   let current = root;
   for (const [index, part] of parts.entries()) {
-    if (part === "" || part === "." || part === "..") return false;
+    if (part === "" || part === "." || part === ".." || part.includes("\\")) return false;
     current = `${current}/${part}`;
     const stat = lstatOf(current);
     if (stat === undefined || stat.isSymbolicLink()) return false;
@@ -52,7 +55,7 @@ export function deliverLaunched(plan: PluginPlan): boolean {
     const to = `${plan.outDir}/${rel}`;
     if (!plainFile(plan.extDir, rel)) {
       io.err(
-        `Error: launched file ${rel} is missing from ${plan.extDir}, or is reached through a link`,
+        `Error: launched file ${rel} is missing from ${plan.extDir}, or is not a plain file (a directory, a link or a backslash)`,
       );
       return false;
     }
