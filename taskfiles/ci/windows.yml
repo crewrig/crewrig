@@ -164,7 +164,7 @@ tasks:
   windows-crewrig-extension:
     desc: Windows proof of the extension family suites (CI mirror of the windows-latest job)
     cmds:
-      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --test-concurrency=1 scripts/tests/crewrig-extension-trees.test.ts scripts/tests/crewrig-extension-install.test.ts scripts/tests/crewrig-extension-list.test.ts scripts/tests/crewrig-extension-e2e.test.ts scripts/tests/framework-release-extensions-bundle.test.ts scripts/tests/install-plugin-windows-space.test.ts scripts/tests/crewrig-author-skill.test.ts
+      - node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test --test-concurrency=1 scripts/tests/crewrig-extension-trees.test.ts scripts/tests/crewrig-extension-install.test.ts scripts/tests/crewrig-extension-list.test.ts scripts/tests/crewrig-extension-org-install.test.ts scripts/tests/crewrig-extension-org-safety.test.ts scripts/tests/crewrig-extension-org-hooks.test.ts scripts/tests/crewrig-extension-org-list.test.ts scripts/tests/crewrig-extension-org-artifact.test.ts scripts/tests/crewrig-extension-org-gitea.test.ts scripts/tests/crewrig-extension-e2e.test.ts scripts/tests/framework-release-extensions-bundle.test.ts scripts/tests/install-plugin-windows-space.test.ts scripts/tests/crewrig-author-skill.test.ts
   # Issue #2321 (step 8a): the Task Scheduler residue check, the last member of each grouped job that runs a
   # Task Scheduler suite (windows-service-task and windows-services in _ci-windows.yml). It lists \CrewRig\,
   # deletes throwaway leftovers and fails when a task remains. Pure decision: scripts/ci-windows-task-residue.ts.

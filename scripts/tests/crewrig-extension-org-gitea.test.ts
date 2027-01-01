@@ -1,0 +1,228 @@
+// crewrig-extension-org-gitea.test.ts — the two Gitea tools (spec 0334 R12, and the download of R6 and R7 over them). The tools
+// are an in-process runner: each call is an argument vector and an environment, and no program is started.
+
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import path from "node:path";
+import { describe, it } from "node:test";
+
+import { forgeClient, type ToolRun } from "../lib/crewrig-cli/author/extensions/forge-tools.ts";
+import { downloadArtifact } from "../lib/crewrig-cli/extension/org/fetch.ts";
+import { artifact, cacheFile, lockEntry, makeOrgRig } from "./lib/crewrig-extension-org-rig.ts";
+
+const TARGET = { forge: "gitea" as const, host: "git.example.com", repository: "acme/extensions" };
+const VERSION = "gt version 2.3.0 (built from gitea.com/gitea/cli)\n";
+
+const ok = (stdout = "", stderr = ""): ToolRun => ({ missing: false, status: 0, stdout, stderr });
+const no = (status = 1, stderr = "HTTP 404"): ToolRun => ({
+  missing: false,
+  status,
+  stdout: "",
+  stderr,
+});
+const missing: ToolRun = { missing: true, status: null, stdout: "", stderr: "" };
+
+interface Call {
+  readonly tool: string;
+  readonly args: readonly string[];
+  readonly env: NodeJS.ProcessEnv;
+}
+
+interface Stand {
+  readonly version?: ToolRun;
+  readonly logins?: string[];
+  readonly tea?: boolean;
+  /** The answer of any other gt or tea call. */
+  readonly answer?: (call: Call) => ToolRun;
+}
+
+function stand(spec: Stand = {}) {
+  const calls: Call[] = [];
+  const run = (tool: string, args: readonly string[], env: NodeJS.ProcessEnv): ToolRun => {
+    const call = { tool, args, env };
+    calls.push(call);
+    if (tool === "gt") {
+      if (args[0] === "--version") return spec.version ?? ok(VERSION);
+      if (args[0] === "auth") {
+        const hosts = spec.logins ?? ["git.example.com"];
+        return ok(
+          JSON.stringify(
+            hosts.map((host) => ({ host: `https://${host}`, credential_available: true })),
+          ),
+        );
+      }
+    }
+    if (tool === "tea") {
+      if (spec.tea === false) return missing;
+      if (args[0] === "logins") {
+        return ok(JSON.stringify([{ name: "work", url: "https://git.example.com" }]));
+      }
+    }
+    return spec.answer?.(call) ?? ok("[]", "HTTP/2.0 200 \n");
+  };
+  const of = (tool: string): string[] =>
+    calls.filter((call) => call.tool === tool).map((call) => call.args.join(" "));
+  return { calls, of, run };
+}
+
+const client = (run: ReturnType<typeof stand>["run"], env: NodeJS.ProcessEnv = {}) =>
+  forgeClient({ target: TARGET, run, env });
+
+describe("the choice of the Gitea tool (R12)", () => {
+  it("takes gt when it is the Gitea tool with a login, once for the run, writes included", () => {
+    const tools = stand();
+    const forge = client(tools.run);
+    assert.ok(forge.listReleases().ok);
+    assert.ok(forge.createRelease("audit-v1.0.0", "audit.tgz").ok);
+    assert.ok(forge.attachAsset("audit-v1.0.0", "audit.tgz").ok);
+    assert.equal(tools.of("gt").filter((args) => args === "--version").length, 1);
+    assert.deepEqual(tools.of("tea"), []);
+  });
+
+  const unfit: [string, Stand][] = [
+    ["is another program named gt", { version: ok("gt 1.0 — graphite\n") }],
+    ["is older than 2.3.0", { version: ok("gt version 2.2.9 (gitea.com/gitea/cli)\n") }],
+    ["has no login for the host", { logins: ["other.example.com"] }],
+    ["is absent", { version: missing }],
+  ];
+  for (const [label, spec] of unfit) {
+    it(`uses tea when gt ${label}`, () => {
+      const tools = stand(spec);
+      assert.ok(client(tools.run).listReleases().ok);
+      assert.ok(tools.of("tea").length > 1);
+      if (spec.logins === undefined) assert.deepEqual(tools.of("gt"), ["--version"]);
+      else assert.equal(tools.of("gt").length, 2);
+    });
+  }
+
+  it("names both tools and what each lacks when neither serves", () => {
+    const tools = stand({ version: ok("gt 1.0\n"), tea: false });
+    const result = client(tools.run).listReleases();
+    assert.equal(result.ok, false);
+    assert.match(result.ok ? "" : result.message, /gt:.*tea:/);
+    assert.deepEqual(tools.of("gt"), ["--version"]);
+  });
+
+  it("does not switch tools after a refused write", () => {
+    const tools = stand({ answer: (call) => (call.args[1] === "create" ? no() : ok("[]")) });
+    const forge = client(tools.run);
+    assert.equal(forge.createRelease("audit-v1.0.0", "audit.tgz").ok, false);
+    forge.listReleases();
+    assert.deepEqual(tools.of("tea"), []);
+  });
+
+  it("names the publication host to gt, and passes a token only when the instance variable names that host", () => {
+    const named = stand();
+    client(named.run, {
+      GITEA_TOKEN: "t-value",
+      GITEA_INSTANCE_URL: "https://git.example.com",
+    }).listReleases();
+    assert.equal(named.calls.at(-1)?.env["GITEA_TOKEN"], "t-value");
+
+    const other = stand();
+    client(other.run, {
+      GITEA_TOKEN: "t-value",
+      GITEA_INSTANCE_URL: "https://elsewhere.example.com",
+      GITEA_CLI_REPO: "a/b",
+    }).listReleases();
+    for (const call of other.calls) {
+      assert.equal(call.env["GITEA_TOKEN"], undefined, call.args.join(" "));
+      assert.equal(call.env["GITEA_CLI_HOST"], "git.example.com");
+      assert.equal(call.env["GITEA_CLI_REPO"], undefined);
+    }
+  });
+
+  it("refuses every operation of gt that exits non-zero, the token redacted", () => {
+    const tools = stand({ answer: () => no(4, "bad token t-secret-value") });
+    const forge = client(tools.run, {
+      GITEA_TOKEN: "t-secret-value",
+      GITEA_INSTANCE_URL: "https://git.example.com",
+    });
+    const results = [
+      forge.listReleases(),
+      forge.createRelease("t", "f"),
+      forge.attachAsset("t", "f"),
+      forge.completeRelease("t"),
+      forge.download("t", { name: "a.tgz", complete: true, url: undefined }, "."),
+      forge.countOpenRequests("b", "main"),
+      forge.createRequest("b", "main", "title", "body"),
+    ];
+    for (const result of results) {
+      assert.equal(result.ok, false);
+      const message = result.ok ? "" : result.message;
+      assert.match(message, /^gt /);
+      assert.equal(message.includes("t-secret-value"), false, message);
+    }
+  });
+
+  it("reads the releases and the requests of gt in the shapes it prints", () => {
+    const releases = [[{ tag_name: "a-v1", draft: false, assets: [{ name: "a-1.tgz" }] }]];
+    const tools = stand({
+      answer: (call) =>
+        call.args[0] === "api" ? ok(JSON.stringify(releases)) : ok('[{"number":1}]'),
+    });
+    const forge = client(tools.run);
+    const listed = forge.listReleases();
+    assert.ok(listed.ok);
+    assert.equal(listed.value[0]?.tag, "a-v1");
+    assert.equal(listed.value[0]?.assets[0]?.name, "a-1.tgz");
+    const open = forge.countOpenRequests("b", "main");
+    assert.deepEqual(open, { ok: true, value: 1 });
+  });
+});
+
+describe("the download over a Gitea tool (R6, R7)", () => {
+  const setup = () => {
+    const rig = makeOrgRig({ clis: [] });
+    const audit = artifact(rig, "audit");
+    const staging = fs.mkdtempSync(path.join(rig.root, "staging-"));
+    const locked = { name: "audit", ...lockEntry(audit) } as Parameters<
+      typeof downloadArtifact
+    >[0]["locked"];
+    const releases = [
+      [
+        {
+          tag_name: locked.tag,
+          assets: [{ name: locked.asset, browser_download_url: "https://git.example.com/a" }],
+        },
+      ],
+    ];
+    const download = (write: Buffer | undefined) =>
+      stand({
+        answer: (call) => {
+          if (call.args[0] === "api") return ok(JSON.stringify(releases));
+          if (write !== undefined) fs.writeFileSync(path.join(staging, locked.asset), write);
+          return ok();
+        },
+      });
+    const run = (tools: ReturnType<typeof stand>) =>
+      downloadArtifact({
+        home: rig.home,
+        env: {},
+        place: TARGET,
+        locked,
+        staging,
+        run: tools.run,
+      });
+    return { rig, audit, staging, download, run };
+  };
+
+  it("verifies and caches the bytes gt downloads", () => {
+    const { rig, audit, download, run } = setup();
+    const result = run(download(audit.bytes));
+    assert.ok(result.ok, result.ok ? "" : result.message);
+    assert.ok(fs.existsSync(cacheFile(rig, audit.sha256)));
+  });
+
+  for (const [label, written] of [
+    ["leaves a partial file", Buffer.from("par")],
+    ["leaves no file", undefined],
+  ] as const) {
+    it(`refuses a tool that exits 0 and ${label}, and keeps nothing`, () => {
+      const { rig, audit, staging, download, run } = setup();
+      assert.equal(run(download(written)).ok, false);
+      assert.deepEqual(fs.readdirSync(staging), []);
+      assert.equal(fs.existsSync(cacheFile(rig, audit.sha256)), false);
+    });
+  }
+});

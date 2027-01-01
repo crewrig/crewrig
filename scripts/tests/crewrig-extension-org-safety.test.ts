@@ -1,0 +1,227 @@
+// crewrig-extension-org-safety.test.ts — what an organization install must not lose or break (spec 0334 R8, R9, R10): hand edits,
+// foreign copies, unreadable records and lists, and failures, black box over crewrig-extension-org-rig.ts.
+
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { describe, it } from "node:test";
+
+import { snapshot } from "./lib/crewrig-extension-rig.ts";
+import {
+  ALL_CLIS,
+  artifact,
+  assistantState,
+  copyDirOf,
+  knobs,
+  makeOrgRig,
+  publish,
+  recordFile,
+  recordOf,
+  runOrg,
+  writesOf,
+} from "./lib/crewrig-extension-org-rig.ts";
+
+const digest = (file: string): string =>
+  createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+
+const read = (file: string): string => fs.readFileSync(file, "utf8");
+
+const savedRoot = (home: string): string => path.join(home, ".crewrig", "org-extensions", "saved");
+
+describe("nothing made by hand is lost (R8, R9)", () => {
+  it("saves edited and added files for each assistant, says where, and never overwrites an earlier save", async () => {
+    const rig = makeOrgRig();
+    publish(rig, [artifact(rig, "audit")]);
+    assert.equal((await runOrg(rig, { names: ["audit"] })).status, 0);
+    for (const text of ["first edit", "second edit"]) {
+      for (const cli of ALL_CLIS) {
+        fs.writeFileSync(path.join(copyDirOf(rig, cli, "audit"), "dist", "index.js"), text);
+      }
+      fs.writeFileSync(path.join(copyDirOf(rig, "claude", "audit"), "notes.txt"), text);
+      const res = await runOrg(rig, { names: ["audit"] });
+      assert.equal(res.status, 0, res.text);
+      assert.equal(res.out.filter((line) => line.includes("saved to")).length, 4, res.text);
+    }
+    const saved = Object.entries(snapshot(savedRoot(rig.home)))
+      .filter(([rel, value]) => value !== "dir" && rel !== "extension.json")
+      .map(([rel]) => [rel, read(path.join(savedRoot(rig.home), rel))]);
+    assert.equal(saved.filter(([, text]) => text === "first edit").length, 5);
+    assert.equal(saved.filter(([, text]) => text === "second edit").length, 5);
+    assert.match(
+      read(path.join(copyDirOf(rig, "claude", "audit"), "dist", "index.js")),
+      /audit 1\.0\.0/,
+    );
+  });
+
+  it("saves the files found at a placement with no record before replacing them", async () => {
+    const rig = makeOrgRig({ clis: ["gemini"] });
+    publish(rig, [artifact(rig, "audit")]);
+    const mine = path.join(copyDirOf(rig, "gemini", "audit"), "mine.txt");
+    fs.mkdirSync(path.dirname(mine), { recursive: true });
+    fs.writeFileSync(mine, "by hand");
+    const res = await runOrg(rig, { names: ["audit"] });
+    assert.equal(res.status, 0, res.text);
+    const kept = Object.keys(snapshot(savedRoot(rig.home))).find((rel) => rel.endsWith("mine.txt"));
+    assert.ok(kept, res.text);
+    assert.ok(res.out.some((line) => line.includes("saved to")));
+    assert.equal(fs.existsSync(mine), false);
+  });
+
+  it("refuses a name recorded from another publication place before any write (R9)", async () => {
+    const rig = makeOrgRig();
+    publish(rig, [artifact(rig, "audit")]);
+    assert.equal((await runOrg(rig, { names: ["audit"] })).status, 0);
+    const file = recordFile(rig, "antigravity");
+    fs.writeFileSync(file, read(file).replace("acme/extensions", "other/extensions"));
+    publish(rig, [artifact(rig, "audit", { version: "2.0.0" })]);
+    const before = snapshot(rig.home);
+    const writes = writesOf(rig).length;
+    const res = await runOrg(rig, { names: ["audit"] });
+    assert.equal(res.status, 1);
+    assert.match(res.text, /other\/extensions/);
+    assert.equal(writesOf(rig).length, writes);
+    const after = snapshot(rig.home);
+    for (const [rel, value] of Object.entries(before)) assert.equal(after[rel], value, rel);
+  });
+
+  it("exits 1 and leaves a record it cannot read, writing to no assistant (R8)", async () => {
+    const rig = makeOrgRig();
+    publish(rig, [artifact(rig, "audit")]);
+    fs.mkdirSync(path.dirname(recordFile(rig, "copilot")), { recursive: true });
+    fs.writeFileSync(recordFile(rig, "copilot"), "{ broken");
+    const res = await runOrg(rig, { names: ["audit"] });
+    assert.equal(res.status, 1);
+    assert.match(res.text, /copilot/);
+    assert.equal(read(recordFile(rig, "copilot")), "{ broken");
+    assert.deepEqual(writesOf(rig), []);
+    assert.equal(fs.existsSync(copyDirOf(rig, "gemini", "audit")), false);
+    assert.equal(fs.existsSync(recordFile(rig, "claude")), false);
+  });
+
+  const routes: [string, Record<string, unknown>, RegExp][] = [
+    [
+      "Claude Code",
+      { claude: [{ id: "audit@elsewhere" }] },
+      /claude plugin uninstall audit@elsewhere/,
+    ],
+    [
+      "Copilot CLI",
+      { copilot: [{ name: "audit", source: "live", installedFrom: "elsewhere" }] },
+      /copilot plugin uninstall audit/,
+    ],
+  ];
+  for (const [label, state, command] of routes) {
+    it(`refuses a plugin of the same name installed in ${label} by another route (R9)`, async () => {
+      const rig = makeOrgRig();
+      publish(rig, [artifact(rig, "audit")]);
+      assistantState(rig, state);
+      const res = await runOrg(rig, { names: ["audit"] });
+      assert.equal(res.status, 1, res.text);
+      assert.match(res.text, command);
+      assert.deepEqual(writesOf(rig), []);
+      assert.equal(fs.existsSync(path.join(rig.home, ".gemini")), false);
+    });
+  }
+
+  for (const [tool, label] of [
+    ["claude", "Claude Code"],
+    ["copilot", "Copilot CLI"],
+  ] as const) {
+    it(`refuses when the plugin list of ${label} gives no readable result (R9)`, async () => {
+      const rig = makeOrgRig();
+      publish(rig, [artifact(rig, "audit")]);
+      knobs(rig, { unreadable: [tool] });
+      const res = await runOrg(rig, { names: ["audit"] });
+      assert.equal(res.status, 1, res.text);
+      assert.ok(res.text.includes(label), res.text);
+      assert.deepEqual(writesOf(rig), []);
+    });
+  }
+});
+
+describe("order and failure (R10)", () => {
+  it("places nothing when the second extension fails its checks", async () => {
+    const rig = makeOrgRig();
+    const broken = artifact(rig, "bravo", {
+      manifest: { mcpServers: { main: { command: "node", args: ["${extensionRoot}/gone.js"] } } },
+    });
+    publish(rig, [artifact(rig, "audit"), broken]);
+    const res = await runOrg(rig, { names: ["audit", "bravo"] });
+    assert.equal(res.status, 1);
+    assert.match(res.text, /bravo.*gone\.js/);
+    assert.deepEqual(writesOf(rig), []);
+    assert.equal(fs.existsSync(copyDirOf(rig, "gemini", "audit")), false);
+    assert.equal(fs.existsSync(recordFile(rig, "gemini")), false);
+  });
+
+  const refusals: ["claude" | "copilot" | "antigravity", string][] = [
+    ["claude", "claude plugin update"],
+    ["copilot", "copilot plugin install"],
+    ["antigravity", "agy plugin install"],
+  ];
+  for (const [cli, command] of refusals) {
+    it(`keeps the previous copy and record of ${cli} when its registration is refused`, async () => {
+      const rig = makeOrgRig({ clis: [cli] });
+      publish(rig, [artifact(rig, "audit")]);
+      assert.equal((await runOrg(rig, { names: ["audit"] })).status, 0);
+      const copy = snapshot(copyDirOf(rig, cli, "audit"));
+      const record = digest(recordFile(rig, cli));
+      publish(rig, [artifact(rig, "audit", { version: "2.0.0" })]);
+      knobs(rig, { fail: [command] });
+      const res = await runOrg(rig, { names: ["audit"] });
+      assert.equal(res.status, 1, res.text);
+      assert.match(res.text, new RegExp(`\\[FAILED\\] ${cli}`));
+      assert.deepEqual(snapshot(copyDirOf(rig, cli, "audit")), copy);
+      assert.equal(digest(recordFile(rig, cli)), record);
+    });
+  }
+
+  it("stops at the first failure and records only what completed", async () => {
+    const rig = makeOrgRig({ clis: ["gemini", "claude", "copilot"] });
+    publish(rig, [artifact(rig, "audit")]);
+    knobs(rig, { fail: ["claude plugin install"] });
+    const res = await runOrg(rig, { names: ["audit"] });
+    assert.equal(res.status, 1);
+    assert.equal(recordOf(rig, "gemini").extensions["audit"]?.version, "1.0.0");
+    assert.equal(fs.existsSync(recordFile(rig, "claude")), false);
+    assert.equal(fs.existsSync(recordFile(rig, "copilot")), false);
+  });
+
+  // DEFECT (spec 0334 R10): placement.ts returns only the failure, so install-org.ts reports nothing for the copies that were
+  // placed for the same assistant before it.
+  it(
+    "reports each extension placed before a failure for the same assistant",
+    {
+      todo: "defect: the lines of the earlier placements are dropped",
+    },
+    async () => {
+      const rig = makeOrgRig({ clis: ["claude"] });
+      publish(rig, [artifact(rig, "audit"), artifact(rig, "bravo")]);
+      knobs(rig, { fail: ["install bravo@"] });
+      const res = await runOrg(rig, { names: ["audit", "bravo"] });
+      assert.equal(res.status, 1);
+      assert.equal(recordOf(rig, "claude").extensions["audit"]?.version, "1.0.0");
+      assert.match(res.out.join("\n"), /audit/);
+    },
+  );
+
+  // DEFECT (spec 0334 R9): place.ts collects the "saved to" line and drops it when the placement then fails.
+  it(
+    "says where hand edits were saved even when the placement then fails",
+    {
+      todo: "defect: the save location is never printed on a failed placement",
+    },
+    async () => {
+      const rig = makeOrgRig({ clis: ["claude"] });
+      publish(rig, [artifact(rig, "audit")]);
+      assert.equal((await runOrg(rig, { names: ["audit"] })).status, 0);
+      fs.writeFileSync(path.join(copyDirOf(rig, "claude", "audit"), "dist", "index.js"), "edit");
+      knobs(rig, { fail: ["claude plugin update"] });
+      const res = await runOrg(rig, { names: ["audit"] });
+      assert.equal(res.status, 1);
+      assert.ok(fs.existsSync(savedRoot(rig.home)), "the edit is saved");
+      assert.match(res.text, /saved to/);
+    },
+  );
+});
