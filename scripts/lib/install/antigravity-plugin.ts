@@ -28,7 +28,10 @@ export async function installAntigravityExtension(
   const built = await buildPlugin(ctx, "antigravity", prepared.extDir, out);
   if (built !== 0) return built;
   // The render path is a path argument: it may hold a space (`C:\Users\John Doe`) through a `.cmd` shim.
-  const status = runTool(ctx, ["agy", "plugin", "install", out], { allowSpaces: true });
+  const status = runTool(ctx, ["agy", "plugin", "install", out], {
+    allowSpaces: true,
+    stdin: inputs.toolStdin,
+  });
   if (status !== 0) return status;
   if (!resolveTokens(out, ctx.home, ctx.io)) return 1;
   ctx.io.out("");

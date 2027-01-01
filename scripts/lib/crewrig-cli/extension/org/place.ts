@@ -1,0 +1,135 @@
+// place.ts — the placement of one built copy for one assistant (spec 0334 R8, R9, R10). It never builds: it saves what was changed by hand, puts
+// the built copy in place through the placement of its assistant, and returns the record entry of the copy once every file is in its final
+// state. The record is written by the caller only after the placement succeeded, so that no record claims a copy that did not complete.
+
+import fs from "node:fs";
+
+import type { Manifest } from "../../../extension/manifest.ts";
+import type { Io } from "../../../extension/types.ts";
+import type { Outcome } from "../../author/extensions/forge-tools.ts";
+import type { PublicationPlace } from "../../author/extensions/declarations.ts";
+import type { ExtensionCli } from "../../runtime/families.ts";
+import type { Built } from "./build.ts";
+import { marketHomeOf } from "./paths.ts";
+import { placeAgy } from "./place-agy.ts";
+import { placeMarket } from "./place-market.ts";
+import { commitDir, replaceDir } from "./place-swap.ts";
+import {
+  changedFiles,
+  hashTree,
+  saveFiles,
+  type AssistantRecord,
+  type RecordedCopy,
+} from "./record.ts";
+
+/** The placement's result: the record entry of the copy, and the lines to print. */
+export interface Placed {
+  readonly cli: ExtensionCli;
+  readonly name: string;
+  readonly copy: RecordedCopy;
+  readonly lines: readonly string[];
+}
+
+export interface PlaceInput {
+  readonly built: Built;
+  readonly home: string;
+  readonly env: NodeJS.ProcessEnv;
+  readonly platform: NodeJS.Platform;
+  readonly io: Io;
+  /** The record of the assistant as read before any write (undefined when it holds none). */
+  readonly record: AssistantRecord | undefined;
+  readonly publication: PublicationPlace;
+  readonly artifactSha256: string;
+  /** The manifest of the artifact, for the marketplace entry of Claude Code and Copilot CLI. */
+  readonly manifest: Manifest;
+}
+
+/** Save the files of a copy that differ from its record, or every file of a copy that has none (spec 0334 R9), and say where. */
+function saveHandEdits(input: PlaceInput, lines: string[]): Outcome<void> {
+  const { built, home } = input;
+  if (!fs.existsSync(built.final)) return { ok: true, value: undefined };
+  const previous = input.record?.extensions[built.name];
+  const current = hashTree(built.final);
+  if (previous !== undefined && !previous.checkable) {
+    lines.push(
+      `${built.name}: changes made by hand to the ${built.cli} copy cannot be saved, since that copy cannot be checked`,
+    );
+    return { ok: true, value: undefined };
+  }
+  const rels = changedFiles(current, previous?.files);
+  if (rels.length === 0) return { ok: true, value: undefined };
+  const saved = saveFiles(home, built.cli, built.name, built.final, rels);
+  if (!saved.ok) return saved;
+  lines.push(
+    `${built.name}: ${rels.length} file(s) changed by hand in the ${built.cli} copy were saved to ${saved.value}`,
+  );
+  return { ok: true, value: undefined };
+}
+
+/** The placement of one built copy for its assistant, and the record entry it produces (spec 0334 R8, R10). */
+export function placeOne(input: PlaceInput): Outcome<Placed> {
+  const { built } = input;
+  const lines: string[] = [];
+  const saved = saveHandEdits(input, lines);
+  if (!saved.ok) return { ok: false, message: `${built.name}: ${saved.message}` };
+
+  const tool = { env: input.env, platform: input.platform, io: input.io };
+  let registration = built.name;
+  let checkable = true;
+  if (built.cli === "gemini" || built.cli === "antigravity") {
+    if (built.cli === "gemini") {
+      try {
+        const swap = replaceDir(built.copyDir, built.final);
+        commitDir(swap);
+      } catch (error) {
+        return {
+          ok: false,
+          message: `${built.name}: ${errorText(error)}; nothing was placed for gemini`,
+        };
+      }
+    } else {
+      const placed = placeAgy(built, tool, input.home);
+      if (!placed.ok) return placed;
+      registration = placed.value.registration;
+      checkable = placed.value.checkable;
+      lines.push(...placed.value.notes);
+    }
+  } else {
+    const marketHome = marketHomeOf(built.cli, input.home);
+    if (marketHome === undefined)
+      return { ok: false, message: `${built.name}: no marketplace for ${built.cli}` };
+    const placed = placeMarket({
+      cli: built.cli,
+      built,
+      marketHome,
+      manifest: input.manifest,
+      tool,
+    });
+    if (!placed.ok) return placed;
+    registration = placed.value.registration;
+    checkable = placed.value.checkable;
+    lines.push(...placed.value.notes);
+  }
+
+  const copy: RecordedCopy = {
+    version: built.version,
+    artifactSha256: input.artifactSha256,
+    publication: {
+      forge: input.publication.forge,
+      host: input.publication.host,
+      repository: input.publication.repository,
+    },
+    locations: [{ path: built.final, registration }],
+    checkable,
+    files: hashTree(built.final),
+    hooks: built.hooks,
+  };
+  return {
+    ok: true,
+    value: { cli: built.cli, name: built.name, copy, lines: [...lines, ...built.notes] },
+  };
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
+}

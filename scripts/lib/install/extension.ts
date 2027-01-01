@@ -11,6 +11,7 @@ import path from "node:path";
 import { buildMain } from "../extension/build-main.ts";
 import { extBuildDir } from "../extension/manifest.ts";
 import { TIERS } from "../extension/resolve.ts";
+import type { LaunchedDelivery } from "../extension/types.ts";
 import { linkOrCopy, placeCopy, summarizeFallbacks } from "../link-or-copy.ts";
 import type { LinkOutcome } from "../link-or-copy.ts";
 import { geminiHome, tierNames, walkedTiers, wantsOrg } from "./ctx.ts";
@@ -34,6 +35,8 @@ export interface ExtensionInputs {
   readonly buildRoot?: string;
   /** The js-yaml namespace the build reads in place of `loadDependency`. */
   readonly yaml?: unknown;
+  /** The launched files of an organization extension (spec 0334 R1); absent for `core` and `library`. */
+  readonly delivery?: LaunchedDelivery;
 }
 
 /** The shell's `resolve_ext_dir`: the tier directory holding `name` under `treeDir`, never a path. */
@@ -59,6 +62,7 @@ async function render(ctx: InstallCtx, arg: string, inputs: ExtensionInputs): Pr
       io: { out: ctx.io.err, err: ctx.io.err, errRaw: ctx.io.errRaw },
       yaml: inputs.yaml,
       buildRoot: inputs.buildRoot,
+      delivery: inputs.delivery,
     });
   } catch (error) {
     ctx.io.err(`Error: ${error instanceof Error ? error.message : String(error)}`);

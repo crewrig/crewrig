@@ -33,6 +33,8 @@ export interface PluginInputs {
   readonly marketHome?: string;
   /** Claude Code: the marketplace name; default `<repo folder>-local`. */
   readonly marketName?: string;
+  /** Closes the standard input of every tool the installer runs (spec 0334 R11); absent, a tool inherits it, as the fork mode does. */
+  readonly toolStdin?: "ignore";
 }
 
 export interface PluginScript {
