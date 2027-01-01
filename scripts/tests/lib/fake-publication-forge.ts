@@ -277,6 +277,8 @@ function interrupt(forge: FakeForge, tool: string, args: readonly string[]): voi
 }
 
 export function answer(forge: FakeForge, tool: string, args: readonly string[]): ToolRun {
+  // The stand-in host has no gt on PATH: the probe that chooses the Gitea tool (spec 0334 R12) is not a call of the forge.
+  if (tool === "gt") return { missing: true, status: null, stdout: "", stderr: "" };
   forge.calls.push([tool, ...args]);
   const refused =
     forge.calls.length === forge.failCall ||
