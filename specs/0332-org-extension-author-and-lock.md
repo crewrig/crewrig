@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: INTERMEDIATE
 related-issue: 2663
-version: 1.1.3
+version: 1.1.4
 ---
 
 # Check, package and record organization extensions (slice 1 of epic 2662)
@@ -32,7 +32,7 @@ Parent specs: `specs/0315-org-build-setup-update-commands.md` (R16, R24), `specs
 12. **R12 (refusal before writing).** `author pack` and `author lock` SHALL refuse, exit 1 and write nothing when R8 would report an error for the declarations, for the shape of the lock or for a selected extension (every named one, or every one when none is named), the version comparison excepted, which `author check` alone runs. For a name that no organization extension holds, `author lock` SHALL NOT be refused by the stale entry it is asked to remove. An error about an extension that is not selected SHALL NOT block either command, and neither SHALL an error about a lock entry, selected or not, since `author lock` rewrites the entries it is asked for and `author check` reports the rest.
 13. **R13 (command conventions).** `pack` and `lock` SHALL belong to the `author` family: they accept `--org-dir <path>` at most once, exit 0, 1 or 2 (a usage error) and follow the environment and output rules of that family. No command of this spec SHALL contact a network or change anything outside `dist/extensions/` and the lock.
 14. **R14 (public surfaces).** The layout `extensions/org/<name>/`, the member `assistants` of its `extension.json`, the declarations (path, members and meanings), the lock (path and members), the artifact name and content, the release tag form and the commands `author pack` and `author lock` SHALL be added to the *Public surfaces* table of `docs/adr/0022-distribution-model.md`, with a dated line of its change log.
-15. **R15 (amendments and documents).** The implementation pull request SHALL amend in place the merged specs whose statements this spec changes, at least spec 0315 R24 (`extensions/org/` is read by the `author` commands; `build` and `setup` still do not read it) and spec 0320 (the `author` family), and SHALL document the declarations, the lock, the two commands and the bundling of dependencies that R11 requires, with the launched files that no installer delivers yet, in the README of the organization template and in `docs/layers.md`. The matrix row `ext-org` of `docs/distribution-parity-matrix.md` SHALL stay `open` until colleagues can install, and SHALL name the tickets of epic 2662.
+15. **R15 (amendments and documents).** The implementation pull request SHALL amend in place the merged specs whose statements this spec changes, at least spec 0315 R24 (`extensions/org/` is read by the `author` commands; `build` and `setup` still do not read it) and spec 0320 (the `author` family), and SHALL document the declarations, the lock, the two commands and the bundling of dependencies that R11 requires, with the launched files, which spec 0334 delivers to the workstation, in the README of the organization template and in `docs/layers.md`. The matrix row `ext-org` of `docs/distribution-parity-matrix.md` SHALL stay `open` until colleagues can install, and SHALL name the tickets of epic 2662.
 
 ## Scenarios
 
@@ -83,7 +83,7 @@ Parent specs: `specs/0315-org-build-setup-update-commands.md` (R16, R24), `specs
 - Creating releases, uploading artifacts, the lock pull request and the example CI for GitHub, GitLab and Gitea: slice 2 (#2664).
 - Listing, downloading, installing and updating extensions, the `setup` checklist and private-repository authentication: slice 3 (#2665).
 - Acting on the removal policy and uninstalling: slice 4 (#2666).
-- Delivering to a workstation the launched files that the current builders do not copy (a language server, a hook file outside `hooks/`, an MCP entry point outside `dist/`), and translating `${extensionRoot}` in a language server command: slice 3 (#2665). Until then the artifact holds them and no installer makes them run.
+- Delivering to a workstation the launched files that the current builders do not copy (a language server, a hook file outside `hooks/`, an MCP entry point outside `dist/`), and translating `${extensionRoot}` in a language server command: slice 3 (#2665). Spec 0334 delivers them: the install writes them into each installed copy, and the artifact holds them.
 - One artifact per assistant: not retained; its long-term impact is assessed in #2667.
 - Building an extension on the author's behalf, and scaffolding one (matrix row `ext-authoring`).
 - Artifact signatures, and byte-reproducible packaging across machines.
