@@ -181,6 +181,36 @@ Where it installs matters if you also use fork mode on the same machine:
   last install wins. For Antigravity the flow runs `agy plugin install`, then resolves the
   tokens of its `mcp_config.json`.
 
+#### Install an organization extension
+
+An extension your organization publishes is listed in `extensions/org/crewrig-extensions.lock.json`.
+`extension list` shows it after the core and library extensions, with the locked version and the
+state of each assistant. `extension install <name>` installs the locked version, and nothing else:
+
+```sh
+node crewrig extension install <name>...
+node crewrig extension install <name> --allow-hooks
+```
+
+- The artifact is downloaded from the release the lock names, with `gh`, `glab`, or for a Gitea
+  place `gt` (2.3.0 or later) or `tea`, whichever is logged in for the declared host. It is
+  checked against the lock's SHA-256 before anything is extracted, and kept in
+  `~/.crewrig/org-extensions/cache/`; a cached artifact installs with no forge tool and no network.
+- Each extension is built for every assistant it supports before anything is written. A refusal
+  of any build, or of any check, writes nothing.
+- A hook of the extension runs with your privileges on every matching tool call or session end, and
+  organization code is verified by nothing in the framework. `install` prints each hook (its
+  extension, event and command) and asks, with `no` as the default. `--allow-hooks` gives the
+  answer without the question; a run with no terminal needs it, and otherwise exits with 2.
+- A change you made by hand to an installed copy is saved under `~/.crewrig/org-extensions/saved/`
+  before the copy is replaced, and the flow says where. A copy it cannot check is named as such.
+- A plugin of the same name that Claude Code or Copilot CLI installed by another route stops the
+  install before any write, with the command that removes it.
+- The records of the installed copies are in `~/.crewrig/org-extensions/records/`, one file per
+  assistant. Removing an extension is not yet part of the flow.
+
+This is the same internal, unstable family as above; it may change without a SemVer promise.
+
 ### Propose a skill or an agent
 
 A skill is a folder `artifacts/org/skills/<name>/` holding a `SKILL.md`. An agent is a

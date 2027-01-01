@@ -267,6 +267,15 @@ promise. A clone of the framework (fork mode) installs through the task form,
 `task install-extension-all` and the per-assistant `install-*-extension` targets, which
 are unchanged.
 
+An organization extension is installed the same way, from the lock of the organization
+directory (spec 0334): `extension install <name>` downloads the locked release through the
+forge's own tool (`gh`, `glab`, `gt` or `tea`), checks its SHA-256 against the lock, builds it
+for each assistant and, once the hooks it declares are consented to (`--allow-hooks` or an answer
+at a terminal), places it: in the local marketplace of the flow for Claude Code
+(`~/.crewrig/claude-marketplace`) and for Copilot CLI (`~/.crewrig/copilot-marketplace`), and in the
+shared placement for Gemini CLI and Antigravity CLI. The state of the flow is under
+`~/.crewrig/org-extensions/`: the cache, the records of each assistant and the saved hand edits.
+
 Both modes can run on one machine. Claude Code and Copilot CLI get a separate entry from
 each mode (the launcher uses its own marketplace `crewrig-launcher` and its own render
 paths, all under `~/.crewrig`), so use one mode per machine, or accept two entries; how
