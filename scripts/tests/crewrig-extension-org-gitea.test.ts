@@ -103,6 +103,55 @@ describe("the choice of the Gitea tool (R12)", () => {
     assert.deepEqual(tools.of("gt"), ["--version"]);
   });
 
+  // gt 2.3.0 refuses --latest on a Gitea older than 1.29 before it writes, so the same call runs without the flag; a server that takes the
+  // flag is asked once, with it, and never without (spec 0333 R3, spec 0334 R12).
+  it("runs a release call without the latest flag only after gt refuses the flag, before any write", () => {
+    const refusal = no(
+      2,
+      "Error: --latest requires Gitea 29 or newer; git.example.com runs Gitea 1.24.0\n",
+    );
+    const tools = stand({
+      answer: (call) => (call.args.includes("--latest=false") ? refusal : ok("[]")),
+    });
+    const forge = client(tools.run);
+    assert.ok(forge.createRelease("audit-v1.0.0", "audit.tgz").ok);
+    assert.ok(forge.completeRelease("audit-v1.0.0").ok);
+    assert.deepEqual(
+      tools
+        .of("gt")
+        .filter((args) => args.includes("--latest=false"))
+        .map((args) => args.split(" ")[1]),
+      ["create", "edit"],
+    );
+    const accepted = tools.calls
+      .filter(
+        (call) =>
+          call.tool === "gt" && call.args[0] === "release" && !call.args.includes("--latest=false"),
+      )
+      .map((call) => call.args[1]);
+    assert.deepEqual(accepted, ["create", "edit"]);
+  });
+
+  it("asks a server that takes the latest flag with it, once, and never without it", () => {
+    const tools = stand();
+    const forge = client(tools.run);
+    assert.ok(forge.createRelease("audit-v1.0.0", "audit.tgz").ok);
+    assert.ok(forge.completeRelease("audit-v1.0.0").ok);
+    assert.deepEqual(
+      tools
+        .of("gt")
+        .filter((args) => args.startsWith("release "))
+        .map((args) => args.split(" ")[1]),
+      ["create", "edit"],
+    );
+    assert.ok(
+      tools
+        .of("gt")
+        .filter((args) => args.startsWith("release "))
+        .every((args) => args.includes("--latest=false")),
+    );
+  });
+
   it("does not switch tools after a refused write", () => {
     const tools = stand({ answer: (call) => (call.args[1] === "create" ? no() : ok("[]")) });
     const forge = client(tools.run);

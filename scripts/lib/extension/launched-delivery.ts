@@ -7,6 +7,19 @@ import fs from "node:fs";
 import path from "node:path";
 
 import type { PluginPlan } from "./plugin-common.ts";
+import { caseGlobRegExp } from "./tree-copy.ts";
+import type { ExtCtx } from "./types.ts";
+
+/**
+ * The files the Gemini build writes, or the Gemini CLI loads as its own manifest, context, command or skill: an organization artifact may
+ * not supply them, since they would run without the consent the flow asks (spec 0334 R1, R11). `crewrig-provenance.json` is the flow's own.
+ */
+const GEMINI_OWN = [
+  "gemini-extension.json",
+  "commands/*.toml",
+  "skills/*-context/SKILL.md",
+  "crewrig-provenance.json",
+];
 
 /** `lstat` of a path, or undefined when nothing is there. */
 function lstatOf(p: string): fs.Stats | undefined {
@@ -78,4 +91,43 @@ export function deliverLaunched(plan: PluginPlan): boolean {
     io.out(`  Copied: ${rel}`);
   }
   return true;
+}
+
+/**
+ * The launched files of a Gemini build (spec 0334 R1). The tree copy strips the files of the generated class, so a launched file the
+ * build lacks is copied back from the artifact, and one of GEMINI_OWN is refused, naming it. A file the build holds is taken as it is,
+ * since the stamp of the skills and agents changes their bytes. Returns false when one is refused.
+ */
+export function deliverGeminiLaunched(ctx: ExtCtx, extDir: string, buildDir: string): boolean {
+  const delivery = ctx.delivery;
+  if (delivery === undefined) return true;
+  const own = [...GEMINI_OWN, ctx.table.gemini.contextOutput].map((glob) => caseGlobRegExp(glob));
+  const { io } = ctx;
+  let ok = true;
+  for (const rel of delivery.files) {
+    const from = `${extDir}/${rel}`;
+    const to = `${buildDir}/${rel}`;
+    if (!plainFile(extDir, rel)) {
+      io.err(
+        `Error: launched file ${rel} is missing from the Gemini build in ${buildDir}, or is not a plain file (a directory, a link or a backslash)`,
+      );
+      ok = false;
+    } else if (rel.split("/").includes("node_modules")) {
+      io.err(
+        `Error: launched file ${rel} is missing from the Gemini build: the render skips node_modules, which an organization extension may not hold`,
+      );
+      ok = false;
+    } else if (own.some((glob) => glob.test(rel))) {
+      io.err(
+        `Error: launched file ${rel} is a file the Gemini CLI loads as its own, or the flow writes; an organization extension may not supply it`,
+      );
+      ok = false;
+    } else if (lstatOf(to) === undefined) {
+      fs.mkdirSync(path.dirname(to), { recursive: true });
+      fs.copyFileSync(from, to);
+      fs.chmodSync(to, fs.statSync(from).mode & 0o7777);
+      io.out(`  Copied: ${rel}`);
+    }
+  }
+  return ok;
 }

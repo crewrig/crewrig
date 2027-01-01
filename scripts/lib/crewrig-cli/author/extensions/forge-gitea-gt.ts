@@ -94,6 +94,13 @@ export function giteaGtClient(ctx: ClientContext): ForgeClient {
   const { repository } = ctx.target;
   const gt = (args: readonly string[], operation: string): Outcome<string> =>
     invoke(ctx, "gt", args, operation);
+  // gt 2.3.0 refuses --latest on a Gitea older than 1.29 before it writes, and that server cannot express the latest release: the same
+  // call then runs without the flag. Any other refusal stands (spec 0333 R3, spec 0334 R12).
+  const withLatest = (args: readonly string[], operation: string): Outcome<string> => {
+    const out = gt([...args, "--latest=false"], operation);
+    if (out.ok || !out.message.includes("--latest requires Gitea")) return out;
+    return gt(args, operation);
+  };
   return {
     forge: "gitea",
     tool: "gt",
@@ -121,7 +128,7 @@ export function giteaGtClient(ctx: ClientContext): ForgeClient {
       return { ok: true, value: releases };
     },
     createRelease(tag, file) {
-      const out = gt(
+      const out = withLatest(
         [
           "release",
           "create",
@@ -133,7 +140,6 @@ export function giteaGtClient(ctx: ClientContext): ForgeClient {
           tag,
           "--notes",
           tag,
-          "--latest=false",
           "--no-input",
         ],
         `creating the release ${tag}`,
@@ -145,8 +151,8 @@ export function giteaGtClient(ctx: ClientContext): ForgeClient {
       return out.ok ? { ok: true, value: undefined } : out;
     },
     completeRelease(tag) {
-      const out = gt(
-        ["release", "edit", tag, "-R", repository, "--draft=false", "--latest=false"],
+      const out = withLatest(
+        ["release", "edit", tag, "-R", repository, "--draft=false"],
         `publishing ${tag}`,
       );
       return out.ok ? { ok: true, value: undefined } : out;

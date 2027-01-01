@@ -179,6 +179,16 @@ describe("a delivery puts every launched file in the built copy (spec 0334 R1)",
     assert.equal(runCopy(built, "server/lsp.js"), "served");
   });
 
+  // The tree copy strips the generated class; a launched file of that class that the Gemini CLI does not load is copied back (spec 0334 R1).
+  test("gemini: a launched file the generated class strips is delivered back, as the plugins deliver it", async () => {
+    const fx = fixture({ ...LSP_ONLY, "observed-gaps.json": "{}\n" });
+
+    const built = await buildGemini(fx, delivering(["observed-gaps.json"]));
+
+    assert.equal(built.status, 0, built.err);
+    assert.equal(fs.readFileSync(path.join(built.outDir, "observed-gaps.json"), "utf8"), "{}\n");
+  });
+
   test("the mode of a delivered file is kept", { skip: process.platform === "win32" }, async () => {
     const fx = fixture(LSP_ONLY);
     fs.chmodSync(path.join(fx.extDir, "server/lsp.js"), 0o750);
@@ -357,7 +367,6 @@ describe("a launched file that cannot be delivered fails the build, naming it", 
   for (const [why, rel] of [
     ["absent from the extension", "server/absent.js"],
     ["in a folder the render skips", "node_modules/x/index.js"],
-    ["removed as generated output", "observed-gaps.json"],
   ] as const) {
     test(`gemini: ${why}`, async () => {
       const files = rel === "server/absent.js" ? LSP_ONLY : { ...LSP_ONLY, [rel]: "1\n" };

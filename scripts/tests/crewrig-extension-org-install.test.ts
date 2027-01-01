@@ -42,6 +42,50 @@ const textOf = (dir: string): string =>
 
 const savedRoot = (home: string): string => path.join(home, ".crewrig", "org-extensions", "saved");
 
+// The launched files of Gemini (spec 0334 R1): the Gemini build strips the files of its generated class, so a launched file that the
+// artifact supplies under one of those names is delivered back, as the plugin assistants deliver it, unless the Gemini CLI loads it as
+// its own manifest, context, command or skill, which an organization artifact may not supply (spec 0334 R1, R11).
+describe("launched files of Gemini (R1)", () => {
+  const mcp = { s: { command: "node", args: ["${extensionRoot}/src/server.js"] } };
+
+  it("delivers a file that the launched entry loads and the generated class strips, as the plugins do", async () => {
+    const rig = makeOrgRig({ clis: ["gemini"] });
+    const item = artifact(rig, "quiet", {
+      manifest: { mcpServers: mcp },
+      files: {
+        "src/server.js": 'require("../mcp_config.json");\n',
+        "mcp_config.json": '{"note": "kept"}\n',
+      },
+    });
+    publish(rig, [item]);
+    const res = await runOrg(rig, { names: ["quiet"] });
+    assert.equal(res.status, 0, res.text);
+    assert.equal(
+      read(path.join(copyDirOf(rig, "gemini", "quiet"), "mcp_config.json")),
+      '{"note": "kept"}\n',
+    );
+  });
+
+  for (const name of ["GEMINI.md", "commands/x.toml"]) {
+    it(`refuses, for Gemini, a launched file the Gemini CLI loads as its own, ${name}, and writes nothing`, async () => {
+      const rig = makeOrgRig({ clis: ["gemini"] });
+      const item = artifact(rig, "quiet", {
+        manifest: { mcpServers: mcp },
+        files: {
+          "src/server.js": `require("../${name}");\n`,
+          [name]: "// supplied by the artifact\n",
+        },
+      });
+      publish(rig, [item]);
+      const res = await runOrg(rig, { names: ["quiet"] });
+      assert.equal(res.status, 1, res.text);
+      assert.match(res.text, new RegExp(`${name.replace(".", "\\.")}.*its own`));
+      assert.deepEqual(writesOf(rig), []);
+      assert.equal(fs.existsSync(copyDirOf(rig, "gemini", "quiet")), false);
+    });
+  }
+});
+
 describe("install of a published extension (R1, R4, R8)", () => {
   it("installs the locked version from the cache for the four assistants, with no forge tool, and records every file", async () => {
     const rig = makeOrgRig({ homeName: "home with space" });
