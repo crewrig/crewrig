@@ -1,7 +1,8 @@
 // record.ts — the record of the installed organization copies, one file per assistant, and the saved files (spec 0334 R8, R9). A record
 // holds what is needed to tell an unchanged file from a changed, added or missing one without the artifact and without the organization
 // directory: the name, the version, the artifact digest, the publication place, every location with its registration name, every file
-// with its SHA-256, and the hooks consented to. The JSON is written with sorted keys and no timestamp, so a second install of the same
+// with its SHA-256, and the consent that was required, with what the extension declared (spec 0334 R11). The JSON is written with sorted keys
+// and no timestamp, so a second install of the same
 // artifact leaves it byte-identical. A record that cannot be read is named and left as it is (R8).
 
 import fs from "node:fs";
@@ -23,6 +24,25 @@ export interface RecordedHook {
   readonly command: string;
 }
 
+/** A MCP server or a language server that an extension declares, with the command it launches (or the address it reaches). */
+export interface RecordedServer {
+  readonly kind: "mcp" | "lsp";
+  readonly name: string;
+  readonly launch: string;
+}
+
+/** What an extension declares that runs code: its hooks and its servers, as the manifest names them (spec 0334 R11). */
+export interface RecordedDeclared {
+  readonly hooks: readonly RecordedHook[];
+  readonly servers: readonly RecordedServer[];
+}
+
+export interface RecordedConsent {
+  /** True for every organization copy: its consent was asked for, or given by the caller, and never assumed (spec 0334 R11). */
+  readonly required: boolean;
+  readonly declared: RecordedDeclared;
+}
+
 export interface RecordedCopy {
   readonly version: string;
   readonly artifactSha256: string;
@@ -36,7 +56,7 @@ export interface RecordedCopy {
   readonly checkable: boolean;
   /** Every file of the installed copy, relative to the copy, with its SHA-256. */
   readonly files: Readonly<Record<string, string>>;
-  readonly hooks: readonly RecordedHook[];
+  readonly consent: RecordedConsent;
 }
 
 export interface AssistantRecord {
@@ -55,10 +75,13 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function copyOf(value: unknown): RecordedCopy | undefined {
   if (!isRecord(value)) return undefined;
-  const { version, artifactSha256, publication, locations, checkable, files, hooks } = value;
+  const { version, artifactSha256, publication, locations, checkable, files, consent } = value;
   if (typeof version !== "string" || typeof artifactSha256 !== "string") return undefined;
   if (!isRecord(publication) || typeof checkable !== "boolean") return undefined;
-  if (!Array.isArray(locations) || !isRecord(files) || !Array.isArray(hooks)) return undefined;
+  if (!Array.isArray(locations) || !isRecord(files) || !isRecord(consent)) return undefined;
+  if (typeof consent.required !== "boolean" || !isRecord(consent.declared)) return undefined;
+  const { hooks, servers } = consent.declared;
+  if (!Array.isArray(hooks) || !Array.isArray(servers)) return undefined;
   const places = locations.every(
     (item) =>
       isRecord(item) && typeof item.path === "string" && typeof item.registration === "string",
@@ -67,7 +90,14 @@ function copyOf(value: unknown): RecordedCopy | undefined {
   const hookList = hooks.every(
     (item) => isRecord(item) && typeof item.event === "string" && typeof item.command === "string",
   );
-  if (!places || !fileMap || !hookList) return undefined;
+  const serverList = servers.every(
+    (item) =>
+      isRecord(item) &&
+      (item.kind === "mcp" || item.kind === "lsp") &&
+      typeof item.name === "string" &&
+      typeof item.launch === "string",
+  );
+  if (!places || !fileMap || !hookList || !serverList) return undefined;
   if (
     typeof publication.forge !== "string" ||
     typeof publication.host !== "string" ||
@@ -86,7 +116,10 @@ function copyOf(value: unknown): RecordedCopy | undefined {
     locations: locations as RecordedLocation[],
     checkable,
     files: files as Record<string, string>,
-    hooks: hooks as RecordedHook[],
+    consent: {
+      required: consent.required,
+      declared: { hooks: hooks as RecordedHook[], servers: servers as RecordedServer[] },
+    },
   };
 }
 

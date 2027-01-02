@@ -6,7 +6,6 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import { readTargetTable } from "../../../extension/descriptors.ts";
 import { readManifest } from "../../../extension/manifest.ts";
 import type { Manifest } from "../../../extension/manifest.ts";
 import { validateManifest } from "../../../extension/validate.ts";
@@ -74,22 +73,11 @@ export async function verifyArtifact(input: {
     return fault(`the artifact's ${MANIFEST_NAME} does not bear the locked version`);
   }
 
-  // The manifest is validated for every assistant alike (spec 0334 R11): the plugin builders do not validate it themselves.
+  // The manifest is validated for every assistant alike (spec 0334 R7): the plugin builders do not validate it themselves.
   const libDir = path.join(input.versionRoot, "scripts", "lib");
   const invalid = validateManifest(`${locked.name}/${MANIFEST_NAME}`, manifest, { libDir });
   if (invalid.length > 0) return fault(invalid.join("; "));
-  // Only the emitter of an assistant writes its hook file, so an artifact may hold none, in any letter case (spec 0334 R11).
-  const natives = new Set(
-    Object.values(readTargetTable(libDir)).map((row) => row.hookFile.toLowerCase()),
-  );
-  const native = filesUnder(dir).find((rel) => natives.has(rel.toLowerCase()));
-  if (native !== undefined) {
-    return fault(
-      `native hook file ${native} is not written by the flow; an artifact may not hold one`,
-    );
-  }
-
-  // The values that the builders join into a path stay inside the extension, and a command's name is one segment (spec 0334 R7, R11).
+  // The values that the builders join into a path stay inside the extension, and a command's name is one segment (spec 0334 R7).
   const escaping = pathFaults(dir, manifest, input.yaml);
   if (escaping.length > 0) return fault(escaping.join("; "));
 

@@ -18,8 +18,8 @@ export type ExtensionRequest =
       readonly subcommand: "install";
       readonly names: readonly string[];
       readonly clis: readonly ExtensionCli[];
-      /** `--allow-hooks`: the hooks of organization extensions are consented to without a question (spec 0334 R11). */
-      readonly allowHooks: boolean;
+      /** `--allow-code`: the organization extensions are consented to without a question (spec 0334 R11). */
+      readonly allowCode: boolean;
     }
   | { readonly subcommand: "list" };
 

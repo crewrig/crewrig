@@ -267,7 +267,7 @@ describe("install of a published extension (R1, R4, R8)", () => {
       runner,
       `const { runExtension } = await import(${JSON.stringify(pathToFileURL(index).href)});
 process.exitCode = await runExtension(
-  { subcommand: "install", names: ["hello-world"], clis: ["claude", "copilot", "antigravity"], allowHooks: false },
+  { subcommand: "install", names: ["hello-world"], clis: ["claude", "copilot", "antigravity"], allowCode: false },
   { versionRoot: ${JSON.stringify(rig.archive)}, orgDir: ${JSON.stringify(rig.root)}, env: ${JSON.stringify(rig.env)},
     io: { out: () => {}, err: (line) => console.error(line) } },
 );

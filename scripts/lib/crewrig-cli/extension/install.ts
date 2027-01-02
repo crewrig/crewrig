@@ -1,7 +1,7 @@
 // install.ts — the install of the `extension` family (spec 0321 R1 to R7, R12, R13; spec 0334 R3 to R11). The names are resolved first: core and
 // library names from the running version, locked names from the organization directory (R3 to R5). Nothing is written until every
 // extension the run names is fetched, verified and checked, its records and same-name routes too, and built for each assistant (R10).
-// Then the hooks are consented to (R11), and each assistant receives its core extensions, then its consented organization extensions. One
+// Then the organization extensions are consented to (R11), and each assistant receives its core extensions, then its consented organization extensions. One
 // failure stops the run with the failure named; a run that would write for an assistant checks its record before it writes (R8).
 
 import fs from "node:fs";

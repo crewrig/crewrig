@@ -245,7 +245,11 @@ if (path.basename(process.argv0).replace(/\\.exe$/i, "") === "gh") {
 
 export interface RunOptions {
   readonly clis?: readonly ExtensionCli[];
-  readonly allowHooks?: boolean;
+  /**
+   * `--allow-code`. Absent, it is given when the run has no scripted terminal, so that a test of another behaviour is not a test of
+   * consent; the consent tests pass it explicitly, with `false` for a run with no terminal and no flag (spec 0334 R11).
+   */
+  readonly allowCode?: boolean;
   /** The answers of a terminal, one per question; absent: the run has no terminal. */
   readonly answers?: readonly string[];
 }
@@ -294,7 +298,7 @@ export async function runOrg(
             subcommand: "install",
             names: request.names,
             clis: options.clis ?? [],
-            allowHooks: options.allowHooks ?? false,
+            allowCode: options.allowCode ?? options.answers === undefined,
           },
       {
         versionRoot: rig.archive,
@@ -363,7 +367,13 @@ export interface RecordDoc {
       readonly locations: readonly { path: string; registration: string }[];
       readonly checkable: boolean;
       readonly files: Record<string, string>;
-      readonly hooks: readonly { event: string; command: string }[];
+      readonly consent: {
+        readonly required: boolean;
+        readonly declared: {
+          readonly hooks: readonly { event: string; command: string }[];
+          readonly servers: readonly { kind: string; name: string; launch: string }[];
+        };
+      };
     }
   >;
 }

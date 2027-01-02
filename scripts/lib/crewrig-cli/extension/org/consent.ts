@@ -1,9 +1,12 @@
-// consent.ts — the consent to the hooks of organization extensions (spec 0334 R11; the trust statement of spec 0324 R13). Before any write, the
-// flow prints each hook an extension would install for a selected assistant, with its event and the command it launches, and asks, one
-// question per extension, with no as the default. `--allow-hooks` gives the answer without a question. A run with no terminal and no
-// `--allow-hooks` stops with a usage error that names the option. A refused extension is left out entirely; the others go on.
+// consent.ts — the consent to an organization extension (spec 0334 R11). Every optional organization extension that a run would install asks,
+// on each run, with no as the default: installing it runs its publisher's code. The question is preceded by what the extension declares (its
+// hooks with their commands, its MCP and language servers with their launch commands), which is not exhaustive. The consent informs; it does
+// not sandbox. `--allow-code` gives the answer without a question. A run with no terminal and no `--allow-code` prints what each extension
+// declares and stops with a usage error that names the option. A refused extension is left out entirely; the others go on. An extension
+// whose consent the caller gives (a forced one) is printed the same way and not asked.
 
 import type { ExtensionCli } from "../../runtime/families.ts";
+import type { RecordedServer } from "./record.ts";
 
 /** One hook of an extension that an assistant would receive: its native event and the command with the root token resolved. */
 export interface HookLine {
@@ -12,16 +15,28 @@ export interface HookLine {
   readonly command: string;
 }
 
-/** The trust statement that every hook prompt carries (spec 0324 R13, applied to an organization extension). */
-export const HOOK_STATEMENT =
-  "An organization hook is arbitrary code that runs with your privileges on every matching tool call or session end. " +
-  "Organization code is verified by nothing in the framework: only the review practice of the organization repository checks it.";
+/** The statement of every consent of a run: the code runs with the user's privileges, and the consent is not a sandbox (spec 0334 R11). */
+export const CONSENT_STATEMENT =
+  "Installing an organization extension runs its publisher's code with your privileges. This consent informs you; it does not sandbox that code. " +
+  "The barrier is the review of the organization repository and of its lock: nothing in the framework verifies organization code.";
 
-/** The lines that name one hook: the extension, the assistant, the event and the command it launches. */
-export function hookLinesOf(name: string, hooks: readonly HookLine[]): string[] {
-  return hooks.map(
-    (hook) => `  ${name}: ${hook.cli} hook on ${hook.event} launches: ${hook.command}`,
-  );
+/** The lines that say what one extension declares: its hooks per assistant, then its servers, with the list stated as not exhaustive. */
+export function declaredLines(
+  name: string,
+  version: string,
+  hooks: readonly HookLine[],
+  servers: readonly RecordedServer[],
+): string[] {
+  const lines = [
+    `${name} ${version} declares, and the list is not exhaustive (its skills, agents, commands and settings may run commands too):`,
+  ];
+  if (hooks.length === 0 && servers.length === 0) lines.push("  no hook and no server");
+  for (const hook of hooks) lines.push(`  ${hook.cli} hook on ${hook.event}: ${hook.command}`);
+  for (const server of servers) {
+    const kind = server.kind === "mcp" ? "MCP server" : "language server";
+    lines.push(`  ${kind} ${server.name}: ${server.launch}`);
+  }
+  return lines;
 }
 
 export type ConsentOutcome =
@@ -34,39 +49,40 @@ export function isYes(answer: string): boolean {
 }
 
 /**
- * The consent of the run (spec 0334 R11). `pending` holds, per extension that would install a hook, the lines of its hooks. `ask` asks one
- * question and resolves to the answer; it is not called when `allowHooks` is set. With no terminal and no `allowHooks`, the run is a usage
- * error and nothing is asked. `print` receives every line before its question.
+ * The consent of the run (spec 0334 R11). `pending` holds, for each organization extension that would be installed, the lines that state what
+ * it declares. An extension named in `implied` is printed and not asked: the caller gave its consent. `allowCode` gives every other answer
+ * without a question. With no terminal and no `allowCode`, every extension is printed and the run is a usage error; nothing is asked.
  */
-export async function askHookConsent(input: {
-  readonly pending: ReadonlyMap<string, readonly HookLine[]>;
-  readonly allowHooks: boolean;
+export async function askConsent(input: {
+  readonly pending: ReadonlyMap<string, readonly string[]>;
+  readonly implied: ReadonlySet<string>;
+  readonly allowCode: boolean;
   readonly interactive: boolean;
   readonly print: (line: string) => void;
   readonly ask: (question: string) => Promise<string>;
 }): Promise<ConsentOutcome> {
-  if (input.pending.size === 0) return { ok: true, consented: new Set() };
-  // The hooks are printed first, whether --allow-hooks answers yes or a run with no terminal stops (spec 0334 R11).
-  if (input.allowHooks || !input.interactive) {
-    input.print(HOOK_STATEMENT);
-    for (const [name, hooks] of input.pending) {
-      for (const line of hookLinesOf(name, hooks)) input.print(line);
-    }
-    if (input.allowHooks) return { ok: true, consented: new Set(input.pending.keys()) };
+  const consented = new Set<string>();
+  if (input.pending.size === 0) return { ok: true, consented };
+  input.print(CONSENT_STATEMENT);
+  const mustAsk = [...input.pending.keys()].some((name) => !input.implied.has(name));
+  if (mustAsk && !input.allowCode && !input.interactive) {
+    for (const lines of input.pending.values()) for (const line of lines) input.print(line);
     return {
       ok: false,
       usage: true,
       message:
-        "the organization extensions hold hooks, and no terminal answers for them: run again with --allow-hooks to consent, or in a terminal",
+        "the organization extensions need consent, and no terminal answers for them: run again with --allow-code to consent, or in a terminal",
     };
   }
-  input.print(HOOK_STATEMENT);
-  const consented = new Set<string>();
-  for (const [name, hooks] of input.pending) {
-    for (const line of hookLinesOf(name, hooks)) input.print(line);
-    const answer = await input.ask(`Install the hooks of ${name}? [y/N] `);
+  for (const [name, lines] of input.pending) {
+    for (const line of lines) input.print(line);
+    if (input.implied.has(name) || input.allowCode) {
+      consented.add(name);
+      continue;
+    }
+    const answer = await input.ask(`Install ${name}? [y/N] `);
     if (isYes(answer)) consented.add(name);
-    else input.print(`${name}: hooks refused; this extension is not installed.`);
+    else input.print(`${name}: refused; it is not installed and nothing is changed for it.`);
   }
   return { ok: true, consented };
 }

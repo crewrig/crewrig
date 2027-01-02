@@ -1,4 +1,4 @@
-// build.ts — the builds of one organization extension for one assistant, into the run's staging directory (spec 0334 R1, R2, R11). The
+// build.ts — the builds of one organization extension for one assistant, into the run's staging directory (spec 0334 R1, R2). The
 // builders of scripts/lib/extension render each copy with the launched-file delivery of spec 0334 (the files the artifact holds, and the folder
 // the copy is placed in). The hook file that an assistant's plugin loads is written here too, by the same emitter that build-extension uses.
 // Nothing is placed: placement (place.ts) copies what this module built. A refusal names the extension, the assistant and the fault.
@@ -25,7 +25,6 @@ import type { Outcome } from "../../author/extensions/forge-tools.ts";
 import type { ExtensionCli } from "../../runtime/families.ts";
 import { finalOf } from "./paths.ts";
 import type { RecordedHook } from "./record.ts";
-import { commandRoutes } from "./routes.ts";
 import type { Verified } from "./verify.ts";
 
 /** One built copy, ready to place: the folder the build holds, the folder it will occupy, its hooks and the lines of what it cannot receive. */
@@ -130,14 +129,7 @@ export async function buildFor(input: BuildInput): Promise<Outcome<Built>> {
   const ctx = await createCtx(base);
   if (ctx === null) return fault("could not start: the YAML library is missing");
   const notes = notesOf(cli, verified, ctx.table);
-  // The command routes are hooks too: each is asked for, covered by --allow-hooks and recorded (spec 0334 R11, owner decision 2027-01-02).
-  const routes = commandRoutes(verified, input.yaml, cli);
-  if (!routes.ok)
-    return {
-      ok: false,
-      message: `${verified.name} ${verified.version}: ${routes.message}; nothing was placed`,
-    };
-  const hooks: RecordedHook[] = [...hooksOf(cli, verified, ctx.table), ...routes.value];
+  const hooks = hooksOf(cli, verified, ctx.table);
   const root = path.join(input.staging, cli);
 
   if (cli === "gemini") {

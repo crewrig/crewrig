@@ -270,8 +270,8 @@ are unchanged.
 An organization extension is installed the same way, from the lock of the organization
 directory (spec 0334): `extension install <name>` downloads the locked release through the
 forge's own tool (`gh`, `glab`, `gt` or `tea`), checks its SHA-256 against the lock, builds it
-for each assistant and, once the hooks it declares are consented to (`--allow-hooks` or an answer
-at a terminal), places it: in the local marketplace of the flow for Claude Code
+for each assistant and, once its publisher's code is consented to (`--allow-code` or an answer
+at a terminal; the question lists what the extension declares), places it: in the local marketplace of the flow for Claude Code
 (`~/.crewrig/claude-marketplace`) and for Copilot CLI (`~/.crewrig/copilot-marketplace`), and in the
 shared placement for Gemini CLI and Antigravity CLI. The state of the flow is under
 `~/.crewrig/org-extensions/`: the cache, the records of each assistant and the saved hand edits.

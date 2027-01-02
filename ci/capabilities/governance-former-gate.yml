@@ -278,6 +278,7 @@ capabilities:
       - "scripts/lib/build-components/types.ts" # gap
       - "scripts/lib/ci-paths-gate/reference.ts" # gap
       - "scripts/lib/ci-pre-push/run.ts" # gap
+      - "scripts/lib/crewrig-cli/extension/org/declared.ts" # gap
       - "scripts/lib/crewrig-cli/runtime/run.ts" # gap
       - "scripts/lib/extension/types.ts" # gap
       - "scripts/lib/framework-release/vendor.ts" # gap

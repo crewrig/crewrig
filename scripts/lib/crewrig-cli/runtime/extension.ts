@@ -51,7 +51,7 @@ export async function runExtensionModule(
 
 /**
  * The request of the arguments that the parser accepted. For `install` the names come first, then `--cli <value>` pairs and
- * `--allow-hooks`, in any order (families.ts); undefined when a value is not one of the assistants, which the parser has already refused.
+ * `--allow-code`, in any order (families.ts); undefined when a value is not one of the assistants, which the parser has already refused.
  */
 function requestOf(subcommand: string, args: readonly string[]): ExtensionRequest | undefined {
   if (subcommand === "list") return { subcommand: "list" };
@@ -62,10 +62,10 @@ function requestOf(subcommand: string, args: readonly string[]): ExtensionReques
     index += 1;
   }
   const clis: ExtensionCli[] = [];
-  let allowHooks = false;
+  let allowCode = false;
   while (index < args.length) {
-    if (args[index] === "--allow-hooks") {
-      allowHooks = true;
+    if (args[index] === "--allow-code") {
+      allowCode = true;
       index += 1;
       continue;
     }
@@ -74,5 +74,5 @@ function requestOf(subcommand: string, args: readonly string[]): ExtensionReques
     clis.push(cli);
     index += 2;
   }
-  return { subcommand: "install", names, clis, allowHooks };
+  return { subcommand: "install", names, clis, allowCode };
 }

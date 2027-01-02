@@ -14,6 +14,7 @@ import { marketHomeOf } from "./paths.ts";
 import { placeAgy } from "./place-agy.ts";
 import { placeMarket } from "./place-market.ts";
 import { commitDir, replaceDir } from "./place-swap.ts";
+import { declaredServers } from "./declared.ts";
 import {
   changedFiles,
   hashTree,
@@ -122,7 +123,10 @@ export function placeOne(input: PlaceInput): Outcome<Placed> {
     locations: [{ path: built.final, registration }],
     checkable,
     files: hashTree(built.final),
-    hooks: built.hooks,
+    consent: {
+      required: true,
+      declared: { hooks: built.hooks, servers: declaredServers(input.manifest) },
+    },
   };
   for (const note of built.notes) input.say(note);
   return { ok: true, value: { cli: built.cli, name: built.name, copy } };

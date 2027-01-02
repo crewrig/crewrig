@@ -189,7 +189,7 @@ state of each assistant. `extension install <name>` installs the locked version,
 
 ```sh
 node crewrig extension install <name>...
-node crewrig extension install <name> --allow-hooks
+node crewrig extension install <name> --allow-code
 ```
 
 - The artifact is downloaded from the release the lock names, with `gh`, `glab`, or for a Gitea
@@ -203,10 +203,13 @@ node crewrig extension install <name> --allow-hooks
   its first call, naming the variable to set. `author publish` follows the same rule.
 - Each extension is built for every assistant it supports before anything is written. A refusal
   of any build, or of any check, writes nothing.
-- A hook of the extension runs with your privileges on every matching tool call or session end, and
-  organization code is verified by nothing in the framework. `install` prints each hook (its
-  extension, event and command) and asks, with `no` as the default. `--allow-hooks` gives the
-  answer without the question; a run with no terminal needs it, and otherwise exits with 2.
+- Each optional organization extension asks, on each run, with `no` as the default, because installing it runs
+  its publisher's code with your privileges. The question prints what the extension declares: its hooks with the
+  commands they launch, and its MCP and language servers with their launch commands. The list is not exhaustive,
+  since skills, agents, commands and settings may run commands too. `--allow-code` gives the answer without the
+  question; a run with no terminal needs it, and otherwise exits with 2. A refused extension is left out and the
+  others are installed. The consent informs; it does not sandbox. The barrier is the review of this repository and
+  of its lock, described in *Protect the repository* below.
 - A change you made by hand to an installed copy is saved under `~/.crewrig/org-extensions/saved/`
   before the copy is replaced, and the flow says where. A copy it cannot check is named as such.
 - A plugin of the same name that Claude Code or Copilot CLI installed by another route stops the
@@ -670,6 +673,15 @@ forge, and `node crewrig build` and `node crewrig setup` of a colleague ignore i
 a request must be up to date with it before it merges (*require branches up to date*): two requests then cannot merge
 the same version. When you delete an organization extension, run `node crewrig author lock <name>`: it removes that
 name from the lock, and the request that removes it is reviewed like any other.
+
+#### Protect the repository
+
+A colleague who consents to an organization extension runs its publisher's code, and the consent only informs them:
+nothing in the framework checks that code. Protect the default branch of this repository so that the review of
+`extensions/org/` and of the lock is the barrier: no direct push, and every change reaches the branch through a request
+that a second person approves (*require a review*, with at least one approval from a reviewer other than its author).
+The lock is part of that review: a colleague's install checks each archive against the digest that the lock holds
+(spec 0334 R7, R11).
 
 ### The pin
 

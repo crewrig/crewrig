@@ -5,7 +5,8 @@
 import readline from "node:readline";
 
 import { ioOf } from "./context.ts";
-import { askHookConsent, type HookLine } from "./org/consent.ts";
+import { askConsent, declaredLines, type HookLine } from "./org/consent.ts";
+import { declaredServers } from "./org/declared.ts";
 import { placeFor } from "./org/placement.ts";
 import { prepareOrg, type Prepared } from "./org/prepare.ts";
 import type { LockedExtension, OrgSource } from "./org/source.ts";
@@ -141,31 +142,38 @@ export async function installWithOrg(request: InstallRequest, run: OrgRun): Prom
   return 0;
 }
 
-/** The consent of the run: the extensions that may be placed, or the status of a refusal (spec 0334 R11). */
+/**
+ * The consent of the run (spec 0334 R11): every organization extension that would be placed for an assistant asks, with what it declares
+ * printed first. The extensions that may be placed, or the usage error of a run with no terminal and no `--allow-code`.
+ */
 async function consentTo(
   request: InstallRequest,
   prepared: Prepared,
   scope: CoreScope,
 ): Promise<
   | { readonly ok: true; readonly consented: ReadonlySet<string> }
-  | { readonly ok: false; readonly status: 1 | 2 }
+  | { readonly ok: false; readonly status: 2 }
 > {
-  const pending = new Map<string, HookLine[]>();
+  const pending = new Map<string, readonly string[]>();
   for (const item of prepared.extensions) {
-    const lines = item.builds.flatMap((build) =>
+    if (item.builds.length === 0) continue;
+    const hooks: HookLine[] = item.builds.flatMap((build) =>
       build.hooks.map((hook) => ({ cli: build.cli, event: hook.event, command: hook.command })),
     );
-    if (lines.length > 0) pending.set(item.locked.name, lines);
+    const { name, version } = item.locked;
+    pending.set(name, declaredLines(name, version, hooks, declaredServers(item.verified.manifest)));
   }
   const interactive = process.stdin.isTTY === true;
   const rl =
-    pending.size > 0 && !request.allowHooks && interactive
+    pending.size > 0 && !request.allowCode && interactive
       ? readline.createInterface({ input: process.stdin, output: process.stderr })
       : undefined;
   try {
-    const answer = await askHookConsent({
+    const answer = await askConsent({
       pending,
-      allowHooks: request.allowHooks,
+      // No caller gives consent in this run: a forced extension (spec B of #2665) names its consent here instead.
+      implied: new Set<string>(),
+      allowCode: request.allowCode,
       interactive,
       print: (line) => scope.run.io.out(line),
       ask: (question) =>
@@ -177,12 +185,7 @@ async function consentTo(
       scope.run.io.err(`Error: ${answer.message}`);
       return { ok: false, status: 2 };
     }
-    const consented = new Set(
-      prepared.extensions
-        .map((item) => item.locked.name)
-        .filter((name) => !pending.has(name) || answer.consented.has(name)),
-    );
-    return { ok: true, consented };
+    return { ok: true, consented: answer.consented };
   } finally {
     rl?.close();
   }

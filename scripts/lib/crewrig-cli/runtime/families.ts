@@ -174,10 +174,10 @@ export const FAMILIES: readonly FamilySpec[] = [
         maxOptions: EXTENSION_CLIS.length + 1,
         options: [
           { name: "--cli", takesValue: true, values: EXTENSION_CLIS, repeatable: true },
-          { name: "--allow-hooks", takesValue: false },
+          { name: "--allow-code", takesValue: false },
         ],
         positionals: [{ label: "<name>", variadic: true, alone: "all" }],
-        // The standard input is inherited: the flow asks before it writes the hooks of an organization extension (spec 0334 R11).
+        // The standard input is inherited: the flow asks before it writes an optional organization extension (spec 0334 R11).
         stdin: true,
         stdoutJson: false,
       },

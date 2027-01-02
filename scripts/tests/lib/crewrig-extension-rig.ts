@@ -263,7 +263,7 @@ export function installRequest(
   names: readonly string[],
   clis: readonly ExtensionCli[] = [],
 ): ExtensionRequest {
-  return { subcommand: "install", names, clis, allowHooks: false };
+  return { subcommand: "install", names, clis, allowCode: false };
 }
 
 /** Every file and directory under `dir`, keyed by its relative path: a directory is `dir`, a file its SHA-256 digest. */
