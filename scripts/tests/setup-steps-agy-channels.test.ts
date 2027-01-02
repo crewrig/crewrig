@@ -104,6 +104,7 @@ describe("agySessionRecording", { skip: POSIX_ONLY }, () => {
           asked.push({ id: q.id, cancel: q.cancel });
           return "no";
         },
+        chooseSet: async () => ({ kind: "ended" }),
         confirm: async () => undefined,
         close: () => {},
       },

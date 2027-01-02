@@ -38,7 +38,12 @@ function early(): never {
   throw new Error("a setup step asked a question before the prompter was created");
 }
 
-const NO_SESSION: PromptSession = { choose: early, confirm: early, close: () => undefined };
+const NO_SESSION: PromptSession = {
+  choose: early,
+  chooseSet: early,
+  confirm: early,
+  close: () => undefined,
+};
 
 function ioOf(deps: FlowDeps): Io {
   return {
@@ -59,6 +64,7 @@ function initialState(env: FlowDeps["env"]): FlowState {
     srAllHooksDisabled: false,
     agentsMdLines: 0,
     outcomes: [],
+    extensionFailures: [],
   };
 }
 
@@ -69,14 +75,21 @@ const ORG_SKIPPED_STEPS: ReadonlySet<string> = new Set(["deps-install", "copilot
  * The step list of a two-root run: the checkout's steps without the skipped ones, the distribution skills
  * (spec 0315 R8) right after the tier installs, or before the summary when a descriptor has no tier step, then the
  * organization hooks (spec 0324 R16), whose entries come after those of every framework hook, and the install record
- * (R25) right before the summary, once every install of the run has happened.
+ * (R25) right before the summary, once every install of the run has happened. `withExtensions` adds the organization
+ * extensions step (spec 0335) after the install record, so that a Ctrl-C at its question leaves the record complete.
  */
-export function orgSteps(steps: readonly StepId[]): StepId[] {
+export function orgSteps(steps: readonly StepId[], withExtensions = false): StepId[] {
   const kept = steps.filter((id) => !ORG_SKIPPED_STEPS.has(id));
   const tiers = kept.indexOf("tiers");
   kept.splice(tiers < 0 ? Math.max(kept.length - 1, 0) : tiers + 1, 0, "distribution-skills");
   const summary = kept.indexOf("summary");
-  kept.splice(summary < 0 ? kept.length : summary, 0, "org-hooks", "install-record");
+  kept.splice(
+    summary < 0 ? kept.length : summary,
+    0,
+    "org-hooks",
+    "install-record",
+    ...(withExtensions ? (["org-extensions"] as const) : []),
+  );
   return kept;
 }
 
@@ -90,10 +103,13 @@ export async function runSetup(descriptor: SetupDescriptor, deps: FlowDeps): Pro
   let status = 0;
   try {
     const parsed = parseSetupArgv(deps.argv, io);
-    const answers = createAnswers(parsed, descriptor.cli, io);
+    const answers = createAnswers(parsed, descriptor.cli, io, deps.org?.extensions);
     // A two-root run (spec 0315 R6) installs no dependencies and no Copilot workspace file: the
     // version root is a cache, and the organization directory is never written.
-    const steps = deps.org === undefined ? descriptor.steps : orgSteps(descriptor.steps);
+    const steps =
+      deps.org === undefined
+        ? descriptor.steps
+        : orgSteps(descriptor.steps, deps.steps?.["org-extensions"] !== undefined);
     // `ctx.env` is the flow-owned `state.env`: `tls-offer` merges into it and the spawner reads it.
     // `floorVerdicts` lives for this run only: the floor guard starts once per `PATH`, not once per check.
     const run: SetupCtx = {
@@ -158,5 +174,7 @@ export async function runSetup(descriptor: SetupDescriptor, deps: FlowDeps): Pro
   // Only a completed run knows which questions it never asked; an early exit would name every later one.
   const warning = status === 0 ? unusedWarning(unused) : undefined;
   if (warning !== undefined) io.err(warning);
-  return status;
+  // The organization extensions that failed are named last, and the run then exits 1 (spec 0335 R8).
+  for (const line of state.extensionFailures) io.err(line);
+  return state.extensionFailures.length > 0 && status === 0 ? 1 : status;
 }

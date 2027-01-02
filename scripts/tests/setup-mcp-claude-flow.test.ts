@@ -79,6 +79,7 @@ const ctx = (platform: NodeJS.Platform = "linux") => ({
 });
 const session = (answer: string | undefined): PromptSession => ({
   choose: async (q) => (asked.push(q), answer),
+  chooseSet: async () => ({ kind: "ended" }),
   confirm: async () => answer,
   close: () => undefined,
 });

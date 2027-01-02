@@ -95,6 +95,7 @@ export function harness(options: HarnessOptions): Harness {
       asked.push(q.id);
       return options.answers?.[q.id] ?? q.options[0];
     },
+    chooseSet: async () => ({ kind: "ended" }),
     confirm: async (id, _header, choices) => {
       asked.push(id);
       return options.answers?.[id] ?? choices?.[0];
@@ -132,6 +133,7 @@ export function harness(options: HarnessOptions): Harness {
     srTranscriptWired: false,
     srAllHooksDisabled: false,
     agentsMdLines: 0,
+    extensionFailures: [],
     outcomes: [],
   };
   const deps: FlowDeps = {

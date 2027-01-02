@@ -91,6 +91,23 @@ export const RETIRED_PROMPT_IDS: ReadonlyMap<string, readonly string[]> = new Ma
   ["install-seqthink", ["yes", "no"]],
 ]);
 
+/**
+ * The organization extension questions (spec 0335 R2, R5). They are outside the frozen inventory: an organization run accepts them only
+ * for the names it offers, and a checkout never does (answers.ts).
+ */
+export const EXTENSIONS_ID = "extensions";
+const EXTENSION_CONSENT_PREFIX = "extension-consent.";
+
+/** The id of the consent question of the organization extension `name` (spec 0335 R5). */
+export const extensionConsentId = (name: string): string => `${EXTENSION_CONSENT_PREFIX}${name}`;
+
+/** The extension a consent id names, or `undefined` when `id` is not a consent id. */
+export function extensionConsentName(id: string): string | undefined {
+  return id.startsWith(EXTENSION_CONSENT_PREFIX)
+    ? id.slice(EXTENSION_CONSENT_PREFIX.length)
+    : undefined;
+}
+
 const BY_ID: ReadonlyMap<string, PromptRow> = new Map(PROMPT_INVENTORY.map((r) => [r.id, r]));
 
 export function isPromptId(id: unknown): id is string {
