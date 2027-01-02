@@ -52,6 +52,19 @@ const WAITING_CLAUDE = [
   "",
 ].join("\n");
 
+/** A stub claude whose `plugin install` sends SIGINT to the run alone (its parent), then succeeds and lists the plugin. */
+const SIGNALLING_CLAUDE = [
+  "#!/bin/sh",
+  "export PATH=/usr/bin:/bin",
+  'case "$*" in',
+  '  *"plugin list"*)',
+  `    if [ -f "$INSTALLED_MARKER" ]; then echo '[{"id":"kit@crewrig-launcher"}]'; else echo "[]"; fi ;;`,
+  '  *"plugin install"*) : > "$INSTALLED_MARKER"; kill -INT $PPID; sleep 1 ;;',
+  "esac",
+  "exit 0",
+  "",
+].join("\n");
+
 /** Two organization extensions: `kit` declares a hook and an MCP server with an environment, `guard` a plain server. */
 function publishTwo(rig: OrgRig, cache: boolean): void {
   publish(
@@ -248,6 +261,21 @@ describe(
         fs.existsSync(path.join(rig.home, ".crewrig", "org-extensions", "records", "claude.json")),
         false,
       );
+    });
+
+    // The signal reaches the worker only, not the launcher: a listener left behind by the question would swallow it.
+    test("after y, a SIGINT to the run alone ends it: the question's listener is gone", async () => {
+      const { w, rig } = await world();
+      const marker = path.join(w.rig.root, "installed");
+      fs.writeFileSync(path.join(w.stubs.dir, "claude"), SIGNALLING_CLAUDE, { mode: 0o755 });
+      const result = await ptyRun(w, ["extension", "install", "kit", "--cli", "claude"], ["y"], {
+        env: { INSTALLED_MARKER: marker },
+      });
+      const text = result.transcript.toString("utf8");
+      assert.equal(fs.existsSync(marker), true, text);
+      assert.notEqual(result.status, 0, text);
+      assert.equal(text.includes("[INSTALLED]"), false, text);
+      assert.equal(fs.existsSync(recordFile(rig, "claude")), false);
     });
 
     test("Ctrl-C read by readline on a terminal that is the output too: the entry run directly, exit 1", async () => {
