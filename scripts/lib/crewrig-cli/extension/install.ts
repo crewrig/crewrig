@@ -1,46 +1,86 @@
-// install.ts — the install of the `extension` family (spec 0321 R1 to R7, R12, R13). The checks of trees.ts run first and
-// nothing is written when one fails. Then each assistant present is driven through the installer modules of
-// scripts/lib/install/ (R11), with the inputs of the flow: the archive's tree, the stable renders (R12), the Claude Code
-// marketplace of the flow (R1) and the vendored YAML library. A failure while placing names the assistant and the step
-// and stops the run; nothing is rolled back (R6, R7).
+// install.ts — the install of the `extension` family (spec 0321 R1 to R7, R12, R13; spec 0334 R3 to R11). The names are resolved first: core and
+// library names from the running version, locked names from the organization directory (R3 to R5). Nothing is written until every
+// extension the run names is fetched, verified and checked, its records and same-name routes too, and built for each assistant (R10).
+// Then the organization extensions are consented to (R11), and each assistant receives its core extensions, then its consented organization extensions. One
+// failure stops the run with the failure named; a run that would write for an assistant checks its record before it writes (R8).
 
+import fs from "node:fs";
+
+import { ASSISTANTS, presentOn } from "./assistants.ts";
+import { ioOf } from "./context.ts";
+import { homeOf } from "../../install/ctx.ts";
+import { loadVendoredYaml } from "../compile.ts";
 import type { ExtensionCli } from "../runtime/families.ts";
 import type { ExtensionRequest, ExtensionRun } from "./index.ts";
-import {
-  ASSISTANTS,
-  MARKET_NAME,
-  claudeMarketHome,
-  geminiBuildRootOf,
-  presentOn,
-  renderRootOf,
-} from "./assistants.ts";
-import { entryInputOf, installCtxOf } from "./context.ts";
-import { loadVendoredYaml } from "../compile.ts";
-import { installAntigravityExtension } from "../../install/antigravity-plugin.ts";
-import { installClaudePlugin } from "../../install/claude-plugin.ts";
-import { installCopilotPlugin } from "../../install/copilot-plugin.ts";
-import { installOne } from "../../install/extension.ts";
-import type { ExtensionInputs } from "../../install/extension.ts";
-import { homeOf } from "../../install/ctx.ts";
+import { placeCoreFor, type CoreScope } from "./install-core.ts";
+import { makeStaging } from "./org/fetch.ts";
+import { stagingRootOf } from "./org/paths.ts";
+import { readOrg } from "./org/source.ts";
+import { installWithOrg, quoted, resolveLocked, type OrgPart } from "./install-org.ts";
 import { pickExtensions } from "./trees.ts";
 import type { Extension, Trees } from "./trees.ts";
 
 type InstallRequest = Extract<ExtensionRequest, { readonly subcommand: "install" }>;
 
-interface Scope {
-  readonly run: ExtensionRun;
-  readonly trees: Trees;
-  readonly home: string;
-  readonly yaml: unknown;
+/** The core and library names a run without an organization directory can install. */
+const available = (trees: Trees): string => {
+  const names = [...new Set(trees.extensions.map((extension) => extension.name))];
+  return names.length > 0 ? names.join(", ") : "none";
+};
+
+/** Remove a directory that is empty; a directory that holds anything stays. */
+function removeIfEmpty(dir: string): void {
+  try {
+    fs.rmdirSync(dir);
+  } catch {
+    // Not empty, or already gone: either way nothing is removed.
+  }
 }
 
-/** Install the requested extensions for the assistants present; 0 on success, 1 on a failed check or placement. */
+/** Install the requested extensions for the assistants present; 0 on success, 1 on a failed check or placement, 2 on a consent that needs a terminal. */
 export async function installFlow(
   request: InstallRequest,
   trees: Trees,
   run: ExtensionRun,
-): Promise<0 | 1> {
-  const picked = pickExtensions(trees, request.names);
+): Promise<0 | 1 | 2> {
+  const coreNames = new Set(trees.extensions.map((extension) => extension.name));
+  const all = request.names.includes("all");
+  const outside = request.names.filter((name) => name !== "all" && !coreNames.has(name));
+
+  // A core or library name is read against the lock too, for the clash of R4; a run that names only those succeeds whatever the files say (R5).
+  const coreNamed = request.names.some((name) => coreNames.has(name));
+  let org: OrgPart | undefined;
+  if (all || outside.length > 0 || coreNamed) {
+    const reading = readOrg(run.orgDir, "extension install");
+    if (!reading.configured) {
+      if (outside.length > 0) {
+        run.io.err(
+          `Error: no extension named ${quoted(outside)} is held by the core or library tiers, and ${run.orgDir} is not an organization directory (no crewrig.config.toml); available extensions: ${available(trees)}.`,
+        );
+        return 1;
+      }
+    } else if (reading.faults.length > 0 || reading.source === undefined) {
+      if (all || outside.length > 0) {
+        for (const line of reading.faults) run.io.err(`Error: ${line}`);
+        return 1;
+      }
+    } else {
+      const resolved = resolveLocked(reading.source, request.names, coreNames, trees, all);
+      if (!resolved.ok) {
+        run.io.err(`Error: ${resolved.message}`);
+        return 1;
+      }
+      // Core or library names that the lock does not hold keep the core path, as before the clash check (R4).
+      if (all || outside.length > 0 || resolved.selected.length > 0) {
+        org = { source: reading.source, selected: resolved.selected };
+      }
+    }
+  }
+
+  const picked = pickExtensions(
+    trees,
+    all ? ["all"] : request.names.filter((name) => coreNames.has(name)),
+  );
   if (!picked.ok) {
     run.io.err(picked.message);
     return 1;
@@ -50,7 +90,8 @@ export async function installFlow(
     for (const line of problems) run.io.err(line);
     return 1;
   }
-  if (picked.picked.length === 0) {
+  const selected = org?.selected ?? [];
+  if (picked.picked.length === 0 && selected.length === 0) {
     run.io.out("No extension to install: the core and library tiers hold none.");
     return 0;
   }
@@ -75,75 +116,49 @@ export async function installFlow(
     );
     return 1;
   }
-  const scope: Scope = { run, trees, home, yaml };
-  const names = picked.picked.map((extension) => extension.name).join(", ");
+  const scope: CoreScope = { run, trees, home, yaml };
+  if (org === undefined) return placeCoreOnly(requested, present, picked.picked, scope);
+
+  for (const cli of requested) {
+    if (!present.includes(cli)) run.io.out(`[SKIPPED] ${cli}: not present on this machine`);
+  }
+  const staging = makeStaging(home);
+  try {
+    return await installWithOrg(request, {
+      org,
+      picked: picked.picked,
+      present,
+      scope,
+      home,
+      staging,
+      yaml,
+    });
+  } finally {
+    fs.rmSync(staging, { recursive: true, force: true });
+    removeIfEmpty(stagingRootOf(home));
+  }
+}
+
+/** A run with no organization part: the core and library extensions, placed as before for each assistant, in the report order. */
+async function placeCoreOnly(
+  requested: readonly ExtensionCli[],
+  present: readonly ExtensionCli[],
+  extensions: readonly Extension[],
+  scope: CoreScope,
+): Promise<0 | 1> {
   for (const cli of requested) {
     if (!present.includes(cli)) {
-      run.io.out(`[SKIPPED] ${cli}: not present on this machine`);
+      scope.run.io.out(`[SKIPPED] ${cli}: not present on this machine`);
       continue;
     }
-    const failed = await placeAll(cli, picked.picked, scope);
+    const failed = await placeCoreFor(cli, extensions, scope);
     if (failed !== undefined) {
-      run.io.err(`[FAILED] ${cli}: ${failed}`);
+      scope.run.io.err(`[FAILED] ${cli}: ${failed}`);
       return 1;
     }
-    run.io.out(`[INSTALLED] ${cli}: ${names}`);
+    scope.run.io.out(
+      `[INSTALLED] ${cli}: ${extensions.map((extension) => extension.name).join(", ")}`,
+    );
   }
   return 0;
-}
-
-/** Place every extension for one assistant; the step that failed, or undefined when all were placed. */
-async function placeAll(
-  cli: ExtensionCli,
-  extensions: readonly Extension[],
-  scope: Scope,
-): Promise<string | undefined> {
-  for (const extension of extensions) {
-    let status: number;
-    try {
-      status = await placeOne(cli, extension, scope);
-    } catch (error) {
-      scope.run.io.err(`Error: ${error instanceof Error ? error.message : String(error)}`);
-      status = 1;
-    }
-    if (status !== 0) return `install ${extension.name}`;
-  }
-  return undefined;
-}
-
-/** One installer module's call for one extension and assistant; its status (0 or 1). */
-function placeOne(cli: ExtensionCli, extension: Extension, scope: Scope): Promise<number> {
-  const { run, trees, home, yaml } = scope;
-  const name = extension.name;
-  switch (cli) {
-    case "gemini": {
-      const inputs: ExtensionInputs = {
-        treeDir: trees.dist,
-        buildRoot: geminiBuildRootOf(home, name),
-        yaml,
-      };
-      return installOne(installCtxOf(run), name, "install", [], inputs).then(normalise);
-    }
-    case "claude":
-      return installClaudePlugin(entryInputOf(run, [name], yaml), {
-        treeDir: trees.dist,
-        marketHome: claudeMarketHome(home),
-        marketName: MARKET_NAME,
-      }).then(normalise);
-    case "copilot":
-      return installCopilotPlugin(entryInputOf(run, [name], yaml), {
-        treeDir: trees.dist,
-        renderRoot: renderRootOf("copilot", home),
-      }).then(normalise);
-    case "antigravity":
-      return installAntigravityExtension(entryInputOf(run, [name], yaml), {
-        treeDir: trees.dist,
-        renderRoot: renderRootOf("antigravity", home),
-      }).then(normalise);
-  }
-}
-
-/** The modules return their status; only 0 is success, every other value is the failure of R7. */
-function normalise(status: number): number {
-  return status === 0 ? 0 : 1;
 }

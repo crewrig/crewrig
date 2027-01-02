@@ -1,8 +1,8 @@
-// index.ts — the flow of the internal `extension` family (spec 0321 R1 to R9). The family's plumbing (runtime/families.ts,
-// runtime/args.ts, runtime/env-policy.ts, runtime/extension.ts, run.ts, worker.ts) parses the request and calls
-// runExtension. The flow reads the extensions of the running version, checks them, and then either installs them for the
-// assistants present (install.ts) or lists them (list.ts). The codes are 0, 1 and 2 only (0321 R7; 10 to 14 belong to the
-// launcher). A request that reaches this point has been accepted, so 2 is never returned here.
+// index.ts — the flow of the internal `extension` family (spec 0321 R1 to R9; spec 0334 R3 to R11). The family's plumbing (runtime/families.ts,
+// runtime/args.ts, runtime/env-policy.ts, runtime/extension.ts, run.ts, worker.ts) parses the request and calls runExtension. The flow reads
+// the extensions of the running version and, in an organization directory, the organization's files; it then either installs them for the
+// assistants present (install.ts) or lists them (list.ts). The codes are 0, 1 and 2 (0321 R7; 10 to 14 belong to the launcher). Code 2 is
+// also a usage error of the flow: a consent that needs a terminal, which names the option that gives it (spec 0334 R11).
 
 import { installFlow } from "./install.ts";
 import { listFlow } from "./list.ts";
@@ -18,6 +18,8 @@ export type ExtensionRequest =
       readonly subcommand: "install";
       readonly names: readonly string[];
       readonly clis: readonly ExtensionCli[];
+      /** `--allow-code`: the organization extensions are consented to without a question (spec 0334 R11). */
+      readonly allowCode: boolean;
     }
   | { readonly subcommand: "list" };
 
@@ -25,6 +27,8 @@ export type ExtensionRequest =
 export interface ExtensionRun {
   /** The root of the running version: the flow reads `<versionRoot>/dist/extensions` and writes nothing beneath it (0321 R12). */
   readonly versionRoot: string;
+  /** The working directory the command was run in: the organization directory of spec 0334 R3, checked by the flow before it is read. */
+  readonly orgDir: string;
   /** The environment the family keeps: the closed base only, no CrewRig or MemPalace variable (0321 R7). */
   readonly env: NodeJS.ProcessEnv;
   /** One line per call on each stream; the parent's writers escape every line before it reaches the terminal (0319 R8). */

@@ -31,12 +31,13 @@ function exitStatus(status: number | null, signal: NodeJS.Signals | null): numbe
 /**
  * Run `argv` (tool name first) and return its exit status; a refused or missing tool is 127 or 1.
  * `allowSpaces` lets a path argument hold spaces through a Windows `.cmd` shim (a home such as
- * `C:\Users\John Doe`); it is passed for path arguments only.
+ * `C:\Users\John Doe`); it is passed for path arguments only. `stdin: "ignore"` closes the tool's standard input, so the
+ * tool cannot read the answer of a question the flow asks (spec 0334 R11).
  */
 export function runTool(
   tool: ToolEnv,
   argv: readonly string[],
-  opts: { readonly allowSpaces?: boolean } = {},
+  opts: { readonly allowSpaces?: boolean; readonly stdin?: "ignore" } = {},
 ): number {
   const name = argv[0] ?? "";
   let file = name;
@@ -62,7 +63,7 @@ export function runTool(
     args = [...plan.args];
   }
   const res = spawnSync(file, args, {
-    stdio: "inherit",
+    stdio: [opts.stdin === "ignore" ? "ignore" : "inherit", "inherit", "inherit"],
     env: { ...tool.env },
     windowsVerbatimArguments: verbatim,
   });

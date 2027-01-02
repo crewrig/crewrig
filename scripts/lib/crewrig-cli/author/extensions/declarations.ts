@@ -127,6 +127,14 @@ function removalFindings(value: JsonValue | undefined): Finding[] {
 }
 
 /**
+ * The options of the check. `forcedUnheld: "ignore"` leaves out the one finding that a forced name nothing holds: the install reads the
+ * lock and the directories, which a forced name of the lock may not have yet (spec 0334 R5). `author` keeps every finding.
+ */
+export interface DeclarationOptions {
+  readonly forcedUnheld?: "report" | "ignore";
+}
+
+/**
  * The findings of the declarations file (spec 0332 R1 to R4). `extensionNames` holds the names of every organization extension:
  * a forced name that none holds is an error. `extensionsExist` says whether the declarations are required.
  */
@@ -134,6 +142,7 @@ export function declarationFindings(
   orgDir: string,
   extensionNames: ReadonlySet<string>,
   extensionsExist: boolean,
+  options: DeclarationOptions = {},
 ): Declarations {
   const link = linkOn(orgDir, DECLARATIONS_FILE);
   if (link !== undefined) return { present: false, findings: [symlinkFinding(link)] };
@@ -176,6 +185,13 @@ export function declarationFindings(
     if (!Array.isArray(forced)) findings.push(fail("forced must be a list of extension names"));
     else {
       for (const name of forced) {
+        if (
+          typeof name === "string" &&
+          options.forcedUnheld === "ignore" &&
+          !extensionNames.has(name)
+        ) {
+          continue;
+        }
         if (typeof name !== "string" || !extensionNames.has(name)) {
           findings.push(
             fail(`forced names ${JSON.stringify(name)}, which no organization extension holds`),
@@ -193,6 +209,32 @@ export interface PublicationPlace {
   readonly forge: "github" | "gitlab" | "gitea";
   readonly host: string;
   readonly repository: string;
+}
+
+/**
+ * The assistants the declarations name (spec 0332 R2), or undefined when the file names none, is absent, a link or unreadable.
+ * Read only after `declarationFindings` has passed the file.
+ */
+export function readDeclaredAssistants(orgDir: string): readonly string[] | undefined {
+  const doc = readDeclarationsDoc(orgDir);
+  const list = doc?.get("assistants");
+  if (!Array.isArray(list)) return undefined;
+  return list.filter((item): item is string => typeof item === "string");
+}
+
+/** The parsed declarations of `orgDir`, or undefined when the file is absent, a link, unreadable or not an object. */
+function readDeclarationsDoc(orgDir: string): Map<string, JsonValue> | undefined {
+  if (linkOn(orgDir, DECLARATIONS_FILE) !== undefined) return undefined;
+  if (!regularFileAt(orgDir, DECLARATIONS_FILE)) return undefined;
+  try {
+    const doc = parseJson(
+      fs.readFileSync(path.join(orgDir, DECLARATIONS_FILE), "utf8"),
+      DECLARATIONS_FILE,
+    );
+    return isObjectValue(doc) ? doc : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**

@@ -190,7 +190,9 @@ async function publish(
   const place: PublicationPlace | undefined = readPublicationPlace(orgDir);
   const location = originLocation(orgDir);
   const forge = location === undefined ? undefined : originForge(location, place);
-  const auth = authEnvironment(location, forge, env);
+  const granted = authEnvironment(location, forge, env);
+  if (!granted.ok) return fail(request, `${granted.message}. Nothing was published.`);
+  const auth = granted.value;
 
   // 2. With --propose, a read-only look at origin: a refused access stops the run here, before any check that reads a file (R6).
   let probe: RemoteProbe | undefined;

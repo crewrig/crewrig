@@ -1535,6 +1535,18 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   - Listing: Claude Code and Copilot CLI through their own `plugin list --json`, Gemini CLI and Antigravity CLI through the
     shared placement; the states are `installed`, `not installed`, `not present` and `unknown`. See `parity-gaps.md` for
     the differences between the assistants.
+  - **Organization extensions (spec 0334):** `node crewrig extension install <name>...` from an organization directory
+    installs the locked organization extensions, each at its locked version, for the assistants present. Every extension is
+    built for each assistant before consent and before the first write; placement only saves, swaps, registers and records.
+    Placements: Claude Code, the marketplace `crewrig-launcher` at `<home>/.crewrig/claude-marketplace/<name>`, registered
+    with `claude plugin marketplace add` and read in place; Copilot CLI, a local marketplace of the flow at
+    `<home>/.crewrig/copilot-marketplace/<name>` (decision D1 of #2665), installed by `copilot plugin install <name>@<market>`;
+    Gemini CLI, `<home>/.gemini/extensions/<name>`, as the task form; Antigravity CLI, `agy plugin install` of the built copy,
+    then its tokens resolved at `<home>/.gemini/config/plugins/<name>`. Records, cache, staging and saved hand edits are under
+    `<home>/.crewrig/org-extensions/`. Each optional organization extension needs consent on each run, default no, as a whole (`--allow-code`, or an answer at a terminal; consent informs, it does not sandbox); a same-name plugin
+    that Claude Code or Copilot CLI lists from another route stops the install before any write. `extension list` shows the
+    locked rows, with `unsupported` and the recorded version. Unverified on real assistants: the Copilot CLI marketplace
+    manifest format (assumed to be the Claude Code one) and `claude plugin update` (spec 0334 R15).
 
 ### 15 — Build-components target and tier flags
 

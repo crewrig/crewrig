@@ -181,6 +181,44 @@ Where it installs matters if you also use fork mode on the same machine:
   last install wins. For Antigravity the flow runs `agy plugin install`, then resolves the
   tokens of its `mcp_config.json`.
 
+#### Install an organization extension
+
+An extension your organization publishes is listed in `extensions/org/crewrig-extensions.lock.json`.
+`extension list` shows it after the core and library extensions, with the locked version and the
+state of each assistant. `extension install <name>` installs the locked version, and nothing else:
+
+```sh
+node crewrig extension install <name>...
+node crewrig extension install <name> --allow-code
+```
+
+- The artifact is downloaded from the release the lock names, with `gh`, `glab`, or for a Gitea
+  place `gt` (2.3.0 or later) or `tea`, whichever is logged in for the declared host. It is
+  checked against the lock's SHA-256 before anything is extracted, and kept in
+  `~/.crewrig/org-extensions/cache/`; a cached artifact installs with no forge tool and no network.
+- A token variable (`GH_TOKEN`, `GITLAB_TOKEN`, `GITEA_TOKEN` and their enterprise forms) reaches the
+  tool only for a host that your environment names: `GH_HOST`, `GITLAB_HOST` or `GITEA_INSTANCE_URL`,
+  the CI's own server variables, or a login of the tool for that host. `github.com` and `gitlab.com` need
+  no variable. The declared host never designates one: a token for any other host stops the run before
+  its first call, naming the variable to set. `author publish` follows the same rule.
+- Each extension is built for every assistant it supports before anything is written. A refusal
+  of any build, or of any check, writes nothing.
+- Each optional organization extension asks, on each run, with `no` as the default, because installing it runs
+  its publisher's code with your privileges. The question prints what the extension declares: its hooks with the
+  commands they launch, and its MCP and language servers with their launch commands. The list is not exhaustive,
+  since skills, agents, commands and settings may run commands too. `--allow-code` gives the answer without the
+  question; a run with no terminal needs it, and otherwise exits with 2. A refused extension is left out and the
+  others are installed. The consent informs; it does not sandbox. The barrier is the review of this repository and
+  of its lock, described in *Protect the repository* below.
+- A change you made by hand to an installed copy is saved under `~/.crewrig/org-extensions/saved/`
+  before the copy is replaced, and the flow says where. A copy it cannot check is named as such.
+- A plugin of the same name that Claude Code or Copilot CLI installed by another route stops the
+  install before any write, with the command that removes it.
+- The records of the installed copies are in `~/.crewrig/org-extensions/records/`, one file per
+  assistant. Removing an extension is not yet part of the flow.
+
+This is the same internal, unstable family as above; it may change without a SemVer promise.
+
 ### Propose a skill or an agent
 
 A skill is a folder `artifacts/org/skills/<name>/` holding a `SKILL.md`. An agent is a
@@ -635,6 +673,15 @@ forge, and `node crewrig build` and `node crewrig setup` of a colleague ignore i
 a request must be up to date with it before it merges (*require branches up to date*): two requests then cannot merge
 the same version. When you delete an organization extension, run `node crewrig author lock <name>`: it removes that
 name from the lock, and the request that removes it is reviewed like any other.
+
+#### Protect the repository
+
+A colleague who consents to an organization extension runs its publisher's code, and the consent only informs them:
+nothing in the framework checks that code. Protect the default branch of this repository so that the review of
+`extensions/org/` and of the lock is the barrier: no direct push, and every change reaches the branch through a request
+that a second person approves (*require a review*, with at least one approval from a reviewer other than its author).
+The lock is part of that review: a colleague's install checks each archive against the digest that the lock holds
+(spec 0334 R7, R11).
 
 ### The pin
 

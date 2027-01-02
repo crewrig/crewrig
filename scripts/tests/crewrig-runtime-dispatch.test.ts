@@ -698,7 +698,7 @@ describe("R1, R2: the history and machine families refuse what their tables do n
 
 describe("R1, R2, R9: the extension family (internal) refuses what its table does not hold, and writes nothing", () => {
   const INSTALL_ACCEPTED =
-    "Accepted: <name>\\.\\.\\. or all; --cli \\(claude, gemini, copilot, antigravity\\)\\.";
+    "Accepted: <name>\\.\\.\\. or all; --cli \\(claude, gemini, copilot, antigravity\\), --allow-code\\.";
 
   /** The refusals of the table: each argument list, and the message it must print. Every row exits 2 and writes nothing. */
   const REFUSED: ReadonlyArray<readonly [readonly string[], RegExp]> = [
@@ -725,6 +725,10 @@ describe("R1, R2, R9: the extension family (internal) refuses what its table doe
       new RegExp(`option not accepted\\. ${INSTALL_ACCEPTED}`),
     ],
     [["extension", "install", "hello-world", "--force", "--cli", "claude"], /option not accepted/],
+    [
+      ["extension", "install", "hello-world", "--allow-hooks"],
+      new RegExp(`option not accepted\\. ${INSTALL_ACCEPTED}`),
+    ],
     // The names come first: an option before the first name leaves no name, so the name is the missing operand.
     [
       ["extension", "install", "--cli", "claude", "hello-world"],
@@ -807,7 +811,7 @@ describe("R1, R2, R9: the extension family (internal) refuses what its table doe
     assert.deepEqual(family.subcommands[0]?.positionals?.[0]?.alone, "all");
     assert.deepEqual(
       family.subcommands[0]?.options.map((option) => option.name),
-      ["--cli"],
+      ["--cli", "--allow-code"],
     );
   });
 });

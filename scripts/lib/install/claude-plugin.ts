@@ -44,17 +44,14 @@ export async function installClaudePlugin(
   const added = runTool(
     ctx,
     ["claude", "plugin", "marketplace", "add", marketHome, "--scope", "user"],
-    { allowSpaces: true },
+    { allowSpaces: true, stdin: inputs.toolStdin },
   );
   if (added !== 0) return added;
-  const installed = runTool(ctx, [
-    "claude",
-    "plugin",
-    "install",
-    `${name}@${market}`,
-    "--scope",
-    "user",
-  ]);
+  const installed = runTool(
+    ctx,
+    ["claude", "plugin", "install", `${name}@${market}`, "--scope", "user"],
+    { stdin: inputs.toolStdin },
+  );
   if (installed !== 0) return installed;
   ctx.io.out("");
   ctx.io.out(`Plugin installed via marketplace '${market}'.`);

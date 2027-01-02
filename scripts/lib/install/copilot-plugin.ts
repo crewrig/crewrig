@@ -27,7 +27,10 @@ export async function installCopilotPlugin(
   const built = await buildPlugin(ctx, "copilot", prepared.extDir, out);
   if (built !== 0) return built;
   // The render path is a path argument: it may hold a space (`C:\Users\John Doe`) through a `.cmd` shim.
-  const status = runTool(ctx, ["copilot", "plugin", "install", out], { allowSpaces: true });
+  const status = runTool(ctx, ["copilot", "plugin", "install", out], {
+    allowSpaces: true,
+    stdin: inputs.toolStdin,
+  });
   if (status !== 0) return status;
   ctx.io.out("");
   ctx.io.out(`Plugin '${prepared.name}' installed. Run: copilot plugin list`);

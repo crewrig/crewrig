@@ -2300,6 +2300,7 @@ check-test-select-selftest:
         - "scripts/lib/build-components/types.ts"
         - "scripts/lib/ci-paths-gate/reference.ts"
         - "scripts/lib/ci-pre-push/run.ts"
+        - "scripts/lib/crewrig-cli/extension/org/declared.ts"
         - "scripts/lib/crewrig-cli/runtime/run.ts"
         - "scripts/lib/extension/types.ts"
         - "scripts/lib/framework-release/vendor.ts"
