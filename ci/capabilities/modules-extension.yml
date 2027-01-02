@@ -93,6 +93,7 @@ capabilities:
       - "scripts/worktree-claim.ts" # gap
       - "scripts/tests/crewrig-manifest-closure.test.ts" # gap
       - "scripts/tests/crewrig-setup-extensions-pty.test.ts" # gap
+      - "scripts/tests/crewrig-setup-extensions-safety.test.ts" # gap
       - "scripts/tests/crewrig-setup-extensions.test.ts" # gap
       - "scripts/tests/crewrig-setup-install-record.test.ts" # gap
     portability: portable

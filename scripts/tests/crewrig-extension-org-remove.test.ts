@@ -46,7 +46,11 @@ function worldOf(): World {
     home: rig.home,
     root: rig.root,
     bin,
-    env: { PATH: `${bin}${path.delimiter}/usr/bin${path.delimiter}/bin`, HOME: rig.home },
+    env: {
+      PATH: `${bin}${path.delimiter}/usr/bin${path.delimiter}/bin`,
+      HOME: rig.home,
+      USERPROFILE: rig.home,
+    },
     lines: [],
     errors: [],
   };
