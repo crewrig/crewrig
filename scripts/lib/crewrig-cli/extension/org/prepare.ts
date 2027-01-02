@@ -17,7 +17,6 @@ import {
 import type { ExtensionCli } from "../../runtime/families.ts";
 import { buildFor, type Built } from "./build.ts";
 import { cachedArtifact, downloadArtifact } from "./fetch.ts";
-import { INTERRUPTED_PREPARING } from "./interrupt.ts";
 import { foreignPlace, recordFor, sameNameElsewhere } from "./preflight.ts";
 import { linkIn, type AssistantRecord } from "./record.ts";
 import { supportedBy, type LockedExtension, type OrgSource } from "./source.ts";
@@ -50,8 +49,6 @@ export interface PrepareInput {
   readonly versionRoot: string;
   readonly staging: string;
   readonly run?: ToolRunner;
-  /** Whether the run was interrupted: the preparation then fetches and builds nothing further (spec 0334 R10, review i2-F1). */
-  readonly stopped?: () => boolean;
 }
 
 /**
@@ -136,7 +133,6 @@ export async function prepareOrg(input: PrepareInput): Promise<Outcome<Prepared>
   const place = input.source.place;
   const client = place === undefined ? undefined : clientOf(input, place);
   for (const locked of input.selected) {
-    if (input.stopped?.() === true) return { ok: false, message: INTERRUPTED_PREPARING };
     const verified = await verifiedOf(input, locked, client);
     if (!verified.ok) return verified;
     verifiedAll.push({ locked, verified: verified.value });
@@ -157,7 +153,6 @@ export async function prepareOrg(input: PrepareInput): Promise<Outcome<Prepared>
     const builds: Built[] = [];
     const skipped: string[] = [];
     for (const cli of input.clis) {
-      if (input.stopped?.() === true) return { ok: false, message: INTERRUPTED_PREPARING };
       if (!item.supported.includes(cli)) {
         skipped.push(`[SKIPPED] ${cli}: ${item.locked.name} is not supported by this assistant`);
         continue;

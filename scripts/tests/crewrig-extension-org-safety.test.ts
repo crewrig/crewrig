@@ -2,7 +2,9 @@
 // foreign copies, unreadable records and lists, and failures, black box over crewrig-extension-org-rig.ts.
 
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { once } from "node:events";
 import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
@@ -19,22 +21,19 @@ import {
   lockEntry,
   lockFile,
   makeOrgRig,
+  type OrgRig,
   publish,
   recordFile,
   recordOf,
   runOrg,
   writesOf,
 } from "./lib/crewrig-extension-org-rig.ts";
-import { loadVendoredYaml } from "../lib/crewrig-cli/compile.ts";
-import type { ToolRun, ToolRunner } from "../lib/crewrig-cli/author/extensions/forge-tools.ts";
 import {
   cachedArtifact,
   downloadArtifact,
   makeStaging,
 } from "../lib/crewrig-cli/extension/org/fetch.ts";
-import { startInterrupt } from "../lib/crewrig-cli/extension/org/interrupt.ts";
-import { prepareOrg } from "../lib/crewrig-cli/extension/org/prepare.ts";
-import type { LockedExtension, OrgSource } from "../lib/crewrig-cli/extension/org/source.ts";
+import type { LockedExtension } from "../lib/crewrig-cli/extension/org/source.ts";
 
 const digest = (file: string): string =>
   createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -333,81 +332,130 @@ describe("a link in an installed copy (R8, R10)", () => {
   });
 });
 
-describe("an interrupt during a download stops the run before the next fetch (R10)", () => {
-  it("fetches no further artifact once the interrupt is raised, and writes nothing", async () => {
-    const rig = makeOrgRig({ clis: [] });
-    const items = [artifact(rig, "audit"), artifact(rig, "guard")];
-    const locked: LockedExtension[] = items.map((item) => ({
-      name: item.name,
-      version: item.version,
-      tag: `${item.name}-v${item.version}`,
-      asset: `${item.name}-${item.version}.tgz`,
-      sha256: item.sha256,
-    }));
-    const staging = fs.mkdtempSync(path.join(rig.root, "staging-"));
-    const target = {
-      forge: "gitea" as const,
-      host: "git.example.com",
-      repository: "acme/extensions",
-    };
-    const releases = locked.map((entry) => ({
-      tag_name: entry.tag,
-      assets: [{ name: entry.asset, browser_download_url: "https://git.example.com/a" }],
-    }));
-    const downloads: string[] = [];
-    const run: ToolRunner = (tool, args): ToolRun => {
-      const ok = (stdout = ""): ToolRun => ({ missing: false, status: 0, stdout, stderr: "" });
-      if (tool === "gt" && args[0] === "--version")
-        return ok("gt version 2.3.0 (gitea.com/gitea/cli)\n");
-      if (tool === "gt" && args[0] === "auth") {
-        return ok(
-          JSON.stringify([{ host: "https://git.example.com", credential_available: true }]),
-        );
-      }
-      if (tool === "gt" && args[0] === "api") return ok(JSON.stringify([releases]));
-      if (tool === "gt" && args[0] === "release") {
-        downloads.push(args[3] ?? "");
-        // Ctrl-C while the first asset is fetched; the fetch itself still completes.
-        process.emit("SIGINT");
-        for (const item of items) {
-          fs.writeFileSync(path.join(staging, `${item.name}-${item.version}.tgz`), item.bytes);
-        }
-        return ok();
-      }
-      return ok("[]");
-    };
-    const source: OrgSource = {
-      dir: rig.org,
-      place: target,
-      declared: undefined,
-      locked,
-      local: [],
-      lockPresent: true,
-    };
-    const interrupt = startInterrupt();
-    try {
-      const prepared = await prepareOrg({
-        source,
-        selected: locked,
-        clis: [],
-        home: rig.home,
-        env: {},
-        platform: process.platform,
-        io: { out: () => undefined, err: () => undefined, errRaw: () => undefined },
-        yaml: await loadVendoredYaml(rig.archive),
-        versionRoot: rig.archive,
-        staging,
-        run,
-        stopped: () => interrupt.raised(),
-      });
-      assert.equal(prepared.ok, false);
-      assert.match(prepared.ok ? "" : prepared.message, /interrupted/);
-      assert.deepEqual(downloads, [`${locked[0]?.asset ?? ""}`]);
-    } finally {
-      interrupt.stop();
+// A real signal during a work phase (spec 0334 R11): the run is a process of its own, the tool or assistant it waits on announces itself
+// in a marker file, and the test sends SIGINT to the whole process group, as the terminal does on Ctrl-C. Nothing in the run may swallow it,
+// so the process ends by that signal. A Windows run has no SIGINT to a process group, so these tests are skipped there.
+const GROUP_SIGNAL_SKIP =
+  process.platform === "win32"
+    ? "Windows has no SIGINT to a process group: a real signal is sent with process.kill(-pid), which is POSIX only"
+    : false;
+const CHILD = path.join(import.meta.dirname, "lib", "crewrig-extension-org-child.ts");
+
+/** A stub tool that announces itself in the marker, then waits; `IGNORE_INT=1` makes it ignore SIGINT, as a tool may. */
+const WAITING_STUB = [
+  "#!/bin/sh",
+  'if [ -n "$INTERRUPT_MARKER" ]; then echo started > "$INTERRUPT_MARKER"; fi',
+  'if [ "$IGNORE_INT" = 1 ]; then trap "" INT; fi',
+  "export PATH=/usr/bin:/bin",
+  "exec sleep 60",
+  "",
+].join("\n");
+
+/** A stub claude: an empty plugin list, and a `plugin install` that waits as the placement of a copy does. */
+const CLAUDE_STUB = [
+  "#!/bin/sh",
+  'case "$*" in',
+  '  *"plugin list"*) echo "[]"; exit 0 ;;',
+  '  *"plugin install"*)',
+  '    if [ -n "$INTERRUPT_MARKER" ]; then echo started > "$INTERRUPT_MARKER"; fi',
+  '    if [ "$IGNORE_INT" = 1 ]; then trap "" INT; fi',
+  "    export PATH=/usr/bin:/bin",
+  "    exec sleep 60 ;;",
+  "esac",
+  "exit 0",
+  "",
+].join("\n");
+
+/** Stand a tool of the rig's PATH: a shell script that the run finds first, in place of the rig's own stub of that name. */
+function standTool(rig: OrgRig, name: string, script: string): void {
+  fs.writeFileSync(path.join(rig.bin, name), script, { mode: 0o755 });
+}
+
+/** Run the install in a process of its own, send it SIGINT to its group once the tool has started, and report how it ended. */
+async function interruptedRun(
+  rig: OrgRig,
+  run: { readonly names: readonly string[]; readonly clis: readonly string[] },
+  ignoreInt: boolean,
+): Promise<{
+  readonly code: number | null;
+  readonly signal: NodeJS.Signals | null;
+  readonly out: string;
+}> {
+  const marker = path.join(rig.root, "started");
+  const child = spawn(
+    process.execPath,
+    [
+      "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON",
+      CHILD,
+      JSON.stringify({ versionRoot: rig.archive, orgDir: rig.org, allowCode: true, ...run }),
+    ],
+    {
+      env: {
+        ...rig.env,
+        INTERRUPT_MARKER: marker,
+        IGNORE_INT: ignoreInt ? "1" : "0",
+      },
+      detached: true,
+      stdio: ["ignore", "pipe", "pipe"],
+    },
+  );
+  let out = "";
+  child.stdout.on("data", (text: string) => (out += text));
+  child.stderr.on("data", (text: string) => (out += text));
+  const exited = once(child, "exit") as Promise<[number | null, NodeJS.Signals | null]>;
+  const deadline = Date.now() + 60_000;
+  while (!fs.existsSync(marker)) {
+    if (Date.now() > deadline) {
+      process.kill(-(child.pid ?? 0), "SIGKILL");
+      throw new Error(`the tool was never started: ${out}`);
     }
-  });
-});
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  }
+  process.kill(-(child.pid ?? 0), "SIGINT");
+  const [code, signal] = await exited;
+  // A tool that ignored the signal is still waiting: it is ended here, so that the test leaves nothing running.
+  try {
+    process.kill(-(child.pid ?? 0), "SIGKILL");
+  } catch {
+    // The group is already gone.
+  }
+  return { code, signal, out };
+}
+
+describe(
+  "a real signal during a work phase ends the process (R11)",
+  { skip: GROUP_SIGNAL_SKIP },
+  () => {
+    it("ends the run while a forge tool fetches the artifact, with nothing recorded", async () => {
+      const rig = makeOrgRig({ clis: ["claude"] });
+      publish(rig, [artifact(rig, "audit")], false);
+      standTool(rig, "gh", WAITING_STUB);
+      const res = await interruptedRun(rig, { names: ["audit"], clis: ["claude"] }, false);
+      assert.equal(res.signal, "SIGINT", res.out);
+      assert.equal(res.code, null, res.out);
+      assert.equal(fs.existsSync(recordFile(rig, "claude")), false);
+      assert.equal(fs.existsSync(copyDirOf(rig, "claude", "audit")), false);
+    });
+
+    it("ends the run while a tool that ignores SIGINT keeps the fetch going", async () => {
+      const rig = makeOrgRig({ clis: ["claude"] });
+      publish(rig, [artifact(rig, "audit")], false);
+      standTool(rig, "gh", WAITING_STUB);
+      const res = await interruptedRun(rig, { names: ["audit"], clis: ["claude"] }, true);
+      assert.equal(res.signal, "SIGINT", res.out);
+      assert.equal(fs.existsSync(recordFile(rig, "claude")), false);
+    });
+
+    it("ends the run while an assistant places a copy, and the record does not claim that copy", async () => {
+      const rig = makeOrgRig({ clis: ["claude"] });
+      publish(rig, [artifact(rig, "audit")]);
+      standTool(rig, "claude", CLAUDE_STUB);
+      const res = await interruptedRun(rig, { names: ["audit"], clis: ["claude"] }, false);
+      assert.equal(res.signal, "SIGINT", res.out);
+      assert.equal(fs.existsSync(recordFile(rig, "claude")), false);
+    });
+  },
+);
 
 describe("the cache is read for a digest of 64 lower-case hexadecimal characters only (R7)", () => {
   it("neither reads nor removes a file outside the cache for another digest", () => {

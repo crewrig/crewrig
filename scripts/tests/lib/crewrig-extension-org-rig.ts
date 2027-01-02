@@ -252,12 +252,9 @@ export interface RunOptions {
   readonly allowCode?: boolean;
   /**
    * The answers of a terminal, one per question; absent: the run has no terminal. `null` ends the input instead of answering (Ctrl-D),
-   * and every question after it finds the input closed. `INT` is an interrupt (Ctrl-C) at the question: a SIGINT to the process, which
-   * the terminal would send to the group (spec 0334 R10, R11).
+   * and every question after it finds the input closed. `INT` is Ctrl-C at the question, the byte the terminal sends (spec 0334 R11).
    */
   readonly answers?: readonly (string | null | "INT")[];
-  /** Called with each line the run prints, on either stream, as it is printed (a hook for a test that interrupts a step). */
-  readonly onLine?: (line: string) => void;
 }
 
 async function withStdin<T>(
@@ -274,8 +271,9 @@ async function withStdin<T>(
       if (String(chunk).includes("[y/N]")) {
         const answer = queue.length > 0 ? queue.shift() : "";
         setImmediate(() => {
+          // Ctrl-C is the byte the terminal sends: readline in terminal mode turns it into its own SIGINT event (spec 0334 R11).
           if (answer === "INT") {
-            process.emit("SIGINT");
+            fake.write("\x03");
             return;
           }
           if (fake.writableEnded) return;
@@ -318,16 +316,7 @@ export async function runOrg(
         versionRoot: rig.archive,
         orgDir,
         env: rig.env,
-        io: {
-          out: (line) => {
-            out.push(line);
-            options.onLine?.(line);
-          },
-          err: (line) => {
-            err.push(line);
-            options.onLine?.(line);
-          },
-        },
+        io: { out: (line) => out.push(line), err: (line) => err.push(line) },
       },
     ),
   );
