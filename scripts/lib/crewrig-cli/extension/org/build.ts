@@ -25,6 +25,7 @@ import type { Outcome } from "../../author/extensions/forge-tools.ts";
 import type { ExtensionCli } from "../../runtime/families.ts";
 import { finalOf } from "./paths.ts";
 import type { RecordedHook } from "./record.ts";
+import { commandRoutes } from "./routes.ts";
 import type { Verified } from "./verify.ts";
 
 /** One built copy, ready to place: the folder the build holds, the folder it will occupy, its hooks and the lines of what it cannot receive. */
@@ -129,6 +130,14 @@ export async function buildFor(input: BuildInput): Promise<Outcome<Built>> {
   const ctx = await createCtx(base);
   if (ctx === null) return fault("could not start: the YAML library is missing");
   const notes = notesOf(cli, verified, ctx.table);
+  // The command routes are hooks too: each is asked for, covered by --allow-hooks and recorded (spec 0334 R11, owner decision 2027-01-02).
+  const routes = commandRoutes(verified, input.yaml, cli);
+  if (!routes.ok)
+    return {
+      ok: false,
+      message: `${verified.name} ${verified.version}: ${routes.message}; nothing was placed`,
+    };
+  const hooks: RecordedHook[] = [...hooksOf(cli, verified, ctx.table), ...routes.value];
   const root = path.join(input.staging, cli);
 
   if (cli === "gemini") {
@@ -145,7 +154,7 @@ export async function buildFor(input: BuildInput): Promise<Outcome<Built>> {
       version: verified.version,
       copyDir: extBuildDir(root, verified.name),
       final,
-      hooks: hooksOf(cli, verified, ctx.table),
+      hooks,
       notes,
     };
     return { ok: true, value };
@@ -164,7 +173,7 @@ export async function buildFor(input: BuildInput): Promise<Outcome<Built>> {
     version: verified.version,
     copyDir: out,
     final,
-    hooks: hooksOf(cli, verified, ctx.table),
+    hooks,
     notes,
   };
   return { ok: true, value };

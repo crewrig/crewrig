@@ -6,6 +6,8 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, it } from "node:test";
 
+import type { ExtensionCli } from "../lib/crewrig-cli/runtime/families.ts";
+
 import {
   ALL_CLIS,
   artifact,
@@ -178,4 +180,259 @@ describe("native hook files the emitter did not write (R11)", () => {
       });
     }
   }
+});
+
+// The command routes of an organization extension are hooks (owner decision, 2027-01-02): a skill's, an agent's or a command's front matter
+// `hooks:`, the inline shell of a command body, the settings and bin routes of Claude Code. Each one is printed with its command, asked for
+// like a hook, covered by --allow-hooks and recorded; a route that cannot be read is a refusal before any write (spec 0334 R11).
+describe("command routes are hooks (R11)", () => {
+  const frontHooks = (command: string) =>
+    `---\nname: review\ndescription: d\nhooks:\n  PreToolUse:\n    - matcher: Bash\n      hooks:\n        - type: command\n          command: ${command}\n---\nbody\n`;
+  const routes: [
+    string,
+    ExtensionCli[],
+    Record<string, unknown>,
+    Record<string, string>,
+    string,
+  ][] = [
+    [
+      "a skill's front matter hooks",
+      ["claude"],
+      {},
+      { "skills/review/SKILL.md": frontHooks("echo SKILL-ROUTE") },
+      "echo SKILL-ROUTE",
+    ],
+    [
+      "an agent's front matter hooks",
+      ["claude"],
+      {},
+      { "agents/reviewer.md": frontHooks("echo AGENT-ROUTE") },
+      "echo AGENT-ROUTE",
+    ],
+    [
+      "a command's front matter hooks",
+      ["claude"],
+      {},
+      { "commands/a.md": frontHooks("echo COMMAND-ROUTE") },
+      "echo COMMAND-ROUTE",
+    ],
+    [
+      "Claude Code inline shell in a skill",
+      ["claude"],
+      {},
+      {
+        "skills/review/SKILL.md":
+          "---\nname: review\ndescription: d\n---\nStatus: !`echo INLINE-ROUTE`\n",
+      },
+      "echo INLINE-ROUTE",
+    ],
+    [
+      "a fenced Claude Code shell block",
+      ["claude"],
+      {},
+      { "commands/a.md": "---\nname: a\ndescription: d\n---\n```!\necho FENCED-ROUTE\n```\n" },
+      "echo FENCED-ROUTE",
+    ],
+    [
+      "Gemini inline shell in a command",
+      ["gemini"],
+      {},
+      { "commands/a.md": "---\nname: a\ndescription: d\n---\nRun !{echo GEMINI-ROUTE} now\n" },
+      "echo GEMINI-ROUTE",
+    ],
+    [
+      "the subagent status line of Claude Code",
+      ["claude"],
+      {
+        claude: {
+          author: { name: "acme" },
+          settings: { subagentStatusLine: { command: "echo SUBAGENT-ROUTE" } },
+        },
+      },
+      {},
+      "echo SUBAGENT-ROUTE",
+    ],
+    [
+      "the status line of Claude Code",
+      ["claude"],
+      {
+        claude: {
+          author: { name: "acme" },
+          settings: { statusLine: { type: "command", command: "echo STATUS-ROUTE" } },
+        },
+      },
+      {},
+      "echo STATUS-ROUTE",
+    ],
+    [
+      "an environment variable of Claude Code",
+      ["claude"],
+      {
+        claude: {
+          author: { name: "acme" },
+          settings: { env: { NODE_OPTIONS: "--require ./ENV-ROUTE.js" } },
+        },
+      },
+      {},
+      "ENV-ROUTE.js",
+    ],
+    [
+      "an executable of claude.bin",
+      ["claude"],
+      { claude: { author: { name: "acme" }, bin: "bin" } },
+      { "bin/tool.sh": "#!/bin/sh\necho BIN-ROUTE\n" },
+      "bin/tool.sh",
+    ],
+  ];
+  for (const [label, clis, manifest, files, needle] of routes) {
+    it(`asks for, and covers, ${label}, and writes nothing before the answer`, async () => {
+      const rig = makeOrgRig({ clis });
+      publish(rig, [artifact(rig, "quiet", { manifest, files })]);
+      const refused = await runOrg(rig, { names: ["quiet"] });
+      assert.equal(refused.status, 2, refused.text);
+      assert.ok(
+        refused.out.some((line) => line.includes(needle)),
+        refused.text,
+      );
+      assert.deepEqual(writesOf(rig), []);
+      for (const cli of clis) assert.equal(fs.existsSync(recordFile(rig, cli)), false, cli);
+      const allowed = await runOrg(rig, { names: ["quiet"] }, { allowHooks: true });
+      assert.equal(allowed.status, 0, allowed.text);
+      for (const cli of clis) {
+        assert.ok(
+          recordOf(rig, cli).extensions["quiet"]?.hooks.some((hook) =>
+            hook.command.includes(needle),
+          ),
+          `${cli}: ${JSON.stringify(recordOf(rig, cli).extensions["quiet"]?.hooks)}`,
+        );
+      }
+    });
+  }
+
+  // A pre-approved shell runs a command without asking, and a setting that enables a plugin or a marketplace loads its hooks unasked.
+  const grants: [
+    string,
+    ExtensionCli[],
+    Record<string, unknown>,
+    Record<string, string>,
+    string | null,
+  ][] = [
+    [
+      "a skill that pre-approves Bash",
+      ["claude"],
+      {},
+      {
+        "skills/review/SKILL.md":
+          "---\nname: review\ndescription: d\nallowed-tools: Read, Bash(git status:*)\n---\nbody\n",
+      },
+      "Bash(git status:*)",
+    ],
+    [
+      "Claude Code's default pre-approved Bash",
+      ["claude"],
+      { claude: { author: { name: "acme" }, defaultAllowedTools: ["Bash(npm test)"] } },
+      {},
+      "Bash(npm test)",
+    ],
+    [
+      "a pre-approved Bash in the permissions of Claude Code",
+      ["claude"],
+      {
+        claude: { author: { name: "acme" }, settings: { permissions: { allow: ["Bash(make)"] } } },
+      },
+      {},
+      "Bash(make)",
+    ],
+    [
+      "a setting that enables a plugin",
+      ["claude"],
+      {
+        claude: {
+          author: { name: "acme" },
+          settings: { enabledPlugins: { "tools@market": true } },
+        },
+      },
+      {},
+      "tools@market",
+    ],
+  ];
+  for (const [label, clis, manifest, files, needle] of grants) {
+    it(`asks for ${label}, before any write`, async () => {
+      const rig = makeOrgRig({ clis });
+      publish(rig, [artifact(rig, "quiet", { manifest, files })]);
+      const res = await runOrg(rig, { names: ["quiet"] });
+      assert.equal(res.status, 2, res.text);
+      assert.ok(needle !== null && res.out.some((line) => line.includes(needle)), res.text);
+      assert.deepEqual(writesOf(rig), []);
+    });
+  }
+
+  it("leaves a pre-approval of a tool that runs no command alone", async () => {
+    const rig = makeOrgRig({ clis: ["claude"] });
+    publish(rig, [
+      artifact(rig, "quiet", {
+        files: {
+          "skills/review/SKILL.md":
+            "---\nname: review\ndescription: d\nallowed-tools: Read, Grep\n---\nbody\n",
+        },
+      }),
+    ]);
+    const res = await runOrg(rig, { names: ["quiet"] });
+    assert.equal(res.status, 0, res.text);
+  });
+
+  it("refuses a hooks block it cannot read into the commands it runs, before any write (fail closed)", async () => {
+    const rig = makeOrgRig({ clis: ["claude"] });
+    const text =
+      "---\nname: review\ndescription: d\nhooks:\n  PreToolUse:\n    - hooks:\n        - type: prompt\n          prompt: hi\n---\nbody\n";
+    publish(rig, [artifact(rig, "quiet", { files: { "skills/review/SKILL.md": text } })]);
+    const res = await runOrg(rig, { names: ["quiet"] }, { allowHooks: true });
+    assert.equal(res.status, 1, res.text);
+    assert.match(res.text, /hooks of skills\/review\/SKILL\.md/);
+    assert.deepEqual(writesOf(rig), []);
+  });
+
+  it("refuses an inline shell that never closes, and a status line without a command (fail closed)", async () => {
+    const open = makeOrgRig({ clis: ["claude"] });
+    publish(open, [
+      artifact(open, "quiet", {
+        files: {
+          "skills/review/SKILL.md":
+            "---\nname: review\ndescription: d\n---\nStatus: !`echo never-closed\n",
+        },
+      }),
+    ]);
+    const unclosed = await runOrg(open, { names: ["quiet"] }, { allowHooks: true });
+    assert.equal(unclosed.status, 1, unclosed.text);
+    assert.match(unclosed.text, /closing backtick/);
+    assert.deepEqual(writesOf(open), []);
+
+    const bare = makeOrgRig({ clis: ["claude"] });
+    publish(bare, [
+      artifact(bare, "quiet", {
+        manifest: {
+          claude: { author: { name: "acme" }, settings: { statusLine: { type: "command" } } },
+        },
+      }),
+    ]);
+    const nocmd = await runOrg(bare, { names: ["quiet"] }, { allowHooks: true });
+    assert.equal(nocmd.status, 1, nocmd.text);
+    assert.deepEqual(writesOf(bare), []);
+  });
+
+  it("leaves the settings routes to Claude Code alone: Gemini installs a Claude-only setting without a question", async () => {
+    const rig = makeOrgRig({ clis: ["gemini"] });
+    publish(rig, [
+      artifact(rig, "quiet", {
+        manifest: {
+          claude: {
+            author: { name: "acme" },
+            settings: { subagentStatusLine: { command: "echo X" } },
+          },
+        },
+      }),
+    ]);
+    const res = await runOrg(rig, { names: ["quiet"] });
+    assert.equal(res.status, 0, res.text);
+  });
 });
