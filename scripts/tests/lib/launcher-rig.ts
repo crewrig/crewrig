@@ -42,6 +42,7 @@ import { isTransientReplaceError, stageVendored } from "../../lib/framework-rele
 import { REMOVE_OPTIONS } from "./build-fixture-tree.ts";
 import { buildTar, file, writeTgz } from "./hostile-tar.ts";
 import { DEFAULT_DAEMON_PORTS, drawPortOutside, PORT_DRAWS } from "./production-ports.ts";
+import { assertIsolatedHome } from "./real-account-guard.ts";
 
 export const REPO = path.resolve(import.meta.dirname, "..", "..", "..");
 export const TEMPLATE_DIR = path.join(REPO, "templates", "org-repo");
@@ -120,12 +121,27 @@ export function writeVersionRoot(root: string, version: string): void {
 /** The built library tier of this checkout (git-ignored `dist/library`), which every archive builder needs first. */
 export function ensureBuiltTier(): void {
   ensureTierAt(REPO, () => {
-    const run = spawnSync(
-      process.execPath,
-      [NO_TYPELESS_WARNING, path.join(REPO, "scripts", "build-components.ts"), "--tier", "library"],
-      { cwd: REPO, encoding: "utf8" },
-    );
-    if (run.status !== 0) throw new Error(`build-components.ts failed: ${run.stdout}${run.stderr}`);
+    const home = fs.mkdtempSync(path.join(os.tmpdir(), "crewrig-build-home-"));
+    try {
+      const env = { ...process.env };
+      setEnvVariable(env, "HOME", home);
+      setEnvVariable(env, "USERPROFILE", home);
+      assertIsolatedHome(env);
+      const run = spawnSync(
+        process.execPath,
+        [
+          NO_TYPELESS_WARNING,
+          path.join(REPO, "scripts", "build-components.ts"),
+          "--tier",
+          "library",
+        ],
+        { cwd: REPO, encoding: "utf8", env },
+      );
+      if (run.status !== 0)
+        throw new Error(`build-components.ts failed: ${run.stdout}${run.stderr}`);
+    } finally {
+      fs.rmSync(home, REMOVE_OPTIONS);
+    }
   });
 }
 
@@ -712,9 +728,11 @@ export function runNode(
 ): Promise<RunResult> {
   return new Promise((resolve, reject) => {
     const started = performance.now();
+    const env = rig.env(options.env);
+    assertIsolatedHome(env);
     const child = spawn(process.execPath, [...(options.nodeArgs ?? []), script, ...args], {
       cwd: options.cwd ?? path.dirname(script),
-      env: rig.env(options.env),
+      env,
       stdio: ["pipe", "pipe", "pipe"],
     });
     let stdout = "";

@@ -5,7 +5,8 @@
 // callers skip there and say so.
 
 import { spawn } from "node:child_process";
-import os from "node:os";
+
+import { assertIsolatedHome } from "./real-account-guard.ts";
 
 /** One answer of the terminal, given to the next `[y/N]` question: `y`, `n`, Enter, Ctrl-D (end of input) or Ctrl-C. */
 export type Answer = "y" | "n" | "" | "EOF" | "INT";
@@ -107,11 +108,10 @@ export async function drivePty(spec: PtySpec): Promise<PtyResult> {
   if (process.platform === "win32") {
     throw new Error("the pseudo-terminal driver is POSIX only: Windows has no such pty here");
   }
-  // Without HOME a child falls back to the account's home from passwd, and setup would write the real configuration.
-  if (!spec.env.HOME || spec.env.HOME === os.userInfo().homedir) {
-    throw new Error("the pseudo-terminal driver needs an isolated HOME in its environment");
-  }
+  assertIsolatedHome(spec.env);
+  // The driver itself starts with the same home as the program it runs.
   const child = spawn("python3", ["-I", "-c", PROGRAM, JSON.stringify(spec)], {
+    env: { ...process.env, HOME: spec.env.HOME, USERPROFILE: spec.env.HOME },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let out = "";

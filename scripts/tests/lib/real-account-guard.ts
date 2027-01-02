@@ -257,6 +257,25 @@ export function assertIsolatedEnvironment(
   }
 }
 
+/**
+ * Throw unless the child about to receive `env` has a home of its own. Without HOME a child takes the account's home from passwd, and a
+ * `setup` in it rewrites the account's real configuration. The rigs that run `crewrig`, a setup or an install entry call this before each
+ * spawn. Windows reads USERPROFILE for the home, so both variables are judged there.
+ */
+export function assertIsolatedHome(env: NodeJS.ProcessEnv, options: IsolationOptions = {}): void {
+  const windows = (options.platform ?? process.platform) === "win32";
+  const resolve = (target: string): string => realOrResolved(target, options.realpath);
+  const home = resolve(options.realHome ?? accountHome());
+  for (const name of windows ? ["HOME", "USERPROFILE"] : ["HOME"]) {
+    const value = windows ? envValue(env, name) : env[name];
+    const missing = value === undefined || value === "";
+    if (missing || resolve(value) === home) {
+      const why = missing ? "is not set" : "is the real home of the account";
+      throw new Error(`REFUSING TO SPAWN: ${name} ${why}`);
+    }
+  }
+}
+
 /** Whether `target` resolves under the system's temporary directory (or `options.tmpRoot`). */
 export function isUnderTemporaryRoot(target: string, options: IsolationOptions = {}): boolean {
   const resolve = (path: string): string => realOrResolved(path, options.realpath);

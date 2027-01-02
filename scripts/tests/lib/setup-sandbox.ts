@@ -16,6 +16,7 @@ import { after } from "node:test";
 import { createFixtureTree, REPO } from "./build-fixture-tree.ts";
 import type { RunResult } from "./build-fixture-tree.ts";
 import { createHermeticEnv, writeStub } from "./hermetic-env.ts";
+import { assertIsolatedHome } from "./real-account-guard.ts";
 import { scrubGitEnv } from "../../lib/git-env.ts";
 
 export type Leg = "shell" | "ts";
@@ -83,13 +84,12 @@ const copy = (from: string, to: string, filter?: (src: string) => boolean): void
   fs.cpSync(path.join(REPO, from), path.join(to, from), options);
 };
 
-function buildRepo(repo: string, options: SetupSandboxOptions): void {
+function buildRepo(repo: string, options: SetupSandboxOptions, home: string): void {
   // scripts/** (minus tests), `.git` and package.json come from the fixture tree; refresh `.git`.
   fs.rmSync(path.join(repo, ".git"), { recursive: true, force: true });
-  const init = spawnSync("git", ["init", "-q", repo], {
-    encoding: "utf8",
-    env: scrubGitEnv(process.env),
-  });
+  const initEnv = { ...scrubGitEnv(process.env), HOME: home, USERPROFILE: home };
+  assertIsolatedHome(initEnv);
+  const init = spawnSync("git", ["init", "-q", repo], { encoding: "utf8", env: initEnv });
   if (init.status !== 0) throw new Error(`git init failed: ${init.stderr}`);
   // A checkout of the framework holds a Taskfile.yml at its root, and the messages of the setup then name the task
   // form (spec 0319 R11 b). The goldens record the checkout's messages, so the sandbox is a checkout too.
@@ -126,7 +126,7 @@ export function createSetupSandbox(options: SetupSandboxOptions = {}): SetupSand
   const tree = createFixtureTree({ deps: "no-packages" });
   const hermetic = createHermeticEnv({ poisonPython: false });
   const repo = tree.root;
-  buildRepo(repo, options);
+  buildRepo(repo, options, hermetic.home);
   const env: Record<string, string> = {};
   for (const [key, value] of Object.entries(hermetic.env))
     if (value !== undefined) env[key] = value;
@@ -156,6 +156,8 @@ export function createSetupSandbox(options: SetupSandboxOptions = {}): SetupSand
       }
       const cmd = leg === "shell" ? path.join(hermetic.bin, "bash") : process.execPath;
       const nodeArgs = leg === "ts" ? (run.nodeArgs ?? []) : [];
+      const childEnv = Object.fromEntries(Object.entries(child).filter(([, v]) => v !== undefined));
+      assertIsolatedHome(childEnv);
       const res = spawnSync(
         cmd,
         [...nodeArgs, path.join("scripts", path.basename(file)), ...args],
@@ -164,7 +166,7 @@ export function createSetupSandbox(options: SetupSandboxOptions = {}): SetupSand
           encoding: "utf8",
           input: run.stdin ?? "",
           timeout: run.timeoutMs ?? 60_000,
-          env: Object.fromEntries(Object.entries(child).filter(([, v]) => v !== undefined)),
+          env: childEnv,
         },
       );
       return { status: res.status, stdout: res.stdout, stderr: res.stderr };
