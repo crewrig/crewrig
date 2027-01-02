@@ -148,6 +148,7 @@ describe("R9: each assistant loses the registration, the folder and the record e
       const { final, copy } = installed(w, cli, name);
       const outcome = remove(w, cli, name, copy);
       assert.equal(outcome.ok, true, outcome.ok ? "" : outcome.message);
+      assert.equal(outcome.ok && outcome.value.disabled, cli === "copilot");
       assert.equal(fs.existsSync(final), false, "the folder is gone");
       const record = readRecord(w.home, cli);
       assert.equal(
@@ -255,6 +256,7 @@ describe("R9: the hand edits are saved, and the run says where", () => {
     fs.writeFileSync(path.join(w.home, ".crewrig", "org-extensions", "saved"), "not a folder");
     const outcome = remove(w, "claude", "guard", copy);
     assert.equal(outcome.ok, false);
+    assert.match(outcome.ok ? "" : outcome.message, /the copy is not removed further/);
     assert.equal(
       fs.existsSync(path.join(final, "README.md")),
       true,
@@ -302,6 +304,36 @@ describe("R9: a copy already gone, a refusal and a rerun", () => {
     assert.equal(fs.existsSync(final), false);
     assert.equal(listedIn(w, "claude", "guard"), undefined);
   });
+});
+
+describe("R8: a removal that stops after the copy is gone says that it no longer works", () => {
+  const spoils: readonly (readonly [string, (w: World, final: string) => void])[] = [
+    [
+      "the marketplace entry cannot be dropped",
+      (_w, final) =>
+        fs.writeFileSync(
+          path.join(path.dirname(final), ".claude-plugin", "marketplace.json"),
+          "not json",
+        ),
+    ],
+    [
+      "the folder cannot be moved aside",
+      // The folder the copy is moved to is a file.
+      (w) =>
+        fs.writeFileSync(path.join(w.home, ".crewrig", "org-extensions", "removing"), "a file"),
+    ],
+  ];
+  for (const [what, spoil] of spoils) {
+    test(`after the unregistration, when ${what}`, () => {
+      const w = worldOf();
+      const { final, copy } = installed(w, "claude", "guard");
+      spoil(w, final);
+      const outcome = remove(w, "claude", "guard", copy);
+      assert.equal(outcome.ok, false);
+      assert.match(outcome.ok ? "" : outcome.message, /the copy no longer works/);
+      assert.equal(listedIn(w, "claude", "guard"), undefined);
+    });
+  }
 });
 
 describe("R9: nothing is deleted at a path this flow did not derive", () => {

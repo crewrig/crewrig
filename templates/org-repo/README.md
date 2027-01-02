@@ -190,7 +190,8 @@ unticked. Answer with their numbers or names, separated by commas, with `none` f
 extension, or with an empty line to keep the list as shown. Each optional extension you tick asks for
 its consent, default no, after the lines that say what it declares. An installed extension you untick
 is removed from that assistant only; the hand edits of its files are saved under
-`~/.crewrig/org-extensions/saved/`, and the run says where.
+`~/.crewrig/org-extensions/saved/`, and the run says where. GitHub Copilot CLI cannot unregister such a
+plugin: its files are deleted, but the extension stays listed as disabled, and the run says so.
 
 Without a terminal, give the answers in advance: `--answer extensions=<names>` or
 `--answer extensions=none`, and `--answer extension-consent.<name>=yes` or `=no` for each optional

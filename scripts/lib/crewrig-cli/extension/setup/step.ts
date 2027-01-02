@@ -287,9 +287,11 @@ async function runExtensions(input: ExtensionsStepInput, env: StepEnv): Promise<
         fail(`${name}: ${outcome.message}`);
       } else {
         io.out(
-          outcome.value.gone
-            ? `[REMOVED] ${cli}: ${name} (its folder was already gone; dropped from the record)`
-            : `[REMOVED] ${cli}: ${name}`,
+          outcome.value.disabled
+            ? `[DISABLED] ${cli}: ${name} (GitHub Copilot CLI keeps it listed as disabled; its files are deleted)`
+            : outcome.value.gone
+              ? `[REMOVED] ${cli}: ${name} (its folder was already gone; dropped from the record)`
+              : `[REMOVED] ${cli}: ${name}`,
         );
       }
     } catch (error) {

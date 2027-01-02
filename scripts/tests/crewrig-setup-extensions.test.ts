@@ -346,6 +346,65 @@ describe("R1, R3: the other two assistants place a forced extension", () => {
   });
 });
 
+describe("R6: a copy that is no longer the recorded one is placed again", () => {
+  test("a recorded file edited by hand: the copy is not up to date, the edit is saved and the copy placed", async () => {
+    const w = await published(true);
+    const copy = path.join(w.runtime.home, ".crewrig", "claude-marketplace", "audit");
+    const rel = (fs.readdirSync(copy, { recursive: true }) as string[]).find((entry) =>
+      fs.statSync(path.join(copy, entry)).isFile(),
+    );
+    assert.notEqual(rel, undefined, "the installed copy holds a file");
+    fs.appendFileSync(path.join(copy, rel ?? ""), "edited by hand\n");
+
+    const result = await w.setup("claude", ["--answer", "extension-consent.audit=yes"]);
+
+    assert.equal(result.code, 0, `${result.out}${result.stderr}`);
+    assert.equal(result.out.includes("audit: up to date"), false, result.out);
+    assert.match(result.out, /changed by hand in the claude copy were saved to /);
+    assert.match(result.out, /\[INSTALLED\] claude: audit 1\.0\.0/);
+  });
+
+  test("a registration disabled in the assistant: the copy is not up to date and is placed again", async () => {
+    const w = await published(true);
+    const file = path.join(w.bin, "plugins-state.json");
+    const state = JSON.parse(fs.readFileSync(file, "utf8")) as {
+      claude: { id: string; enabled: boolean }[];
+    };
+    for (const entry of state.claude)
+      if (entry.id === "guard@crewrig-launcher") entry.enabled = false;
+    fs.writeFileSync(file, JSON.stringify(state));
+
+    const result = await w.setup("claude", ["--answer", "extension-consent.audit=yes"]);
+
+    assert.equal(result.code, 0, `${result.out}${result.stderr}`);
+    assert.equal(result.out.includes("guard: up to date"), false, result.out);
+    assert.match(result.out, /\[INSTALLED\] claude: guard 1\.0\.0/);
+    assert.match(result.out, /audit: up to date at 1\.0\.0/);
+  });
+});
+
+describe("R9: Copilot CLI cannot unregister a copy", () => {
+  test("the run says the extension is disabled and stays listed, not that it is removed", async () => {
+    const w = await published(false);
+    const first = await w.setup("copilot", [
+      "--answer",
+      "extensions=audit",
+      "--answer",
+      "extension-consent.audit=yes",
+    ]);
+    assert.equal(first.code, 0, `${first.out}${first.stderr}`);
+
+    const result = await w.setup("copilot", ["--answer", "extensions=none"]);
+
+    assert.equal(result.code, 0, `${result.out}${result.stderr}`);
+    assert.match(
+      result.out,
+      /\[DISABLED\] copilot: audit \(GitHub Copilot CLI keeps it listed as disabled; its files are deleted\)/,
+    );
+    assert.equal(result.out.includes("[REMOVED] copilot: audit"), false, result.out);
+  });
+});
+
 describe("R6: a copy that is already the locked one is left alone", () => {
   test("a second run names each up-to-date copy, asks nothing for it and installs nothing", async () => {
     const w = await published(true);

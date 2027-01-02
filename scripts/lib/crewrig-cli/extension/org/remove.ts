@@ -26,8 +26,11 @@ import {
   type RecordedCopy,
 } from "./record.ts";
 
-/** What removing one copy from one assistant did: whether its folder was there, or the reason it stopped. */
-export type RemoveOutcome = Outcome<{ readonly gone: boolean }>;
+/**
+ * What removing one copy from one assistant did: whether its folder was there, and whether the assistant still lists it as disabled; or the
+ * reason it stopped.
+ */
+export type RemoveOutcome = Outcome<{ readonly gone: boolean; readonly disabled: boolean }>;
 
 export interface RemoveInput {
   readonly cli: ExtensionCli;
@@ -73,9 +76,13 @@ function isLinkAt(file: string): boolean {
 /** Remove the copy of `name` from `cli` (spec 0335 R9). A failure names its reason and leaves the record entry in place. */
 export function removeCopy(input: RemoveInput): RemoveOutcome {
   const { cli, home, env, platform, io, cwd, name, copy, say } = input;
+  // Set once the assistant has dropped the copy or the folder has left its place: it no longer works from then on (spec 0335 R8).
+  let broken = false;
   const fail = (message: string): RemoveOutcome => ({
     ok: false,
-    message: `${message}; the copy is not removed further and its record entry stays`,
+    message: broken
+      ? `${message}; the copy no longer works and its record entry stays: untick it again to finish the removal`
+      : `${message}; the copy is not removed further and its record entry stays`,
   });
   if (!SAFE_SEGMENT.test(name)) return fail(`${name} is not one path segment`);
 
@@ -134,6 +141,7 @@ export function removeCopy(input: RemoveInput): RemoveOutcome {
     const argv = unregisterArgv(cli, name);
     const status = runTool({ env, platform, io, cwd }, argv, { stdin: "ignore" });
     if (status !== 0) return fail(`${argv.join(" ")} was refused`);
+    broken = true;
   }
 
   // The folder is looked at again: an unregistration may have removed it (Antigravity CLI deletes its own copy, spec 0335 U8).
@@ -147,6 +155,7 @@ export function removeCopy(input: RemoveInput): RemoveOutcome {
     try {
       fs.mkdirSync(path.dirname(aside), { recursive: true });
       fs.renameSync(final, aside);
+      broken = true;
     } catch (error) {
       return fail(`${final} could not be moved aside (${errorText(error)})`);
     }
@@ -180,5 +189,7 @@ export function removeCopy(input: RemoveInput): RemoveOutcome {
       return fail(`the record could not be written (${errorText(error)})`);
     }
   }
-  return { ok: true, value: { gone: !state.present } };
+  // `copilot plugin uninstall` only disables the entry of a live plugin and keeps it listed (runbook probe U5).
+  const disabled = cli === "copilot" && state.listed === true;
+  return { ok: true, value: { gone: !state.present, disabled } };
 }
