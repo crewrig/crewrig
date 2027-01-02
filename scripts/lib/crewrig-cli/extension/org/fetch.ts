@@ -11,14 +11,19 @@ import type { PublicationPlace } from "../../author/extensions/declarations.ts";
 import { forgeClient, type ToolRunner, type Outcome } from "../../author/extensions/forge-tools.ts";
 import { spawnTool } from "../../author/extensions/forge-tools.ts";
 import { cacheDirOf, stagingRootOf } from "./paths.ts";
+import { DIGEST, SAFE_SEGMENT } from "./shapes.ts";
 import type { LockedExtension } from "./source.ts";
 
 export function digestOf(bytes: Buffer): string {
   return crypto.createHash("sha256").update(bytes).digest("hex");
 }
 
-/** The cached artifact of the lock, verified at this use; undefined when the cache holds none, and the stale entry is removed. */
+/**
+ * The cached artifact of the lock, verified at this use; undefined when the cache holds none, and the stale entry is removed. A digest that
+ * is not 64 lower-case hexadecimal characters names no file, so nothing is read or removed for it (spec 0334 R7).
+ */
 export function cachedArtifact(home: string, locked: LockedExtension): Buffer | undefined {
+  if (!DIGEST.test(locked.sha256)) return undefined;
   const file = path.join(cacheDirOf(home), `${locked.sha256}.tgz`);
   let bytes: Buffer;
   try {
@@ -70,14 +75,22 @@ export interface DownloadInput {
  */
 export function downloadArtifact(input: DownloadInput): Outcome<Buffer> {
   const { locked, place } = input;
+  const fault = (message: string): Outcome<Buffer> => ({
+    ok: false,
+    message: `${locked.name} ${locked.version}: ${message}; nothing was installed`,
+  });
+  // The tag and the asset become a tool argument and the name of a file in the staging directory, and the digest names the cache entry:
+  // each is judged before any tool runs (spec 0334 R6, R7).
+  if (!SAFE_SEGMENT.test(locked.tag) || !SAFE_SEGMENT.test(locked.asset)) {
+    return fault("the lock names a tag or an asset that is not one path segment");
+  }
+  if (!DIGEST.test(locked.sha256)) {
+    return fault("the digest of the lock is not 64 lower-case hexadecimal characters");
+  }
   const client = forgeClient({
     target: { forge: place.forge, host: place.host, repository: place.repository },
     run: input.run ?? spawnTool,
     env: input.env,
-  });
-  const fault = (message: string): Outcome<Buffer> => ({
-    ok: false,
-    message: `${locked.name} ${locked.version}: ${message}; nothing was installed`,
   });
   const listed = client.listReleases();
   if (!listed.ok) return fault(listed.message);

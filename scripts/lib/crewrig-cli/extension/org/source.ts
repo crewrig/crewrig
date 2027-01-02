@@ -18,9 +18,7 @@ import { LOCK_FILE, listExtensions, stringMember } from "../../author/extensions
 import type { Finding } from "../../author/output.ts";
 import { checkOrgDir, CONFIG_FILE } from "../../org-dir.ts";
 import { EXTENSION_CLIS, type ExtensionCli } from "../../runtime/families.ts";
-
-/** The name of an organization extension as one folder: not `.` or `..`, and no separator (spec 0334 R7, R8). */
-const SAFE_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+import { lockedShapeFaults, SAFE_SEGMENT } from "./shapes.ts";
 
 /** A locked extension: the version, tag, asset and digest the lock names (spec 0332 R5). */
 export interface LockedExtension {
@@ -109,7 +107,7 @@ export function readOrg(orgDir: string, command: string): OrgReading {
   const names0 = readLock(orgDir, new Map());
   // A lock name becomes a folder of the install (spec 0334 R7, R8): only one path segment may be one.
   for (const name of names0.entries.keys()) {
-    if (!SAFE_NAME.test(name)) {
+    if (!SAFE_SEGMENT.test(name)) {
       faults.push(
         `${LOCK_FILE}: the name ${JSON.stringify(name)} is not one path segment of letters, digits, dots, dashes and underscores`,
       );
@@ -122,6 +120,8 @@ export function readOrg(orgDir: string, command: string): OrgReading {
   for (const list of lock.entryFindings.values()) {
     for (const finding of list) if (finding.severity === "error") faults.push(lineOf(finding));
   }
+  // The version, tag and asset of each entry reach a path and a tool argument, so their shapes are judged here, whatever the lock says (R6, R7).
+  for (const [name, entry] of lock.entries) faults.push(...lockedShapeFaults(name, entry));
   if (faults.length > 0) return { configured: true, faults };
 
   const locked: LockedExtension[] = [];

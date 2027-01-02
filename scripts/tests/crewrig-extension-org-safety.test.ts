@@ -25,6 +25,12 @@ import {
   runOrg,
   writesOf,
 } from "./lib/crewrig-extension-org-rig.ts";
+import {
+  cachedArtifact,
+  downloadArtifact,
+  makeStaging,
+} from "../lib/crewrig-cli/extension/org/fetch.ts";
+import type { LockedExtension } from "../lib/crewrig-cli/extension/org/source.ts";
 
 const digest = (file: string): string =>
   createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -231,5 +237,94 @@ describe("the names of the lock are path segments (R7, R8)", () => {
     assert.match(res.text, /\.\.\/\.\.\/victim/);
     assert.deepEqual(writesOf(rig), []);
     assert.equal(fs.existsSync(path.join(rig.home, "victim")), false);
+  });
+});
+
+// The version, tag, asset and digest of a locked entry reach a path and a tool argument (spec 0334 R6, R7). A version that is not a strict
+// semantic version, a tag or an asset that is not one path segment, and a digest that is not 64 lower-case hexadecimal characters are
+// refused before any download, write or cache access.
+describe("the lock's version, tag, asset and digest are of their shapes (R6, R7)", () => {
+  const versions = ["1/../../../../../backup", "1.0", "1.0.0-rc.1", "../1.0.0", "-1.0.0", "01.0.0"];
+  for (const version of versions) {
+    it(`refuses the locked version ${JSON.stringify(version)} before any download or write`, async () => {
+      const rig = makeOrgRig({ clis: ["gemini"] });
+      const item = artifact(rig, "quiet");
+      fs.mkdirSync(path.dirname(lockFile(rig.org)), { recursive: true });
+      fs.writeFileSync(
+        lockFile(rig.org),
+        json({
+          schemaVersion: 1,
+          extensions: {
+            quiet: {
+              version,
+              tag: `quiet-v${version}`,
+              asset: `quiet-${version}.tgz`,
+              sha256: item.sha256,
+            },
+          },
+        }),
+      );
+      const res = await runOrg(rig, { names: ["quiet"] });
+      assert.equal(res.status, 1, res.text);
+      assert.match(res.text, /semantic version/);
+      assert.deepEqual(writesOf(rig), []);
+      assert.equal(fs.existsSync(path.join(rig.home, "backup")), false);
+    });
+  }
+});
+
+describe("the download takes a tag and an asset that are one path segment (R6, R7)", () => {
+  const cases: [string, Partial<LockedExtension>][] = [
+    ["an asset that leaves the staging directory", { asset: "quiet-1/../../backup.tgz" }],
+    ["an asset with a leading dash", { asset: "-quiet-1.0.0.tgz" }],
+    ["a tag with a leading dash", { tag: "--output=x" }],
+    ["a digest that is not hexadecimal", { sha256: "../../victim" }],
+  ];
+  for (const [label, change] of cases) {
+    it(`refuses ${label} before any tool call, and leaves the staging directory empty`, () => {
+      const rig = makeOrgRig();
+      const staging = makeStaging(rig.home);
+      const seen: string[][] = [];
+      const locked: LockedExtension = {
+        name: "quiet",
+        version: "1.0.0",
+        tag: "quiet-v1.0.0",
+        asset: "quiet-1.0.0.tgz",
+        sha256: "0".repeat(64),
+        ...change,
+      };
+      const out = downloadArtifact({
+        home: rig.home,
+        env: {},
+        place: { forge: "gitea", host: "git.invalid", repository: "owner/repo" },
+        locked,
+        staging,
+        run: (tool, args) => {
+          seen.push([tool, ...args]);
+          return { missing: false, status: 0, stdout: "[]", stderr: "" };
+        },
+      });
+      assert.equal(out.ok, false);
+      assert.match(out.ok ? "" : out.message, /path segment|hexadecimal/);
+      assert.deepEqual(seen, []);
+      assert.deepEqual(fs.readdirSync(staging), []);
+    });
+  }
+});
+
+describe("the cache is read for a digest of 64 lower-case hexadecimal characters only (R7)", () => {
+  it("neither reads nor removes a file outside the cache for another digest", () => {
+    const rig = makeOrgRig();
+    const victim = path.join(rig.home, "victim.tgz");
+    fs.writeFileSync(victim, "user data");
+    const got = cachedArtifact(rig.home, {
+      name: "quiet",
+      version: "1.0.0",
+      tag: "quiet-v1.0.0",
+      asset: "quiet-1.0.0.tgz",
+      sha256: "../../../victim",
+    });
+    assert.equal(got, undefined);
+    assert.equal(fs.readFileSync(victim, "utf8"), "user data");
   });
 });
