@@ -20,7 +20,7 @@ const servers = trackServers();
 const POSIX_ONLY =
   process.platform === "win32" ? "Windows has no pseudo-terminal in these tests" : false;
 
-const spec = (name: string) => ({ name, files: { [`hooks/${name}.js`]: "0;\n" } });
+const spec = (name: string) => ({ name, files: { "hooks/run.js": "0;\n" } });
 const yes = (...names: string[]): string[] =>
   names.flatMap((name) => ["--answer", `extension-consent.${name}=yes`]);
 
@@ -53,7 +53,7 @@ function republish(w: ExtensionWorld, items: readonly Artifact[]): void {
 }
 
 const newer = (w: ExtensionWorld, name: string): Artifact =>
-  artifact(w.orgRig, name, { version: "1.1.0", files: { [`hooks/${name}.js`]: "1;\n" } });
+  artifact(w.orgRig, name, { version: "1.1.0", files: { "hooks/run.js": "1;\n" } });
 
 /** A world of `names`, `guard` forced, with `installed` placed for claude. */
 async function worldWith(
