@@ -8,7 +8,12 @@ import fs from "node:fs";
 import path from "node:path";
 
 import type { PublicationPlace } from "../../author/extensions/declarations.ts";
-import { forgeClient, type ToolRunner, type Outcome } from "../../author/extensions/forge-tools.ts";
+import {
+  forgeClient,
+  type ForgeClient,
+  type ToolRunner,
+  type Outcome,
+} from "../../author/extensions/forge-tools.ts";
 import { spawnTool } from "../../author/extensions/forge-tools.ts";
 import { cacheDirOf, stagingRootOf } from "./paths.ts";
 import { DIGEST, SAFE_SEGMENT } from "./shapes.ts";
@@ -67,6 +72,8 @@ export interface DownloadInput {
   /** The staging directory of the run: the download lands here and is removed by the caller. */
   readonly staging: string;
   readonly run?: ToolRunner;
+  /** The client of the run's publication place: one per run, so that the tool is chosen once (spec 0334 R12). Made here when absent. */
+  readonly client?: ForgeClient;
 }
 
 /**
@@ -87,11 +94,13 @@ export function downloadArtifact(input: DownloadInput): Outcome<Buffer> {
   if (!DIGEST.test(locked.sha256)) {
     return fault("the digest of the lock is not 64 lower-case hexadecimal characters");
   }
-  const client = forgeClient({
-    target: { forge: place.forge, host: place.host, repository: place.repository },
-    run: input.run ?? spawnTool,
-    env: input.env,
-  });
+  const client =
+    input.client ??
+    forgeClient({
+      target: { forge: place.forge, host: place.host, repository: place.repository },
+      run: input.run ?? spawnTool,
+      env: input.env,
+    });
   const listed = client.listReleases();
   if (!listed.ok) return fault(listed.message);
   const release = listed.value.find((item) => item.tag === locked.tag);

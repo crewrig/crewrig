@@ -20,13 +20,30 @@ function launchOf(entry: Map<string, JsonValue>): string {
   return [command, ...words].join(" ");
 }
 
+/** The environment a server declares for its launch, each value as text; undefined when it declares none (spec 0334 R11). */
+function envOf(entry: Map<string, JsonValue>): Record<string, string> | undefined {
+  const env = entry.get("env");
+  if (!(env instanceof Map) || env.size === 0) return undefined;
+  return Object.fromEntries(
+    [...env].map(([key, value]) => [
+      key,
+      typeof value === "string" ? value : JSON.stringify(value),
+    ]),
+  );
+}
+
 function serversOf(kind: RecordedServer["kind"], block: JsonValue | undefined): RecordedServer[] {
   if (!(block instanceof Map)) return [];
-  return [...block].map(([name, entry]) => ({
-    kind,
-    name,
-    launch: entry instanceof Map ? launchOf(entry) : "",
-  }));
+  return [...block].map(([name, entry]) => {
+    const fields = entry instanceof Map ? entry : new Map<string, JsonValue>();
+    const env = envOf(fields);
+    return {
+      kind,
+      name,
+      launch: launchOf(fields),
+      ...(env === undefined ? {} : { env }),
+    };
+  });
 }
 
 /** The MCP servers, then the language servers of Claude Code, in the order the manifest gives them. */

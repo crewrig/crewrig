@@ -312,6 +312,23 @@ describe("the download takes a tag and an asset that are one path segment (R6, R
   }
 });
 
+describe("a link in an installed copy (R8, R10)", () => {
+  it("refuses the next install by its copy and file before any write, and leaves the copy and the record as they are", async () => {
+    const rig = makeOrgRig({ clis: ["claude"] });
+    publish(rig, [artifact(rig, "audit")]);
+    assert.equal((await runOrg(rig, { names: ["audit"] })).status, 0);
+    const copy = copyDirOf(rig, "claude", "audit");
+    // What `npm install` inside a copy would leave behind.
+    fs.symlinkSync(path.join(copy, "dist", "index.js"), path.join(copy, "dist", "alias.js"));
+    const record = read(recordFile(rig, "claude"));
+    const res = await runOrg(rig, { names: ["audit"] });
+    assert.equal(res.status, 1, res.text);
+    assert.match(res.err.join("\n"), /audit: .*alias\.js is a link in the claude copy/, res.text);
+    assert.equal(read(recordFile(rig, "claude")), record);
+    assert.equal(fs.existsSync(path.join(copy, "dist", "alias.js")), true);
+  });
+});
+
 describe("the cache is read for a digest of 64 lower-case hexadecimal characters only (R7)", () => {
   it("neither reads nor removes a file outside the cache for another digest", () => {
     const rig = makeOrgRig();

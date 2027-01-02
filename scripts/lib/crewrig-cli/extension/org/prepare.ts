@@ -7,12 +7,18 @@ import path from "node:path";
 
 import type { Io } from "../../../extension/types.ts";
 import type { PublicationPlace } from "../../author/extensions/declarations.ts";
-import type { Outcome, ToolRunner } from "../../author/extensions/forge-tools.ts";
+import {
+  forgeClient,
+  spawnTool,
+  type ForgeClient,
+  type Outcome,
+  type ToolRunner,
+} from "../../author/extensions/forge-tools.ts";
 import type { ExtensionCli } from "../../runtime/families.ts";
 import { buildFor, type Built } from "./build.ts";
 import { cachedArtifact, downloadArtifact } from "./fetch.ts";
 import { foreignPlace, recordFor, sameNameElsewhere } from "./preflight.ts";
-import type { AssistantRecord } from "./record.ts";
+import { linkIn, type AssistantRecord } from "./record.ts";
 import { supportedBy, type LockedExtension, type OrgSource } from "./source.ts";
 import { verifyArtifact, type Verified } from "./verify.ts";
 
@@ -45,15 +51,28 @@ export interface PrepareInput {
   readonly run?: ToolRunner;
 }
 
+/**
+ * The client of the publication place, made once for the whole run: its tool choice and its token decision then hold for every download
+ * of the run (spec 0334 R12).
+ */
+function clientOf(input: PrepareInput, place: PublicationPlace): ForgeClient {
+  return forgeClient({
+    target: { forge: place.forge, host: place.host, repository: place.repository },
+    run: input.run ?? spawnTool,
+    env: input.env,
+  });
+}
+
 /** Obtain and verify one artifact: the cache when it holds the locked bytes, else a download to staging (spec 0334 R6, R7). */
 async function verifiedOf(
   input: PrepareInput,
   locked: LockedExtension,
+  client: ForgeClient | undefined,
 ): Promise<Outcome<Verified>> {
   const place: PublicationPlace | undefined = input.source.place;
   let bytes = cachedArtifact(input.home, locked);
   if (bytes === undefined) {
-    if (place === undefined) {
+    if (place === undefined || client === undefined) {
       return {
         ok: false,
         message: `${locked.name}: the publication place is not declared; nothing was installed`,
@@ -65,7 +84,7 @@ async function verifiedOf(
       place,
       locked,
       staging: input.staging,
-      ...(input.run === undefined ? {} : { run: input.run }),
+      client,
     });
     if (!downloaded.ok) return downloaded;
     bytes = downloaded.value;
@@ -111,8 +130,10 @@ function recordChecks(
 /** The whole preparation of the run (spec 0334 R10): obtain and verify, check, then build every pair. */
 export async function prepareOrg(input: PrepareInput): Promise<Outcome<Prepared>> {
   const verifiedAll: { locked: LockedExtension; verified: Verified }[] = [];
+  const place = input.source.place;
+  const client = place === undefined ? undefined : clientOf(input, place);
   for (const locked of input.selected) {
-    const verified = await verifiedOf(input, locked);
+    const verified = await verifiedOf(input, locked, client);
     if (!verified.ok) return verified;
     verifiedAll.push({ locked, verified: verified.value });
   }
@@ -148,6 +169,14 @@ export async function prepareOrg(input: PrepareInput): Promise<Outcome<Prepared>
         staging: input.staging,
       });
       if (!built.ok) return built;
+      // A copy that holds a link (an `npm install` inside it, say) is named here, before any write (spec 0334 R8, R10).
+      const link = linkIn(built.value.final);
+      if (link !== undefined) {
+        return {
+          ok: false,
+          message: `${item.locked.name}: ${link} is a link in the ${cli} copy at ${built.value.final}, which a copy does not hold; nothing was written`,
+        };
+      }
       builds.push(built.value);
     }
     extensions.push({ locked: item.locked, verified: item.verified, builds, skipped });

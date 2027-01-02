@@ -24,11 +24,15 @@ export interface RecordedHook {
   readonly command: string;
 }
 
-/** A MCP server or a language server that an extension declares, with the command it launches (or the address it reaches). */
+/**
+ * A MCP server or a language server that an extension declares, with the command it launches (or the address it reaches), and the
+ * environment it declares for that launch when it declares one (spec 0334 R11).
+ */
 export interface RecordedServer {
   readonly kind: "mcp" | "lsp";
   readonly name: string;
   readonly launch: string;
+  readonly env?: Readonly<Record<string, string>>;
 }
 
 /** What an extension declares that runs code: its hooks and its servers, as the manifest names them (spec 0334 R11). */
@@ -95,7 +99,10 @@ function copyOf(value: unknown): RecordedCopy | undefined {
       isRecord(item) &&
       (item.kind === "mcp" || item.kind === "lsp") &&
       typeof item.name === "string" &&
-      typeof item.launch === "string",
+      typeof item.launch === "string" &&
+      (item.env === undefined ||
+        (isRecord(item.env) &&
+          Object.values(item.env).every((value) => typeof value === "string"))),
   );
   if (!places || !fileMap || !hookList || !serverList) return undefined;
   if (
@@ -183,6 +190,22 @@ export function writeRecord(home: string, record: AssistantRecord): void {
   } finally {
     fs.rmSync(temp, { force: true });
   }
+}
+
+/**
+ * The relative `/` path of the first link or special file under `dir`, or undefined when there is none. The flow checks it before any write,
+ * so that a copy that holds one is named, not met by the throw of `hashTree` (spec 0334 R8, R10).
+ */
+export function linkIn(dir: string, rel = ""): string | undefined {
+  if (!fs.existsSync(path.join(dir, rel))) return undefined;
+  for (const entry of fs.readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+    const child = rel === "" ? entry.name : `${rel}/${entry.name}`;
+    if (entry.isDirectory()) {
+      const inside = linkIn(dir, child);
+      if (inside !== undefined) return inside;
+    } else if (!entry.isFile()) return child;
+  }
+  return undefined;
 }
 
 /** The SHA-256 of every regular file under `dir`, keyed by its relative `/` path. A link is a finding for the caller, and is refused here. */

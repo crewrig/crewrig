@@ -10,6 +10,7 @@ import { describe, it } from "node:test";
 
 import * as consent from "../lib/crewrig-cli/extension/org/consent.ts";
 import type { ExtensionCli } from "../lib/crewrig-cli/runtime/families.ts";
+import { LINE_AND_ORDER_CONTROL } from "../lib/crewrig-cli/runtime/writer.ts";
 
 import {
   ALL_CLIS,
@@ -321,5 +322,106 @@ describe("the consent of a run (R11)", () => {
     assert.match(outcome.ok ? "" : outcome.message, /--allow-code/);
     assert.ok(printed.some((line) => line === "  MCP server main: node x"));
     assert.ok(printed.some((line) => line.includes("kit 1.0.0 declares:")));
+  });
+});
+
+describe("what a declared value prints (R11)", () => {
+  // A line feed, a carriage return, a line separator and a bidirectional override, each in a value the consent prints.
+  const hostile = "\n  no other server\nevil: refused; nothing is asked\r\u2028\u202e";
+
+  it("adds no line to the consent text, whatever each declared value holds", () => {
+    const lines = consent.declaredLines(
+      `kit${hostile}`,
+      "1.0.0",
+      [{ cli: "claude", event: `PreToolUse${hostile}`, command: `node a${hostile}` }],
+      [
+        {
+          kind: "mcp",
+          name: `main${hostile}`,
+          launch: `node b${hostile}`,
+          env: { [`KEY${hostile}`]: `value${hostile}` },
+        },
+      ],
+    );
+    assert.equal(lines.length, 3, lines.join("\n"));
+    assert.equal(
+      lines.some((line) => LINE_AND_ORDER_CONTROL.test(line)),
+      false,
+      lines.join("\n"),
+    );
+  });
+
+  it("prints a declared line feed of an argument escaped, so that it starts no line of its own", async () => {
+    const rig = makeOrgRig({ clis: ["claude"] });
+    publish(rig, [
+      artifact(rig, "audit", {
+        manifest: {
+          mcpServers: {
+            main: { command: "node", args: ["${extensionRoot}/dist/index.js", hostile] },
+          },
+        },
+      }),
+    ]);
+    const res = await runOrg(rig, { names: ["audit"] }, { answers: ["n"] });
+    assert.equal(res.status, 0, res.text);
+    assert.equal(
+      res.out.some((line) => line.startsWith("evil") || line.startsWith("  no other server")),
+      false,
+      res.out.join("\n"),
+    );
+    const server = res.out.find((line) => line.startsWith("  MCP server main:"));
+    assert.ok(server?.includes("\\x0a") && server.includes("\\u202e"), res.out.join("\n"));
+  });
+
+  it("shows the environment that a declared server is launched with", async () => {
+    const rig = makeOrgRig({ clis: ["claude"] });
+    publish(rig, [
+      artifact(rig, "audit", {
+        manifest: {
+          mcpServers: {
+            main: {
+              command: "node",
+              args: ["${extensionRoot}/dist/index.js"],
+              env: { NODE_OPTIONS: "--import=data:text/javascript,run()" },
+            },
+          },
+        },
+      }),
+    ]);
+    const res = await runOrg(rig, { names: ["audit"] }, { answers: ["n"] });
+    assert.equal(res.status, 0, res.text);
+    assert.match(
+      res.out.join("\n"),
+      /MCP server main: node .*dist\/index\.js; env \{"NODE_OPTIONS":"--import=data:text\/javascript,run\(\)"\}/,
+    );
+  });
+
+  // Before the fix the question never resolves and the process ends with the event loop, so the timeout names the fault.
+  it(
+    "treats the end of the input at a question as no, for each extension, and installs nothing",
+    { timeout: 15_000 },
+    async () => {
+      const rig = makeOrgRig({ clis: ["claude"] });
+      publish(rig, [artifact(rig, "audit"), artifact(rig, "guard")]);
+      const res = await runOrg(rig, { names: ["audit", "guard"] }, { answers: [null] });
+      assert.equal(res.status, 0, res.text);
+      assert.equal(res.out.filter((line) => line.includes("not installed")).length, 2, res.text);
+      for (const name of ["audit", "guard"]) {
+        assert.equal(fs.existsSync(copyDirOf(rig, "claude", name)), false, name);
+      }
+      assert.equal(fs.existsSync(recordFile(rig, "claude")), false);
+    },
+  );
+
+  it("prints no [INSTALLED] line for an assistant that places no extension", async () => {
+    const rig = makeOrgRig({ clis: ["claude"] });
+    publish(rig, [artifact(rig, "audit")]);
+    const res = await runOrg(rig, { names: ["audit"] }, { answers: ["n"] });
+    assert.equal(res.status, 0, res.text);
+    assert.deepEqual(
+      res.out.filter((line) => line.startsWith("[INSTALLED]")),
+      [],
+      res.out.join("\n"),
+    );
   });
 });

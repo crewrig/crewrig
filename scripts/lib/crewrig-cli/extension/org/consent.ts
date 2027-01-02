@@ -6,6 +6,7 @@
 // whose consent the caller gives (a forced one) is printed the same way and not asked.
 
 import type { ExtensionCli } from "../../runtime/families.ts";
+import { escapeLine } from "../../runtime/writer.ts";
 import type { RecordedServer } from "./record.ts";
 
 /** One hook of an extension that an assistant would receive: its native event and the command with the root token resolved. */
@@ -20,7 +21,10 @@ export const CONSENT_STATEMENT =
   "Installing an organization extension runs its publisher's code with your privileges. This consent informs you; it does not sandbox that code. " +
   "The barrier is the review of the organization repository and of its lock: nothing in the framework verifies organization code.";
 
-/** The lines that say what one extension declares: its hooks per assistant, then its servers, with the list stated as not exhaustive. */
+/**
+ * The lines that say what one extension declares: its hooks per assistant, then its servers, with the list stated as not exhaustive. Every
+ * printed value is escaped (spec 0334 R11), so that a control or bidirectional character in it cannot start a line of its own.
+ */
 export function declaredLines(
   name: string,
   version: string,
@@ -28,13 +32,20 @@ export function declaredLines(
   servers: readonly RecordedServer[],
 ): string[] {
   const lines = [
-    `${name} ${version} declares, and the list is not exhaustive (its skills, agents, commands and settings may run commands too):`,
+    `${escapeLine(name)} ${escapeLine(version)} declares, and the list is not exhaustive (its skills, agents, commands and settings may run commands too):`,
   ];
   if (hooks.length === 0 && servers.length === 0) lines.push("  no hook and no server");
-  for (const hook of hooks) lines.push(`  ${hook.cli} hook on ${hook.event}: ${hook.command}`);
+  for (const hook of hooks) {
+    lines.push(
+      `  ${escapeLine(hook.cli)} hook on ${escapeLine(hook.event)}: ${escapeLine(hook.command)}`,
+    );
+  }
   for (const server of servers) {
     const kind = server.kind === "mcp" ? "MCP server" : "language server";
-    lines.push(`  ${kind} ${server.name}: ${server.launch}`);
+    const env = server.env === undefined ? "" : `; env ${JSON.stringify(server.env)}`;
+    lines.push(
+      `  ${kind} ${escapeLine(server.name)}: ${escapeLine(server.launch)}${escapeLine(env)}`,
+    );
   }
   return lines;
 }
@@ -80,9 +91,12 @@ export async function askConsent(input: {
       consented.add(name);
       continue;
     }
-    const answer = await input.ask(`Install ${name}? [y/N] `);
+    const answer = await input.ask(`Install ${escapeLine(name)}? [y/N] `);
     if (isYes(answer)) consented.add(name);
-    else input.print(`${name}: refused; it is not installed and nothing is changed for it.`);
+    else
+      input.print(
+        `${escapeLine(name)}: refused; it is not installed and nothing is changed for it.`,
+      );
   }
   return { ok: true, consented };
 }

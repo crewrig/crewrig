@@ -133,13 +133,25 @@ export async function installWithOrg(request: InstallRequest, run: OrgRun): Prom
           });
     // The copies that completed are reported even when a later one fails, so that the caller knows what is installed (spec 0334 R10).
     const names = [...run.picked.map((extension) => extension.name), ...placed.placed];
-    scope.run.io.out(`[INSTALLED] ${cli}: ${names.join(", ")}`);
+    if (names.length > 0) scope.run.io.out(`[INSTALLED] ${cli}: ${names.join(", ")}`);
     if (!placed.ok) {
       scope.run.io.err(`[FAILED] ${cli}: ${placed.message}`);
       return 1;
     }
   }
   return 0;
+}
+
+/** The answer to one question: the line typed, or "" when the input closes before it (spec 0334 R11). */
+function answerOf(rl: readline.Interface, question: string): Promise<string> {
+  return new Promise<string>((resolve) => {
+    const onClose = (): void => resolve("");
+    rl.once("close", onClose);
+    rl.question(question, (answer) => {
+      rl.off("close", onClose);
+      resolve(answer);
+    });
+  });
 }
 
 /**
@@ -168,6 +180,11 @@ async function consentTo(
     pending.size > 0 && !request.allowCode && interactive
       ? readline.createInterface({ input: process.stdin, output: process.stderr })
       : undefined;
+  // The end of the input (Ctrl-D, or a closed pipe) is an answer of no, for this question and every later one (spec 0334 R11).
+  let ended = false;
+  rl?.on("close", () => {
+    ended = true;
+  });
   try {
     const answer = await askConsent({
       pending,
@@ -176,10 +193,7 @@ async function consentTo(
       allowCode: request.allowCode,
       interactive,
       print: (line) => scope.run.io.out(line),
-      ask: (question) =>
-        rl === undefined
-          ? Promise.resolve("")
-          : new Promise<string>((resolve) => rl.question(question, resolve)),
+      ask: (question) => (rl === undefined || ended ? Promise.resolve("") : answerOf(rl, question)),
     });
     if (!answer.ok) {
       scope.run.io.err(`Error: ${answer.message}`);

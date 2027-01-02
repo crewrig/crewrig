@@ -250,12 +250,15 @@ export interface RunOptions {
    * consent; the consent tests pass it explicitly, with `false` for a run with no terminal and no flag (spec 0334 R11).
    */
   readonly allowCode?: boolean;
-  /** The answers of a terminal, one per question; absent: the run has no terminal. */
-  readonly answers?: readonly string[];
+  /**
+   * The answers of a terminal, one per question; absent: the run has no terminal. `null` ends the input instead of answering (Ctrl-D),
+   * and every question after it finds the input closed.
+   */
+  readonly answers?: readonly (string | null)[];
 }
 
 async function withStdin<T>(
-  answers: readonly string[] | undefined,
+  answers: readonly (string | null)[] | undefined,
   act: () => Promise<T>,
 ): Promise<T> {
   const stdin = Object.getOwnPropertyDescriptor(process, "stdin") as PropertyDescriptor;
@@ -266,8 +269,12 @@ async function withStdin<T>(
   if (answers !== undefined) {
     process.stderr.write = ((chunk: unknown, ...rest: unknown[]) => {
       if (String(chunk).includes("[y/N]")) {
-        const answer = queue.shift() ?? "";
-        setImmediate(() => fake.write(`${answer}\n`));
+        const answer = queue.length > 0 ? queue.shift() : "";
+        setImmediate(() => {
+          if (fake.writableEnded) return;
+          if (answer === null) fake.end();
+          else fake.write(`${answer}\n`);
+        });
         return true;
       }
       return (original as (...args: unknown[]) => boolean).call(process.stderr, chunk, ...rest);

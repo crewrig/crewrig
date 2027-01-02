@@ -7,7 +7,10 @@ import path from "node:path";
 import { describe, it } from "node:test";
 
 import { forgeClient, type ToolRun } from "../lib/crewrig-cli/author/extensions/forge-tools.ts";
+import { loadVendoredYaml } from "../lib/crewrig-cli/compile.ts";
 import { downloadArtifact } from "../lib/crewrig-cli/extension/org/fetch.ts";
+import { prepareOrg } from "../lib/crewrig-cli/extension/org/prepare.ts";
+import type { LockedExtension, OrgSource } from "../lib/crewrig-cli/extension/org/source.ts";
 import { artifact, cacheFile, lockEntry, makeOrgRig } from "./lib/crewrig-extension-org-rig.ts";
 
 const TARGET = { forge: "gitea" as const, host: "git.example.com", repository: "acme/extensions" };
@@ -274,4 +277,59 @@ describe("the download over a Gitea tool (R6, R7)", () => {
       assert.equal(fs.existsSync(cacheFile(rig, audit.sha256)), false);
     });
   }
+});
+
+describe("one tool for the whole run (R12)", () => {
+  it("probes the Gitea tool once for a run that downloads two artifacts from the place", async () => {
+    const rig = makeOrgRig({ clis: [] });
+    const items = [artifact(rig, "audit"), artifact(rig, "guard")];
+    const locked = items.map((item): LockedExtension => ({
+      name: item.name,
+      version: item.version,
+      tag: `${item.name}-v${item.version}`,
+      asset: `${item.name}-${item.version}.tgz`,
+      sha256: item.sha256,
+    }));
+    const staging = fs.mkdtempSync(path.join(rig.root, "staging-"));
+    const releases = locked.map((entry) => ({
+      tag_name: entry.tag,
+      assets: [{ name: entry.asset, browser_download_url: "https://git.example.com/a" }],
+    }));
+    const tools = stand({
+      answer: (call) => {
+        if (call.args[0] === "api") return ok(JSON.stringify([releases]));
+        // A download leaves the files of the release in the directory, as gt does.
+        for (const item of items)
+          fs.writeFileSync(path.join(staging, lockEntry(item).asset), item.bytes);
+        return ok();
+      },
+    });
+    const source: OrgSource = {
+      dir: rig.org,
+      place: TARGET,
+      declared: undefined,
+      locked,
+      local: [],
+      lockPresent: true,
+    };
+    const prepared = await prepareOrg({
+      source,
+      selected: locked,
+      clis: [],
+      home: rig.home,
+      env: {},
+      platform: process.platform,
+      io: { out: () => undefined, err: () => undefined, errRaw: () => undefined },
+      yaml: await loadVendoredYaml(rig.archive),
+      versionRoot: rig.archive,
+      staging,
+      run: tools.run,
+    });
+    assert.ok(prepared.ok, prepared.ok ? "" : prepared.message);
+    assert.equal(
+      tools.of("gt").filter((args) => args === "--version").length,
+      1,
+      tools.of("gt").join("\n"),
+    );
+  });
 });
