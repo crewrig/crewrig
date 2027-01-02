@@ -77,3 +77,20 @@ export function upsertMarketplace(
   writeJsonKeepingMode(file, writeJsonText(doc));
   io.out(`  Generated marketplace manifest: ${market}`);
 }
+
+/**
+ * Drop the entry of `name` from `<marketHome>/.claude-plugin/marketplace.json` (spec 0335 R9), keeping every other entry and the manifest's
+ * own members. A missing manifest or a missing entry is left as it is, so that a rerun of a removal finishes it.
+ */
+export function dropMarketplaceEntry(marketHome: string, name: string): void {
+  const file = path.join(marketHome, ".claude-plugin", "marketplace.json");
+  if (!fs.existsSync(file)) return;
+  const doc = parseJson(fs.readFileSync(file, "utf8"), file);
+  if (!(doc instanceof Map)) throw new ExtError(`${file}: the manifest is not an object`);
+  const plugins = doc.get("plugins");
+  if (!Array.isArray(plugins)) throw new ExtError(`${file}: .plugins is not an array`);
+  const kept = plugins.filter((entry) => !(entry instanceof Map && entry.get("name") === name));
+  if (kept.length === plugins.length) return;
+  doc.set("plugins", kept);
+  writeJsonKeepingMode(file, writeJsonText(doc));
+}

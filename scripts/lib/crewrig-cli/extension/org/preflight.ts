@@ -57,8 +57,9 @@ export function sameNameElsewhere(
   home: string,
   env: NodeJS.ProcessEnv,
   platform: NodeJS.Platform,
+  cwd?: string,
 ): Outcome<undefined> {
-  const entries = pluginEntriesOf(env, platform, cli);
+  const entries = pluginEntriesOf(env, platform, cli, cwd);
   if (entries === undefined) {
     return {
       ok: false,

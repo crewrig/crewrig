@@ -222,6 +222,16 @@ export function readDeclaredAssistants(orgDir: string): readonly string[] | unde
   return list.filter((item): item is string => typeof item === "string");
 }
 
+/**
+ * The names the declarations force on colleagues (spec 0332 R3), or an empty list when the file names none, is absent, a link or unreadable.
+ * Read only after `declarationFindings` has passed the file.
+ */
+export function readForcedNames(orgDir: string): readonly string[] {
+  const list = readDeclarationsDoc(orgDir)?.get("forced");
+  if (!Array.isArray(list)) return [];
+  return list.filter((item): item is string => typeof item === "string");
+}
+
 /** The parsed declarations of `orgDir`, or undefined when the file is absent, a link, unreadable or not an object. */
 function readDeclarationsDoc(orgDir: string): Map<string, JsonValue> | undefined {
   if (linkOn(orgDir, DECLARATIONS_FILE) !== undefined) return undefined;

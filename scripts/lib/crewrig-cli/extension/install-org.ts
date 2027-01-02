@@ -94,6 +94,7 @@ export async function installWithOrg(request: InstallRequest, run: OrgRun): Prom
     yaml: scope.yaml,
     versionRoot: scope.run.versionRoot,
     staging: run.staging,
+    cwd: scope.run.versionRoot,
   });
   if (!prepared.ok) {
     scope.run.io.err(`Error: ${prepared.message}`);
@@ -130,6 +131,7 @@ export async function installWithOrg(request: InstallRequest, run: OrgRun): Prom
             io,
             publication: place,
             say: (line) => scope.run.io.out(line),
+            cwd: scope.run.versionRoot,
           });
     // The copies that completed are reported even when a later one fails, so that the caller knows what is installed (spec 0334 R10).
     const names = [...run.picked.map((extension) => extension.name), ...placed.placed];

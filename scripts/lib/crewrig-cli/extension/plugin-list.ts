@@ -33,22 +33,23 @@ export function launchFor(
   return { file: plan.file, args: plan.args, verbatim: plan.verbatim };
 }
 
-/** The JSON array of `<cli> plugin list --json`; undefined on a missing tool, a non-zero exit, a failed run or output that is no array. */
+/**
+ * The JSON array of `<cli> plugin list --json` (`agy plugin list --json` for Antigravity CLI), run in `cwd` (spec 0335 F5; the directory of the
+ * process by default). Undefined on a missing tool, a non-zero exit, a failed run or output that is no array: "cannot be asked".
+ */
 export function pluginEntriesOf(
   env: NodeJS.ProcessEnv,
   platform: NodeJS.Platform,
-  cli: "claude" | "copilot",
+  cli: "claude" | "copilot" | "antigravity",
+  cwd: string = process.cwd(),
 ): readonly unknown[] | undefined {
-  const launch = launchFor(
-    [cli, "plugin", "list", "--json"],
-    env,
-    platform,
-    process.cwd(),
-    defaultIsFile,
-  );
+  const argv =
+    cli === "antigravity" ? ["agy", "plugin", "list", "--json"] : [cli, "plugin", "list", "--json"];
+  const launch = launchFor(argv, env, platform, cwd, defaultIsFile);
   if (launch === undefined) return undefined;
   const result = spawnSync(launch.file, launch.args, {
     env,
+    cwd,
     encoding: "utf8",
     timeout: LIST_TIMEOUT_MS,
     stdio: ["ignore", "pipe", "pipe"],

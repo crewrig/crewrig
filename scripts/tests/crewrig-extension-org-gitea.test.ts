@@ -308,6 +308,7 @@ describe("one tool for the whole run (R12)", () => {
       dir: rig.org,
       place: TARGET,
       declared: undefined,
+      forced: [],
       locked,
       local: [],
       lockPresent: true,
