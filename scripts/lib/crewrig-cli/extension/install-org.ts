@@ -142,15 +142,33 @@ export async function installWithOrg(request: InstallRequest, run: OrgRun): Prom
   return 0;
 }
 
-/** The answer to one question: the line typed, or "" when the input closes before it (spec 0334 R11). */
-function answerOf(rl: readline.Interface, question: string): Promise<string> {
+/**
+ * The answer to one question: the line typed, or "" when the input closes before it (spec 0334 R11). While the question waits, a SIGINT
+ * ends it through `onInterrupt`: a terminal in raw mode hands Ctrl-C to readline, which raises it on the interface, and a terminal in
+ * cooked mode sends the signal to the process. The listeners exist only while the question waits, so no other point swallows a signal.
+ */
+function answerOf(
+  rl: readline.Interface,
+  question: string,
+  onInterrupt: () => void,
+): Promise<string> {
   return new Promise<string>((resolve) => {
-    const onClose = (): void => resolve("");
-    rl.once("close", onClose);
-    rl.question(question, (answer) => {
+    function finish(answer: string): void {
       rl.off("close", onClose);
+      rl.off("SIGINT", onSignal);
+      process.off("SIGINT", onSignal);
       resolve(answer);
-    });
+    }
+    function onClose(): void {
+      finish("");
+    }
+    function onSignal(): void {
+      onInterrupt();
+    }
+    rl.once("close", onClose);
+    rl.on("SIGINT", onSignal);
+    process.on("SIGINT", onSignal);
+    rl.question(question, finish);
   });
 }
 
@@ -176,22 +194,23 @@ async function consentTo(
     pending.set(name, declaredLines(name, version, hooks, declaredServers(item.verified.manifest)));
   }
   const interactive = process.stdin.isTTY === true;
-  // The terminal mode makes readline read Ctrl-C as a key, so that it raises its SIGINT event here and is not a line (spec 0334 R11).
+  // The question goes to standard output, where the declarations are printed, so that the two keep their order through the launcher
+  // (spec 0334 R11). The interface is not in terminal mode: a terminal writes no cursor sequences into the launcher's pipes.
   const rl =
     pending.size > 0 && !request.allowCode && interactive
-      ? readline.createInterface({ input: process.stdin, output: process.stderr, terminal: true })
+      ? readline.createInterface({ input: process.stdin, output: process.stdout })
       : undefined;
   // The end of the input (Ctrl-D, or a closed pipe) is an answer of no, for this question and every later one (spec 0334 R11).
   let ended = false;
   rl?.on("close", () => {
     ended = true;
   });
-  // Ctrl-C at the question stops the run: it is neither a "no" nor an end of the input. The question ends when the interface closes.
+  // Ctrl-C at the question stops the run: it is neither a "no" nor an end of the input.
   let interrupted = false;
-  rl?.on("SIGINT", () => {
+  const onInterrupt = (): void => {
     interrupted = true;
     rl?.close();
-  });
+  };
   try {
     const answer = await askConsent({
       pending,
@@ -202,7 +221,9 @@ async function consentTo(
       print: (line) => scope.run.io.out(line),
       interrupted: () => interrupted,
       ask: (question) =>
-        rl === undefined || ended || interrupted ? Promise.resolve("") : answerOf(rl, question),
+        rl === undefined || ended || interrupted
+          ? Promise.resolve("")
+          : answerOf(rl, question, onInterrupt),
     });
     if (!answer.ok) {
       scope.run.io.err(`Error: ${answer.message}`);

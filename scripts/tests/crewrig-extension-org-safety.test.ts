@@ -2,7 +2,7 @@
 // foreign copies, unreadable records and lists, and failures, black box over crewrig-extension-org-rig.ts.
 
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import fs from "node:fs";
@@ -456,6 +456,24 @@ describe(
     });
   },
 );
+
+describe("a run that ended by a signal leaves no staging folder for the next run (R10)", () => {
+  it("removes the folder of a run whose process is gone, and keeps the folder of one still alive", async () => {
+    const rig = makeOrgRig({ clis: ["claude"] });
+    publish(rig, [artifact(rig, "audit")]);
+    const staging = path.join(rig.home, ".crewrig", "org-extensions", "staging");
+    // A process that has exited: its pid names no running process now.
+    const dead = spawnSync(process.execPath, ["-e", ""]).pid ?? 0;
+    const stale = path.join(staging, `run-${dead}-stale1`);
+    const alive = path.join(staging, `run-${process.pid}-alive1`);
+    fs.mkdirSync(path.join(stale, "kit"), { recursive: true });
+    fs.mkdirSync(path.join(alive, "kit"), { recursive: true });
+    const res = await runOrg(rig, { names: ["audit"] }, { allowCode: true });
+    assert.equal(res.status, 0, res.text);
+    assert.equal(fs.existsSync(stale), false, "the folder of a run that is gone was kept");
+    assert.equal(fs.existsSync(alive), true, "the folder of a run still alive was removed");
+  });
+});
 
 describe("the cache is read for a digest of 64 lower-case hexadecimal characters only (R7)", () => {
   it("neither reads nor removes a file outside the cache for another digest", () => {

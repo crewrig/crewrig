@@ -262,18 +262,23 @@ async function withStdin<T>(
   act: () => Promise<T>,
 ): Promise<T> {
   const stdin = Object.getOwnPropertyDescriptor(process, "stdin") as PropertyDescriptor;
-  const original = process.stderr.write;
+  const original = process.stdout.write;
   const fake = Object.assign(new PassThrough(), { isTTY: answers !== undefined });
   Object.defineProperty(process, "stdin", { configurable: true, get: () => fake });
   const queue = [...(answers ?? [])];
+  // The question is written to standard output, where the declarations are (spec 0334 R11). A write of the same question while
+  // its answer is pending (a terminal redraws the line) is not a new question.
+  let pending = false;
   if (answers !== undefined) {
-    process.stderr.write = ((chunk: unknown, ...rest: unknown[]) => {
-      if (String(chunk).includes("[y/N]")) {
+    process.stdout.write = ((chunk: unknown, ...rest: unknown[]) => {
+      if (String(chunk).includes("[y/N]") && !pending) {
+        pending = true;
         const answer = queue.length > 0 ? queue.shift() : "";
         setImmediate(() => {
-          // Ctrl-C is the byte the terminal sends: readline in terminal mode turns it into its own SIGINT event (spec 0334 R11).
+          pending = false;
+          // Ctrl-C at the question reaches the process as SIGINT: the listener of the question is the one that sees it.
           if (answer === "INT") {
-            fake.write("\x03");
+            process.emit("SIGINT");
             return;
           }
           if (fake.writableEnded) return;
@@ -282,13 +287,13 @@ async function withStdin<T>(
         });
         return true;
       }
-      return (original as (...args: unknown[]) => boolean).call(process.stderr, chunk, ...rest);
-    }) as typeof process.stderr.write;
+      return (original as (...args: unknown[]) => boolean).call(process.stdout, chunk, ...rest);
+    }) as typeof process.stdout.write;
   }
   try {
     return await act();
   } finally {
-    process.stderr.write = original;
+    process.stdout.write = original;
     Object.defineProperty(process, "stdin", stdin);
   }
 }

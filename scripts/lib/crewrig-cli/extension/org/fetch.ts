@@ -44,10 +44,35 @@ export function cachedArtifact(home: string, locked: LockedExtension): Buffer | 
 /** The folders of the flow hold downloaded artifacts, so only their owner may reach them. */
 const PRIVATE_DIR = { recursive: true, mode: 0o700 } as const;
 
-/** A new private staging directory for one run, under the staging root; the caller removes it on every exit path. */
+/**
+ * A new private staging directory for one run, under the staging root, named for the run's process. The caller removes it on every
+ * exit path that returns; a run ended by a signal runs none, so the folders of runs whose process is gone are removed first (R10).
+ */
 export function makeStaging(home: string): string {
-  fs.mkdirSync(stagingRootOf(home), PRIVATE_DIR);
-  return fs.mkdtempSync(path.join(stagingRootOf(home), "run-"));
+  const root = stagingRootOf(home);
+  fs.mkdirSync(root, PRIVATE_DIR);
+  sweepStaging(root);
+  return fs.mkdtempSync(path.join(root, `run-${process.pid}-`));
+}
+
+/** Whether a process with this id is running, or may be, when its signal is not ours to send (EPERM). */
+function processRuns(pid: number): boolean {
+  if (!Number.isInteger(pid) || pid <= 0) return true;
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
+/** Remove each staging folder whose run's process is gone; a folder of a running process, or of another name, is kept. */
+function sweepStaging(root: string): void {
+  for (const entry of fs.readdirSync(root)) {
+    const match = /^run-(\d+)-/.exec(entry);
+    if (match === null || processRuns(Number(match[1]))) continue;
+    fs.rmSync(path.join(root, entry), { recursive: true, force: true });
+  }
 }
 
 /** Keep verified bytes in the cache under their digest: written beside the entry, then renamed over it. */
