@@ -306,3 +306,36 @@ describe("R1, R3: the other two assistants place a forced extension", () => {
     assert.equal(recordOf(w, "antigravity")["guard"]?.version, "1.0.0");
   });
 });
+
+describe("R6: a copy that is already the locked one is left alone", () => {
+  test("a second run names each up-to-date copy, asks nothing for it and installs nothing", async () => {
+    const w = await published(true);
+    const before = fs.readFileSync(
+      path.join(w.runtime.home, ".crewrig", "org-extensions", "records", "claude.json"),
+      "utf8",
+    );
+    const result = await w.setup("claude", [
+      "--answer",
+      "extensions=audit,guard",
+      "--answer",
+      "extension-consent.audit=yes",
+    ]);
+    assert.equal(result.code, 0, result.out);
+    assert.match(result.out, /audit: up to date at 1\.0\.0; nothing is downloaded or changed\./);
+    assert.match(result.out, /guard: up to date at 1\.0\.0; nothing is downloaded or changed\./);
+    assert.equal(result.out.includes("[INSTALLED]"), false, result.out);
+    assert.equal(
+      result.out.includes("Install audit"),
+      false,
+      "no consent question for a copy that is current",
+    );
+    assert.equal(
+      fs.readFileSync(
+        path.join(w.runtime.home, ".crewrig", "org-extensions", "records", "claude.json"),
+        "utf8",
+      ),
+      before,
+    );
+    assert.deepEqual(claudeIds(w).sort(), ["audit@crewrig-launcher", "guard@crewrig-launcher"]);
+  });
+});
