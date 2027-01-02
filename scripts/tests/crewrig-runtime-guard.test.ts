@@ -15,6 +15,7 @@ import {
   isolationProblems,
   realOrResolved,
 } from "./lib/real-account-guard.ts";
+import { createFixtureTree } from "./lib/build-fixture-tree.ts";
 import { createHermeticEnv, runBash } from "./lib/hermetic-env.ts";
 import { drivePty } from "./lib/pty-drive.ts";
 import {
@@ -326,6 +327,21 @@ describe("no child is spawned with the account's home, or with none (assertIsola
     for (const value of [undefined, account]) {
       await assert.rejects(
         runNode(rig, script, [], { env: { HOME: value, USERPROFILE: value } }),
+        /REFUSING TO SPAWN/,
+      );
+    }
+  });
+
+  test("the fixture tree gives an entry a home of its own, and refuses the account's or none", () => {
+    const tree = createFixtureTree({ deps: "none" });
+    tree.write("home.js", "console.log(process.env.HOME);\n");
+
+    const own = tree.run([], { entry: "home.js" }).stdout.trim();
+    assert.notEqual(own, "");
+    assert.notEqual(own, account);
+    for (const value of [undefined, account]) {
+      assert.throws(
+        () => tree.run([], { entry: "home.js", env: { HOME: value, USERPROFILE: value } }),
         /REFUSING TO SPAWN/,
       );
     }

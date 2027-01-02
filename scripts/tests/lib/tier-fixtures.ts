@@ -6,6 +6,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { taskfilePaths } from "../../lib/taskfile-tree.ts";
 import { createFixtureTree, REPO, type FixtureTree } from "./build-fixture-tree.ts";
+import { assertIsolatedHome } from "./real-account-guard.ts";
 
 export const COLLISION_REPORT_RE = /claimed by more than one component|Every source presenting it/;
 export const UNRESOLVED_REPORT_RE = /resolved in any served tier|Locations examined/;
@@ -54,6 +55,7 @@ export function run(
     if (v !== undefined && !SCRUBBED.test(k)) env[k] = v;
   env["HOME"] = home;
   env["USERPROFILE"] = home;
+  assertIsolatedHome(env);
   const [bin, argv] = script.endsWith(".ts")
     ? [process.execPath, [t.resolve(script), ...args]]
     : ["bash", [t.resolve(script), ...args]];
