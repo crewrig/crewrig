@@ -1,7 +1,7 @@
 ---
 id: "0335"
 slug: org-extension-setup-update
-status: draft
+status: approved
 complexity: large
 interaction-mode: INTERMEDIATE
 related-issue: 2665
