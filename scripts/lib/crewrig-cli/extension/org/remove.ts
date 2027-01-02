@@ -17,7 +17,14 @@ import type { Outcome } from "../../author/extensions/forge-tools.ts";
 import { finalOf, marketHomeOf, orgRootOf } from "./paths.ts";
 import { copyStateOf, registrationOf } from "./current.ts";
 import { SAFE_SEGMENT } from "./shapes.ts";
-import { changedFiles, readRecord, saveFiles, writeRecord, type RecordedCopy } from "./record.ts";
+import {
+  changedFiles,
+  hashTree,
+  readRecord,
+  saveFiles,
+  writeRecord,
+  type RecordedCopy,
+} from "./record.ts";
 
 /** What removing one copy from one assistant did: whether its folder was there, or the reason it stopped. */
 export type RemoveOutcome = Outcome<{ readonly gone: boolean }>;
@@ -98,19 +105,23 @@ export function removeCopy(input: RemoveInput): RemoveOutcome {
 
   // The changes made by hand are saved before anything is removed (spec 0334 R9; the run says where).
   if (state.present) {
-    if (!copy.checkable || state.files === undefined) {
+    if (!copy.checkable) {
       say(
         `${name}: changes made by hand to the ${cli} copy cannot be saved, since that copy cannot be checked`,
       );
     } else {
-      const changed = changedFiles(state.files, copy.files);
-      if (changed.length > 0) {
-        let saved: Outcome<string>;
-        try {
-          saved = saveFiles(home, cli, name, final, changed);
-        } catch (error) {
-          return fail(`the changes made by hand could not be saved (${errorText(error)})`);
-        }
+      let changed: readonly string[];
+      let saved: Outcome<string> | undefined;
+      try {
+        // A copy that can be checked but now holds a link or an unreadable file throws here: the save failed, so nothing is removed.
+        changed = changedFiles(hashTree(final), copy.files);
+        if (changed.length > 0) saved = saveFiles(home, cli, name, final, changed);
+      } catch (error) {
+        return fail(
+          `the changes made by hand could not be saved (${escapeLine(errorText(error))})`,
+        );
+      }
+      if (saved !== undefined) {
         if (!saved.ok) return fail(saved.message);
         say(
           `${name}: ${changed.length} file(s) changed by hand in the ${cli} copy were saved to ${saved.value}`,

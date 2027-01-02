@@ -4,7 +4,7 @@
 
 import type { PublicationPlace } from "../../author/extensions/declarations.ts";
 import type { CopyState } from "../org/current.ts";
-import type { AssistantRecord, RecordedCopy } from "../org/record.ts";
+import { copyIn, type AssistantRecord, type RecordedCopy } from "../org/record.ts";
 import { supportedBy, type LockedExtension, type OrgSource } from "../org/source.ts";
 import type { ExtensionCli } from "../../runtime/families.ts";
 import { escapeLine } from "../../runtime/writer.ts";
@@ -81,7 +81,7 @@ export function planOf(input: {
   const offered: Offered[] = [];
   for (const locked of source.locked) {
     if (!supports(locked.name)) continue;
-    const copy = record?.extensions[locked.name];
+    const copy = copyIn(record, locked.name);
     const fromHere = copy !== undefined && samePlace(copy, place);
     offered.push({
       locked,

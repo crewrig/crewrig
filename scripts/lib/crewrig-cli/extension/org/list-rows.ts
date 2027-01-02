@@ -8,7 +8,7 @@ import fs from "node:fs";
 import { antigravityPlacementOf, geminiPlacementOf, presentOn } from "../assistants.ts";
 import type { ExtensionCli } from "../../runtime/families.ts";
 import { claudeInstalled, copilotInstalled, pluginEntriesOf } from "../plugin-list.ts";
-import { readRecord, type AssistantRecord, type RecordedCopy } from "./record.ts";
+import { copyIn, readRecord, type AssistantRecord, type RecordedCopy } from "./record.ts";
 import { supportedBy, type OrgSource } from "./source.ts";
 
 type State = "installed" | "not installed" | "not present" | "unknown";
@@ -101,7 +101,7 @@ export function orgRows(
         lines.push(`  ${cli}: unknown`);
         continue;
       }
-      const copy = records.get(cli)?.extensions[row.name];
+      const copy = copyIn(records.get(cli), row.name);
       if (!supported.includes(cli)) {
         lines.push(`  ${cli}: unsupported`);
         continue;

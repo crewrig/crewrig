@@ -11,7 +11,7 @@ import type { PublicationPlace } from "../../author/extensions/declarations.ts";
 import type { ExtensionCli } from "../../runtime/families.ts";
 import { escapeLine } from "../../runtime/writer.ts";
 import { copyStateOf } from "../org/current.ts";
-import { declaredLines, type HookLine } from "../org/consent.ts";
+import { CONSENT_STATEMENT, declaredLines, type HookLine } from "../org/consent.ts";
 import { declaredServers } from "../org/declared.ts";
 import { placeFor } from "../org/placement.ts";
 import {
@@ -176,6 +176,7 @@ async function runExtensions(input: ExtensionsStepInput, env: StepEnv): Promise<
     readonly prepared: Prepared;
   }[] = [];
   const removals: { readonly name: string; readonly copy: RecordedCopy }[] = [];
+  let stated = false;
   for (const item of plan.offered) {
     const name = item.locked.name;
     try {
@@ -227,7 +228,12 @@ async function runExtensions(input: ExtensionsStepInput, env: StepEnv): Promise<
         continue;
       }
       const only = prepared.value.extensions[0];
-      if (only !== undefined) for (const line of declaredOf(only)) io.out(line);
+      if (only !== undefined) {
+        // Said once per run, before the first declarations, forced copies included (spec 0334 R11).
+        if (!stated) io.out(CONSENT_STATEMENT);
+        stated = true;
+        for (const line of declaredOf(only)) io.out(line);
+      }
       if (!item.forced) {
         const asked = await interruptible((signal) =>
           session.choose({

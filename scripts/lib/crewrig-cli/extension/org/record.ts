@@ -68,6 +68,16 @@ export interface AssistantRecord {
   readonly extensions: Readonly<Record<string, RecordedCopy>>;
 }
 
+/** The copy `record` holds for `name`. Only its own entries count: a name such as `constructor` is also a member of every object. */
+export function copyIn(
+  record: AssistantRecord | undefined,
+  name: string,
+): RecordedCopy | undefined {
+  return record !== undefined && Object.hasOwn(record.extensions, name)
+    ? record.extensions[name]
+    : undefined;
+}
+
 /** The path of the record of `cli`. */
 export function recordPathOf(home: string, cli: ExtensionCli): string {
   return path.join(recordsDirOf(home), `${cli}.json`);

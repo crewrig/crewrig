@@ -54,6 +54,12 @@ describe("R2: the checklist's answer", () => {
     assert.deepEqual(parseSetAnswer("1,1,audit", ITEMS), ["audit"]);
   });
 
+  test("a name made of digits is the extension of that name, not the position", () => {
+    const items = ["3", "audit", "guard"];
+    assert.deepEqual(parseSetAnswer("3", items), ["3"]);
+    assert.deepEqual(parseSetAnswer("1,2", items), ["3", "audit"]);
+  });
+
   test("none selects nothing, and stands alone", () => {
     assert.deepEqual(parseSetAnswer("none", ITEMS), []);
     assert.equal(parseSetAnswer("none,audit", ITEMS), undefined);

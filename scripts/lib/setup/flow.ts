@@ -10,6 +10,7 @@
 // gets the queue before its first step. A step that runs before the prompter exists (Antigravity's
 // `prerequisites`) and asks a question hits `NO_SESSION`, a programming error, not a user error.
 
+import { escapeLine } from "../crewrig-cli/runtime/writer.ts";
 import { flushFallbackNotice } from "./files.ts";
 import { createAnswers, unusedWarning } from "./answers.ts";
 import { parseSetupArgv } from "./argv.ts";
@@ -175,6 +176,6 @@ export async function runSetup(descriptor: SetupDescriptor, deps: FlowDeps): Pro
   const warning = status === 0 ? unusedWarning(unused) : undefined;
   if (warning !== undefined) io.err(warning);
   // The organization extensions that failed are named last, and the run then exits 1 (spec 0335 R8).
-  for (const line of state.extensionFailures) io.err(line);
+  for (const line of state.extensionFailures) io.err(escapeLine(line));
   return state.extensionFailures.length > 0 && status === 0 ? 1 : status;
 }

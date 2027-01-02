@@ -10,6 +10,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, test } from "node:test";
 
+import { CONSENT_STATEMENT } from "../lib/crewrig-cli/extension/org/consent.ts";
 import { trackRigs, trackServers } from "./lib/launcher-rig.ts";
 import { extensionWorld, type ExtensionWorld } from "./lib/setup-extension-rig.ts";
 
@@ -103,6 +104,44 @@ describe("R3, R5: the answers given in advance", () => {
     assert.match(result.stderr, /'nosuch' is not offered here; offered extensions: audit, guard/);
     assert.deepEqual(recordOf(w, "claude"), {});
     assert.deepEqual(claudeIds(w), []);
+  });
+});
+
+describe("R5: what a consent says", () => {
+  test("the statement of what consent does not protect against is printed once, before the declarations", async () => {
+    const w = await published(false);
+    const result = await w.setup("claude", [
+      "--answer",
+      "extensions=audit",
+      "--answer",
+      "extension-consent.audit=yes",
+    ]);
+    assert.equal(result.code, 0, result.out);
+    const parts = result.out.split(CONSENT_STATEMENT);
+    assert.equal(parts.length, 2, result.out);
+    assert.ok(!parts[0]?.includes("declares"), "no declaration comes before the statement");
+    assert.ok(parts[1]?.includes("declares"), "the declarations follow it");
+  });
+});
+
+describe("a name that every object also has", () => {
+  test("an extension named `constructor` is offered and placed beside a record that does not hold it", async () => {
+    const odd = { name: "constructor", files: { "hooks/odd.js": "0;\n" } };
+    const w = await extensionWorld(rigs, servers, [GUARD, odd], { forced: ["guard"] });
+    const first = await w.setup("claude");
+    assert.equal(first.code, 0, `${first.out}${first.stderr}`);
+    const result = await w.setup("claude", [
+      "--answer",
+      "extensions=constructor",
+      "--answer",
+      "extension-consent.constructor=yes",
+    ]);
+    assert.equal(result.code, 0, `${result.out}${result.stderr}`);
+    assert.deepEqual(Object.keys(recordOf(w, "claude")).sort(), ["constructor", "guard"]);
+    assert.deepEqual(claudeIds(w).sort(), [
+      "constructor@crewrig-launcher",
+      "guard@crewrig-launcher",
+    ]);
   });
 });
 

@@ -120,7 +120,8 @@ function nextLine(
 
 /**
  * The names a checklist answer selects, in the order of `items` (spec 0335 R2): `none` selects nothing, and a comma-separated list selects
- * each number (1-based) or name (any case). `undefined` when any part is neither, or `none` stands among names.
+ * each name (any case) or number (1-based); a name made of digits wins over the position. `undefined` when any part is neither, or `none`
+ * stands among names.
  */
 export function parseSetAnswer(
   line: string,
@@ -131,9 +132,9 @@ export function parseSetAnswer(
   const chosen = new Set<string>();
   for (const part of parts) {
     if (part === "" || part.toLowerCase() === "none") return undefined;
-    const name = /^[0-9]+$/.test(part)
-      ? items[Number(part) - 1]
-      : items.find((item) => item.toLowerCase() === part.toLowerCase());
+    const name =
+      items.find((item) => item.toLowerCase() === part.toLowerCase()) ??
+      (/^[0-9]+$/.test(part) ? items[Number(part) - 1] : undefined);
     if (name === undefined) return undefined;
     chosen.add(name);
   }

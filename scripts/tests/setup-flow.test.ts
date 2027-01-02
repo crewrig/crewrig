@@ -165,6 +165,16 @@ describe("runSetup", () => {
     assert.deepEqual(log, []);
   });
 
+  test("a failed organization extension is named on one line, its control characters escaped (spec 0335 R8)", async () => {
+    const result = await run(descriptor(["mcp"]), {
+      mcp: async ({ state }) => {
+        state.extensionFailures.push("crewrig setup: guard: \u001b[31m\r\nforged\u202e");
+      },
+    });
+    assert.equal(result.status, 1);
+    assert.equal(result.err, "crewrig setup: guard: \\x1b[31m\\x0d\\x0aforged\\u202e\n");
+  });
+
   test("the run never calls process.exit", async () => {
     const exit = mock.method(process, "exit", () => {
       throw new Error("process.exit called");

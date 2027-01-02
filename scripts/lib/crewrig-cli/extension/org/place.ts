@@ -17,6 +17,7 @@ import { commitDir, replaceDir } from "./place-swap.ts";
 import { declaredServers } from "./declared.ts";
 import {
   changedFiles,
+  copyIn,
   hashTree,
   saveFiles,
   type AssistantRecord,
@@ -55,7 +56,7 @@ export interface PlaceInput {
 export function saveHandEdits(input: PlaceInput): Outcome<void> {
   const { built, home } = input;
   if (!fs.existsSync(built.final)) return { ok: true, value: undefined };
-  const previous = input.record?.extensions[built.name];
+  const previous = copyIn(input.record, built.name);
   const current = hashTree(built.final);
   if (previous !== undefined && !previous.checkable) {
     input.say(

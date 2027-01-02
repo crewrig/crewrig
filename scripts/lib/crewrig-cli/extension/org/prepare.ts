@@ -18,7 +18,7 @@ import type { ExtensionCli } from "../../runtime/families.ts";
 import { buildFor, type Built } from "./build.ts";
 import { cachedArtifact, downloadArtifact } from "./fetch.ts";
 import { foreignPlace, recordFor, sameNameElsewhere } from "./preflight.ts";
-import { linkIn, recordPathOf, type AssistantRecord } from "./record.ts";
+import { copyIn, linkIn, recordPathOf, type AssistantRecord } from "./record.ts";
 import { supportedBy, type LockedExtension, type OrgSource } from "./source.ts";
 import { verifyArtifact, type Verified } from "./verify.ts";
 
@@ -65,7 +65,7 @@ export function removalHint(
   home: string,
   cli: ExtensionCli,
 ): string {
-  const copy = record?.extensions[name];
+  const copy = copyIn(record, name);
   const places =
     copy === undefined
       ? []

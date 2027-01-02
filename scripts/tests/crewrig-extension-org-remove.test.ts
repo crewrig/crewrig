@@ -206,6 +206,42 @@ describe("R9: the hand edits are saved, and the run says where", () => {
     assert.equal(fs.existsSync(final), false);
   });
 
+  /** The removal of an edited copy that `spoil` then makes impossible to read through: nothing may be removed. */
+  function assertKept(spoil: (final: string) => void, reason: RegExp): void {
+    const w = worldOf();
+    const { final, copy } = installed(w, "gemini", "guard");
+    fs.writeFileSync(path.join(final, "README.md"), "edited by hand\n");
+    spoil(final);
+    const outcome = remove(w, "gemini", "guard", copy);
+    assert.equal(outcome.ok, false);
+    assert.match(outcome.ok ? "" : outcome.message, reason);
+    assert.equal(fs.readFileSync(path.join(final, "README.md"), "utf8"), "edited by hand\n");
+    const record = readRecord(w.home, "gemini");
+    assert.notEqual(record.ok ? record.value?.extensions["guard"] : undefined, undefined);
+  }
+
+  test("a copy that now holds a link cannot be read to save its edits, so nothing is removed", () => {
+    assertKept(
+      // A junction needs no privilege on Windows; elsewhere the type is ignored.
+      (final) => fs.symlinkSync(path.dirname(final), path.join(final, "link"), "junction"),
+      /could not be saved \(link is a link or a special file/,
+    );
+  });
+
+  test(
+    "a copy that now holds an unreadable file cannot be read to save its edits, so nothing is removed",
+    {
+      skip:
+        (process.platform === "win32" || process.getuid?.() === 0) &&
+        "a mode does not refuse a read here",
+    },
+    () => {
+      assertKept((final) => {
+        fs.writeFileSync(path.join(final, "locked"), "x\n", { mode: 0o000 });
+      }, /could not be saved \(.*EACCES/);
+    },
+  );
+
   test("a save that fails removes nothing: the folder, the registration and the record stay", () => {
     const w = worldOf();
     const { final, copy } = installed(w, "claude", "guard");
