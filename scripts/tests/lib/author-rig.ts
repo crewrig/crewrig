@@ -19,6 +19,7 @@ import path from "node:path";
 import { inThread } from "./cli-thread.ts";
 import { REPO } from "./launcher-rig.ts";
 import { treeDigest } from "./org-toolchain.ts";
+import { assertIsolatedHome } from "./real-account-guard.ts";
 import { readTarGz } from "./tar-reader.ts";
 
 export { REPO, treeDigest };
@@ -123,6 +124,7 @@ export function childEnv(
     if (value === undefined) delete env[key];
     else env[key] = value;
   }
+  assertIsolatedHome(env);
   return env;
 }
 

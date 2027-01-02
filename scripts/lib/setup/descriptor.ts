@@ -40,6 +40,7 @@ export type StepId =
   | "distribution-skills"
   | "org-hooks"
   | "install-record"
+  | "org-extensions"
   | "summary";
 
 /** The picks of the catalogue, in the names of `prompt-ids.ts` (`catalogue.team` ...). */
@@ -147,6 +148,8 @@ export interface FlowState {
   ucAnswer?: string;
   agentsMdLines: number;
   readonly outcomes: LinkOutcome[];
+  /** The organization extensions that failed (spec 0335 R8), each named with its reason; the flow prints them last and exits 1. */
+  readonly extensionFailures: string[];
 }
 
 /**

@@ -54,6 +54,7 @@ function sessionOf(answers: Record<string, string | undefined>, asked: Question[
       asked.push(q);
       return answers[q.id];
     },
+    chooseSet: async () => ({ kind: "ended" }),
     confirm: async () => undefined,
     close: () => {},
   };

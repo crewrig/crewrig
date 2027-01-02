@@ -163,6 +163,7 @@ component-drift-selftest:
         - "ci/capabilities/extensions-build.yml"
         - "scripts/ci-cache-guard.ts"
         - "scripts/tests/lib/mutation-copy.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "scripts/tests/lib/yaml-lib.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
@@ -227,6 +228,7 @@ core-paths:
         - "scripts/lib/yq-accessors/load.ts"
         - "scripts/lib/yq-accessors/render.ts"
         - "scripts/tests/lib/capability.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 setup:
@@ -313,6 +315,7 @@ setup:
         - "scripts/usage-query.ts"
         - "scripts/usage-task.ts"
         - "scripts/worktree-claim.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 extension-render:
@@ -446,6 +449,7 @@ extension-render:
         - "scripts/tests/lib/create-extension-mask-halves.ts"
         - "scripts/tests/lib/create-extension-sandbox.ts"
         - "scripts/tests/lib/golden-normalize.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "scripts/tests/lib/tar-reader.ts"
         - "scripts/tests/lib/worktree-fixtures.ts"
         - "scripts/tests/lib/yaml-lib.ts"
@@ -582,6 +586,7 @@ extension-install:
         - "scripts/lib/yq-accessors/index.ts"
         - "scripts/lib/yq-accessors/load.ts"
         - "scripts/lib/yq-accessors/render.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 docs-index-selftest:
@@ -1170,6 +1175,7 @@ ci-parity:
         - "scripts/tests/lib/ci-task-commands.ts"
         - "scripts/tests/lib/governance-sandbox.ts"
         - "scripts/tests/lib/normal-diff-apply.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "scripts/tests/lib/workflow-union.ts"
         - "scripts/*.ts"
         - "hooks/*.ts"
@@ -1379,6 +1385,7 @@ path-ownership-selftest:
         - "scripts/tests/lib/build-fixture-tree.ts"
         - "scripts/tests/lib/ci-reference-fixtures.ts"
         - "scripts/tests/lib/governance-sandbox.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "scripts/tests/lib/yaml-lib.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
@@ -2129,6 +2136,7 @@ frontmatter:
         - "scripts/tests/fixtures/build-components/model-resolve-kit.ts"
         - "scripts/tests/lib/build-sandbox.ts"
         - "scripts/tests/lib/mutation-copy.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "scripts/tests/lib/yaml-lib.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
@@ -2413,6 +2421,7 @@ lint-typescript-selftest:
         - "scripts/lib/sync-from-upstream/types.ts"
         - "scripts/lib/worktree-claim/types.ts"
         - "scripts/tests/lib/build-fixture-tree.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "scripts/tests/lib/yaml-lib.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
@@ -2476,6 +2485,7 @@ check-model-mappings:
         - "scripts/lib/yq-accessors/render.ts"
         - "scripts/tests/lib/build-fixture-tree.ts"
         - "scripts/tests/lib/governance-sandbox.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "scripts/tests/lib/yaml-lib.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
@@ -2538,6 +2548,7 @@ check-agent-profiles:
         - "scripts/lib/yq-accessors/render.ts"
         - "scripts/tests/lib/build-fixture-tree.ts"
         - "scripts/tests/lib/governance-sandbox.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "scripts/tests/lib/yaml-lib.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
@@ -2684,6 +2695,7 @@ check-description-length:
         - "scripts/tests/lib/ci-reference-fixtures.ts"
         - "scripts/tests/lib/ci-task-commands.ts"
         - "scripts/tests/lib/governance-sandbox.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "scripts/tests/lib/workflow-union.ts"
         - "scripts/tests/lib/yaml-lib.ts"
         - "scripts/*.ts"
@@ -2828,6 +2840,7 @@ agent-profile-migration:
         - "scripts/tests/lib/ci-task-commands.ts"
         - "scripts/tests/lib/governance-sandbox.ts"
         - "scripts/tests/lib/mutation-copy.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "scripts/tests/lib/yaml-lib.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
@@ -3236,6 +3249,7 @@ check-task-provisioning-selftest:
         - "scripts/tests/lib/build-fixture-tree.ts"
         - "scripts/tests/lib/ci-reference-fixtures.ts"
         - "scripts/tests/lib/governance-sandbox.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "scripts/tests/lib/yaml-lib.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
@@ -3592,6 +3606,7 @@ mempalace:
         - "scripts/usage-query.ts"
         - "scripts/usage-task.ts"
         - "scripts/tests/lib/production-ports.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
 mempalace-transcript:
@@ -3770,6 +3785,7 @@ figure-labels:
         - "scripts/lib/yq-accessors/index.ts"
         - "scripts/lib/yq-accessors/load.ts"
         - "scripts/lib/yq-accessors/render.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "scripts/tests/lib/tesseract-standin.ts"
         - "scripts/tests/lib/windows-proof-support.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
@@ -3940,6 +3956,7 @@ e2e:
         - "scripts/lib/usage-store/validator/ucs2length.js"
         - "scripts/lib/usage-store/validator/validate.js"
         - "scripts/lib/worktree-claim/run.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "Taskfile.yml"
         - "taskfiles/**"
         - "scripts/lib/governance/taskfile-tree-guard.ts"
@@ -4089,6 +4106,7 @@ skill-evals-tests:
         - "scripts/tests/lib/build-fixture-tree.ts"
         - "scripts/tests/lib/ci-reference-fixtures.ts"
         - "scripts/tests/lib/governance-sandbox.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "scripts/tests/lib/yaml-lib.ts"
         - "hooks/*.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
@@ -4474,6 +4492,7 @@ extension-builders-ts:
         - "scripts/lib/task-provisioning/index.ts"
         - "scripts/lib/usage-capture/index.js"
         - "scripts/lib/yq-accessors/index.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "extensions/core/hello-world/**"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
@@ -4580,6 +4599,9 @@ crewrig-extension-ts:
         - "scripts/usage-task.ts"
         - "scripts/worktree-claim.ts"
         - "scripts/tests/crewrig-manifest-closure.test.ts"
+        - "scripts/tests/crewrig-setup-extensions-pty.test.ts"
+        - "scripts/tests/crewrig-setup-extensions-safety.test.ts"
+        - "scripts/tests/crewrig-setup-extensions.test.ts"
         - "scripts/tests/crewrig-setup-install-record.test.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
@@ -4701,6 +4723,7 @@ governance-checks-ts:
         - "scripts/tests/lib/ci-reference-fixtures.ts"
         - "scripts/tests/lib/ci-task-commands.ts"
         - "scripts/tests/lib/print-setup-declarations.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "scripts/tests/lib/tesseract-standin.ts"
         - "scripts/tests/lib/workflow-union.ts"
         - "scripts/tests/lib/yaml-lib.ts"
@@ -4885,6 +4908,7 @@ skill-scripts-ts:
         - "scripts/lib/spec-ids/reserve-args.ts"
         - "scripts/lib/spec-ids/reserve-carrier.ts"
         - "scripts/lib/spec-ids/reserve-run.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "docs/skill-authoring-standard.md"
         - "CLAUDE.md"
         - "CONTRIBUTING.md"
@@ -4966,6 +4990,7 @@ model-ci-tooling-ts:
         - "scripts/tests/lib/ci-reference-fixtures.ts"
         - "scripts/tests/lib/governance-sandbox.ts"
         - "scripts/tests/lib/normal-diff-apply.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "scripts/tests/lib/workflow-union.ts"
         - "scripts/tests/lib/worktree-fixtures.ts"
         - "scripts/tests/lib/yaml-lib.ts"
@@ -5529,6 +5554,7 @@ release-framework-modules-ts:
         - "scripts/tests/lib/org-rig.ts"
         - "scripts/tests/lib/org-toolchain.ts"
         - "scripts/tests/lib/production-ports.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "scripts/tests/lib/vendor-packages.ts"
         - "scripts/tests/lib/worktree-fixtures.ts"
         - "tests/e2e/lib/llm_judge.ts"
@@ -5611,6 +5637,7 @@ packaging-modules-ts:
         - "scripts/lib/monorepo-release/releaserc-legs.ts"
         - "scripts/lib/monorepo-release/releaserc-types.ts"
         - "scripts/lib/usage-capture/index.js"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "scripts/tests/lib/worktree-fixtures.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
@@ -5823,6 +5850,7 @@ install-ts:
         - "scripts/tests/lib/oracle-ts-runner.ts"
         - "scripts/tests/lib/path-scrub.ts"
         - "scripts/tests/lib/placeholder-warning-lines.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "Taskfile.yml"
         - "taskfiles/**"
         - "scripts/lib/governance/taskfile-tree-guard.ts"
@@ -6213,6 +6241,8 @@ setup-modules-ts:
         - "scripts/tests/setup-cli-claude-gemini-fixtures.ts"
         - "scripts/tests/setup-cli-copilot-antigravity-fixtures.ts"
         - "scripts/tests/setup-cli-shape-fixtures.ts"
+        - "scripts/tests/setup-extension-answers.test.ts"
+        - "scripts/tests/setup-extension-prompt.test.ts"
         - "scripts/tests/setup-flow-fixtures.ts"
         - "scripts/tests/setup-golden-readers.ts"
         - "scripts/tests/setup-home-link-fixtures.ts"
@@ -6252,6 +6282,7 @@ setup-modules-ts:
         - "scripts/tests/lib/org-toolchain.ts"
         - "scripts/tests/lib/placeholder-warning-lines.ts"
         - "scripts/tests/lib/production-ports.ts"
+        - "scripts/tests/lib/real-account-guard.ts"
         - "scripts/tests/lib/service-bin-stub.ts"
         - "scripts/tests/lib/shim-env.ts"
         - "scripts/tests/lib/skip-clock.ts"

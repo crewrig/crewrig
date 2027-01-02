@@ -7,7 +7,7 @@ import type { Io } from "../../../extension/types.ts";
 import type { ExtensionCli } from "../../runtime/families.ts";
 import { placeOne } from "./place.ts";
 import type { Prepared } from "./prepare.ts";
-import { writeRecord, type RecordedCopy } from "./record.ts";
+import { readRecord, writeRecord, type RecordedCopy } from "./record.ts";
 
 export interface PlacementInput {
   readonly prepared: Prepared;
@@ -21,6 +21,8 @@ export interface PlacementInput {
   readonly publication: PublicationPlace;
   /** Prints each line as it is known (spec 0334 R9, R10). */
   readonly say: (line: string) => void;
+  /** The directory the assistant starts in (spec 0335 F5). */
+  readonly cwd?: string;
 }
 
 /** The names of the copies placed for `cli`, and for a failure the message of the first one that failed (spec 0334 R10). */
@@ -28,25 +30,30 @@ export type PlacementOutcome =
   | { readonly ok: true; readonly placed: readonly string[] }
   | { readonly ok: false; readonly message: string; readonly placed: readonly string[] };
 
-/** Place the consented copies for `cli`, writing its record after each one; the first failure stops it, with the names placed before. */
+/**
+ * Place the consented copies for `cli`, writing its record after each one; the first failure stops it, with the names placed before. The
+ * record is read again before each copy (spec 0335 F1): a copy placed earlier in the run, by this call or another, keeps its entry.
+ */
 export function placeFor(input: PlacementInput): PlacementOutcome {
   const placed: string[] = [];
-  const base = input.prepared.records.get(input.cli);
-  const extensions: Record<string, RecordedCopy> = { ...(base?.extensions ?? {}) };
   for (const item of input.prepared.extensions) {
     const build = item.builds.find((built) => built.cli === input.cli);
     if (build === undefined || !input.consented.has(item.locked.name)) continue;
+    const current = readRecord(input.home, input.cli);
+    if (!current.ok) return { ok: false, message: current.message, placed };
+    const extensions: Record<string, RecordedCopy> = { ...(current.value?.extensions ?? {}) };
     const result = placeOne({
       built: build,
       home: input.home,
       env: input.env,
       platform: input.platform,
       io: input.io,
-      record: { assistant: input.cli, extensions },
+      record: current.value,
       publication: input.publication,
       artifactSha256: item.locked.sha256,
       manifest: item.verified.manifest,
       say: input.say,
+      ...(input.cwd === undefined ? {} : { cwd: input.cwd }),
     });
     if (!result.ok) return { ok: false, message: result.message, placed };
     extensions[item.locked.name] = result.value.copy;

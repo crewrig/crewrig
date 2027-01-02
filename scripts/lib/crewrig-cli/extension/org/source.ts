@@ -10,6 +10,7 @@ import type { JsonValue } from "../../../extension/types.ts";
 import {
   declarationFindings,
   readDeclaredAssistants,
+  readForcedNames,
   readPublicationPlace,
 } from "../../author/extensions/declarations.ts";
 import type { PublicationPlace } from "../../author/extensions/declarations.ts";
@@ -43,6 +44,8 @@ export interface OrgSource {
   readonly place: PublicationPlace | undefined;
   /** The assistants of the declarations (spec 0332 R2), or undefined when they name none (all four). */
   readonly declared: readonly string[] | undefined;
+  /** The names the declarations force on colleagues (spec 0332 R3); empty when none (spec 0335 R4). */
+  readonly forced: readonly string[];
   readonly locked: readonly LockedExtension[];
   readonly local: readonly LocalExtension[];
   /** Whether the lock file exists; an absent lock means that nothing is published (spec 0332 R5). */
@@ -144,6 +147,7 @@ export function readOrg(orgDir: string, command: string): OrgReading {
     dir: orgDir,
     place: readPublicationPlace(orgDir),
     declared: readDeclaredAssistants(orgDir),
+    forced: readForcedNames(orgDir),
     locked,
     local,
     lockPresent,

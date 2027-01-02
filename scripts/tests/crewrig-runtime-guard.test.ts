@@ -10,16 +10,20 @@ import path from "node:path";
 import { describe, test } from "node:test";
 import {
   assertIsolatedEnvironment,
+  assertIsolatedHome,
   isUnderTemporaryRoot,
   isolationProblems,
   realOrResolved,
 } from "./lib/real-account-guard.ts";
+import { createFixtureTree } from "./lib/build-fixture-tree.ts";
+import { createHermeticEnv, runBash } from "./lib/hermetic-env.ts";
+import { drivePty } from "./lib/pty-drive.ts";
 import {
   isInVersionCache,
   realLocation,
   versionCacheRoot,
 } from "../lib/crewrig-cli/runtime/guard.ts";
-import { buildRigEnvironment, setEnvVariable, trackRigs } from "./lib/launcher-rig.ts";
+import { buildRigEnvironment, runNode, setEnvVariable, trackRigs } from "./lib/launcher-rig.ts";
 
 const rigs = trackRigs();
 
@@ -287,6 +291,84 @@ describe("the guard of the real account (assertIsolatedEnvironment)", () => {
     assert.deepEqual(isolationProblems(env), []);
     assert.equal(env["HOME"], rig.home);
   });
+});
+
+describe("no child is spawned with the account's home, or with none (assertIsolatedHome)", () => {
+  const account = os.userInfo().homedir;
+
+  test("refuses an unset, empty or account HOME, and accepts another one", () => {
+    const { home } = rigs.make();
+    const posix = { platform: "linux" } as const;
+
+    assert.throws(() => assertIsolatedHome({}, posix), /HOME is not set/);
+    assert.throws(() => assertIsolatedHome({ HOME: "" }, posix), /HOME is not set/);
+    assert.throws(() => assertIsolatedHome({ HOME: account }, posix), /real home of the account/);
+    assert.doesNotThrow(() => assertIsolatedHome({ HOME: home }, posix));
+  });
+
+  test("on Windows judges USERPROFILE too, under any spelling", () => {
+    const { home } = rigs.make();
+    const windows = { platform: "win32" } as const;
+
+    assert.throws(() => assertIsolatedHome({ HOME: home }, windows), /USERPROFILE is not set/);
+    assert.throws(
+      () => assertIsolatedHome({ HOME: home, UserProfile: account }, windows),
+      /USERPROFILE is the real home of the account/,
+    );
+    assert.doesNotThrow(() => assertIsolatedHome({ HOME: home, UserProfile: home }, windows));
+  });
+
+  // The script does nothing: were the guard gone, the child would still write nothing.
+  test("the launcher runner refuses before it spawns", async () => {
+    const rig = rigs.make();
+    const script = path.join(rig.root, "nothing.js");
+    fs.writeFileSync(script, "");
+
+    for (const value of [undefined, account]) {
+      await assert.rejects(
+        runNode(rig, script, [], { env: { HOME: value, USERPROFILE: value } }),
+        /REFUSING TO SPAWN/,
+      );
+    }
+  });
+
+  test("the fixture tree gives an entry a home of its own, and refuses the account's or none", () => {
+    const tree = createFixtureTree({ deps: "none" });
+    tree.write("home.js", "console.log(process.env.HOME);\n");
+
+    const own = tree.run([], { entry: "home.js" }).stdout.trim();
+    assert.notEqual(own, "");
+    assert.notEqual(own, account);
+    for (const value of [undefined, account]) {
+      assert.throws(
+        () => tree.run([], { entry: "home.js", env: { HOME: value, USERPROFILE: value } }),
+        /REFUSING TO SPAWN/,
+      );
+    }
+  });
+
+  test(
+    "the pseudo-terminal driver and the hermetic harness refuse before they spawn",
+    { skip: process.platform === "win32" && "both are POSIX only" },
+    async () => {
+      const spec = { argv: [process.execPath, "-e", ""], cwd: os.tmpdir(), answers: [] };
+
+      for (const env of [{}, { HOME: account }] as Record<string, string>[]) {
+        await assert.rejects(drivePty({ ...spec, env, timeoutMs: 10_000 }), /REFUSING TO SPAWN/);
+      }
+      const harness = createHermeticEnv();
+      try {
+        const script = path.join(harness.root, "nothing.sh");
+        fs.writeFileSync(script, "");
+        assert.throws(
+          () => runBash(harness, script, [], { env: { HOME: undefined } }),
+          /REFUSING TO SPAWN/,
+        );
+      } finally {
+        harness.dispose();
+      }
+    },
+  );
 });
 
 describe("the Windows system directory holds schtasks.exe, and only that (any platform, by parameters)", () => {

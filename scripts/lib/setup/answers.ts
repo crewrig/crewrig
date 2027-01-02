@@ -6,10 +6,16 @@
 // `RETIRED_PROMPT_IDS`) is checked against its own options and is always unused.
 
 import type { Io } from "../extension/types.ts";
-import type { Cli } from "./context.ts";
+import type { Cli, OfferedExtensions } from "./context.ts";
 import type { ParsedSetupArgv } from "./argv.ts";
 import { UsageError } from "./exit.ts";
-import { RETIRED_PROMPT_IDS, isPromptId, rowOf } from "./prompt-ids.ts";
+import {
+  EXTENSIONS_ID,
+  RETIRED_PROMPT_IDS,
+  extensionConsentName,
+  isPromptId,
+  rowOf,
+} from "./prompt-ids.ts";
 
 export interface Answers {
   /** The pre-answer of `id` (the option's own spelling; a catalogue value verbatim), marking it consumed. */
@@ -43,15 +49,69 @@ function canonical(io: Io, id: string, value: string): string {
   return optionOf(io, id, value, row.options);
 }
 
+/** The names offered, for a message: the list, or `none`. */
+function offeredText(names: readonly string[]): string {
+  return names.length === 0 ? "none" : names.join(", ");
+}
+
+/**
+ * The canonical value of an organization extension answer (spec 0335 R3, R5): `extensions` holds `none` or a comma-separated list of
+ * offered names, and `extension-consent.<name>` holds `yes` or `no`. A name that is not offered is a usage error that lists the offer.
+ */
+function extensionValue(io: Io, id: string, value: string, offered: OfferedExtensions): string {
+  const names = offered.names;
+  const isOffered = (name: string): boolean => names === "unjudged" || names.includes(name);
+  const listed = names === "unjudged" ? "unknown (the lock cannot be read)" : offeredText(names);
+  if (id === EXTENSIONS_ID) {
+    const parts = value.split(",").map((part) => part.trim());
+    if (parts.length === 1 && parts[0] === "none") return "none";
+    const chosen: string[] = [];
+    for (const part of parts) {
+      if (part === "" || part === "none") {
+        fail(io, `--answer ${id}=${value}: expected names or none, separated by commas`);
+      }
+      if (!isOffered(part)) {
+        fail(
+          io,
+          `--answer ${id}=${value}: '${part}' is not offered here; offered extensions: ${listed}`,
+        );
+      }
+      if (!chosen.includes(part)) chosen.push(part);
+    }
+    return chosen.join(",");
+  }
+  const name = extensionConsentName(id) ?? "";
+  if (!isOffered(name)) {
+    fail(io, `--answer ${id}: '${name}' is not offered here; offered extensions: ${listed}`);
+  }
+  const lower = value.toLowerCase();
+  if (lower !== "yes" && lower !== "no") {
+    fail(io, `--answer ${id}=${value}: '${value}' is not one of: no, yes`);
+  }
+  return lower;
+}
+
+/** Whether `id` is an organization extension answer (spec 0335 R3, R5). */
+function isExtensionAnswer(id: string): boolean {
+  return id === EXTENSIONS_ID || extensionConsentName(id) !== undefined;
+}
+
 // `cli` is part of the signature (spec 0256 requirement 13): a known id the setup does not ask is
 // accepted and ignored, which falls out of `unused()` without any per-CLI filtering here.
-export function createAnswers(parsed: ParsedSetupArgv, _cli: Cli, io: Io): Answers {
+// `offered` is given by an organization run only (spec 0335 R3): the two extension ids are then checked against the offer, and are unknown otherwise.
+export function createAnswers(
+  parsed: ParsedSetupArgv,
+  _cli: Cli,
+  io: Io,
+  offered?: OfferedExtensions,
+): Answers {
   const values = new Map<string, string>();
   for (const { id, value } of parsed.answers) {
-    if (!isPromptId(id) && !RETIRED_PROMPT_IDS.has(id)) {
+    const extension = offered !== undefined && isExtensionAnswer(id);
+    if (!extension && !isPromptId(id) && !RETIRED_PROMPT_IDS.has(id)) {
       fail(io, `--answer: unknown question id '${id}'`);
     }
-    const checked = canonical(io, id, value);
+    const checked = extension ? extensionValue(io, id, value, offered) : canonical(io, id, value);
     const previous = values.get(id);
     if (previous !== undefined && previous !== checked) {
       fail(io, `--answer ${id} given twice with different values: '${previous}' and '${checked}'`);

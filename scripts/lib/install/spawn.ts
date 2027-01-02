@@ -15,6 +15,11 @@ export interface ToolEnv {
   readonly env: Env;
   readonly platform: NodeJS.Platform;
   readonly io: Io;
+  /**
+   * The working directory the tool starts in (spec 0335 F5): an assistant started in the directory of a project loads that project's own
+   * settings. Defaults to the process's directory.
+   */
+  readonly cwd?: string;
 }
 
 /** `command -v name`: true when `name` resolves on the environment's PATH. */
@@ -48,7 +53,7 @@ export function runTool(
       platform: tool.platform,
       env: tool.env,
       isFile: defaultIsFile,
-      toplevel: process.cwd(),
+      toplevel: tool.cwd ?? process.cwd(),
       ...(opts.allowSpaces === true ? { allowSpaces: true } : {}),
     });
     if (plan.kind === "missing") {
@@ -65,6 +70,7 @@ export function runTool(
   const res = spawnSync(file, args, {
     stdio: [opts.stdin === "ignore" ? "ignore" : "inherit", "inherit", "inherit"],
     env: { ...tool.env },
+    ...(tool.cwd === undefined ? {} : { cwd: tool.cwd }),
     windowsVerbatimArguments: verbatim,
   });
   if (res.error !== undefined) {

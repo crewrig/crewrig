@@ -368,6 +368,8 @@ capabilities:
       - "scripts/tests/setup-cli-claude-gemini-fixtures.ts" # gap
       - "scripts/tests/setup-cli-copilot-antigravity-fixtures.ts" # gap
       - "scripts/tests/setup-cli-shape-fixtures.ts" # gap
+      - "scripts/tests/setup-extension-answers.test.ts" # gap
+      - "scripts/tests/setup-extension-prompt.test.ts" # gap
       - "scripts/tests/setup-flow-fixtures.ts" # gap
       - "scripts/tests/setup-golden-readers.ts" # gap
       - "scripts/tests/setup-home-link-fixtures.ts" # gap
@@ -407,6 +409,7 @@ capabilities:
       - "scripts/tests/lib/org-toolchain.ts" # gap
       - "scripts/tests/lib/placeholder-warning-lines.ts" # gap
       - "scripts/tests/lib/production-ports.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
       - "scripts/tests/lib/service-bin-stub.ts" # gap
       - "scripts/tests/lib/shim-env.ts" # gap
       - "scripts/tests/lib/skip-clock.ts" # gap

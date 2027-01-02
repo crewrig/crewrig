@@ -31,6 +31,7 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const session = (answer: string | undefined): PromptSession => ({
   choose: async (q) => (asked.push(q), answer),
+  chooseSet: async () => ({ kind: "ended" }),
   confirm: async () => answer,
   close: () => undefined,
 });

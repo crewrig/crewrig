@@ -18,7 +18,7 @@ import type { ExtensionCli } from "../../runtime/families.ts";
 import { buildFor, type Built } from "./build.ts";
 import { cachedArtifact, downloadArtifact } from "./fetch.ts";
 import { foreignPlace, recordFor, sameNameElsewhere } from "./preflight.ts";
-import { linkIn, type AssistantRecord } from "./record.ts";
+import { copyIn, linkIn, recordPathOf, type AssistantRecord } from "./record.ts";
 import { supportedBy, type LockedExtension, type OrgSource } from "./source.ts";
 import { verifyArtifact, type Verified } from "./verify.ts";
 
@@ -49,18 +49,50 @@ export interface PrepareInput {
   readonly versionRoot: string;
   readonly staging: string;
   readonly run?: ToolRunner;
+  /** The directory the assistants start in for the same-name checks (spec 0335 F5); the process's directory by default. */
+  readonly cwd?: string;
+  /**
+   * A client of the publication place made by the caller for several preparations (spec 0335 step 8), so that the tool is chosen once
+   * for the whole run. Made here when absent.
+   */
+  readonly client?: ForgeClient;
+}
+
+/** The copy's entries that a removal by hand must reach (spec 0335 R10): each location and registration, and the record entry. */
+export function removalHint(
+  record: AssistantRecord | undefined,
+  name: string,
+  home: string,
+  cli: ExtensionCli,
+): string {
+  const copy = copyIn(record, name);
+  const places =
+    copy === undefined
+      ? []
+      : copy.locations.map(
+          (location) => `${location.path} (registration ${location.registration})`,
+        );
+  return ` (remove by hand: ${[...places, `the entry ${name} of ${recordPathOf(home, cli)}`].join("; ")})`;
 }
 
 /**
  * The client of the publication place, made once for the whole run: its tool choice and its token decision then hold for every download
  * of the run (spec 0334 R12).
  */
-function clientOf(input: PrepareInput, place: PublicationPlace): ForgeClient {
+export function forgeClientOf(
+  place: PublicationPlace,
+  env: NodeJS.ProcessEnv,
+  run: ToolRunner = spawnTool,
+): ForgeClient {
   return forgeClient({
     target: { forge: place.forge, host: place.host, repository: place.repository },
-    run: input.run ?? spawnTool,
-    env: input.env,
+    run,
+    env,
   });
+}
+
+function clientOf(input: PrepareInput, place: PublicationPlace): ForgeClient {
+  return forgeClientOf(place, input.env, input.run);
 }
 
 /** Obtain and verify one artifact: the cache when it holds the locked bytes, else a download to staging (spec 0334 R6, R7). */
@@ -117,9 +149,19 @@ function recordChecks(
       const name = item.verified.name;
       const place = input.source.place;
       const foreign = place === undefined ? undefined : foreignPlace(read.value, name, place);
-      if (foreign !== undefined) return { ok: false, message: `${foreign}; nothing was written` };
+      if (foreign !== undefined) {
+        const hint = removalHint(read.value, name, input.home, cli);
+        return { ok: false, message: `${foreign}${hint}; nothing was written` };
+      }
       if (cli === "claude" || cli === "copilot") {
-        const other = sameNameElsewhere(cli, name, input.home, input.env, input.platform);
+        const other = sameNameElsewhere(
+          cli,
+          name,
+          input.home,
+          input.env,
+          input.platform,
+          input.cwd,
+        );
         if (!other.ok) return { ok: false, message: `${other.message}; nothing was written` };
       }
     }
@@ -131,7 +173,7 @@ function recordChecks(
 export async function prepareOrg(input: PrepareInput): Promise<Outcome<Prepared>> {
   const verifiedAll: { locked: LockedExtension; verified: Verified }[] = [];
   const place = input.source.place;
-  const client = place === undefined ? undefined : clientOf(input, place);
+  const client = place === undefined ? undefined : (input.client ?? clientOf(input, place));
   for (const locked of input.selected) {
     const verified = await verifiedOf(input, locked, client);
     if (!verified.ok) return verified;

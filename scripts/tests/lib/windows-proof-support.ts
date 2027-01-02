@@ -10,6 +10,7 @@ import path from "node:path";
 import { resolveOnPath } from "../../lib/worktree-claim/launch-windows.ts";
 import type { ResolveInput } from "../../lib/worktree-claim/launch-windows.ts";
 import { scrubGitEnv } from "../../lib/git-env.ts";
+import { assertIsolatedHome } from "./real-account-guard.ts";
 
 export type Shell = "pwsh" | "cmd";
 export interface Run {
@@ -109,6 +110,7 @@ export function spawnEntry(o: EntrySpawn): Run {
   for (const key of ["REPO_DIR", "CLAUDE_CONFIG_DIR"]) delete full[key];
   for (const [key, value] of Object.entries({ HOME: o.home, USERPROFILE: o.home, ...o.env }))
     setEnv(full, key, value);
+  assertIsolatedHome(full);
   setEnv(full, "PATH", sandboxPath(o.bin, o.extraPath)); // hermetic: no real claude, copilot or agy
   const started = process.hrtime.bigint();
   const argv = [process.execPath, o.script, ...o.args];

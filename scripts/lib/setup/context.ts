@@ -49,6 +49,15 @@ export interface OrgRoots {
    * record names it as the placement's source (spec 0315 R25).
    */
   readonly sources?: ReadonlyMap<string, string>;
+  /**
+   * The organization extensions the run offers for the selected assistant (spec 0335 R3), which the answers are checked against:
+   * `unjudged` when the lock cannot be read, so the names cannot be judged and the fault is named by the step instead.
+   */
+  readonly extensions?: OfferedExtensions;
+}
+
+export interface OfferedExtensions {
+  readonly names: readonly string[] | "unjudged";
 }
 
 /**

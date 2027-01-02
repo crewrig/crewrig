@@ -6,8 +6,19 @@
 
 import { spawn } from "node:child_process";
 
+import { assertIsolatedHome } from "./real-account-guard.ts";
+
 /** One answer of the terminal, given to the next `[y/N]` question: `y`, `n`, Enter, Ctrl-D (end of input) or Ctrl-C. */
 export type Answer = "y" | "n" | "" | "EOF" | "INT";
+
+/**
+ * One typed input, sent once the output holds `after` past the previous step: the questions of spec 0335 (the checklist, the consent) carry
+ * no `[y/N]`, so the driver waits for their text. `keys` is the bytes typed: `"1\n"`, `"\u0004"` (Ctrl-D), `"\u0003"` (Ctrl-C).
+ */
+export interface PtyStep {
+  readonly after: string;
+  readonly keys: string;
+}
 
 export interface PtySpec {
   /** The program and its arguments; the first is an absolute path. */
@@ -15,6 +26,8 @@ export interface PtySpec {
   readonly cwd: string;
   readonly env: Readonly<Record<string, string>>;
   readonly answers: readonly Answer[];
+  /** The steps answered in order, after the `answers` of `[y/N]` questions; a step waits for its text to appear (spec 0335 R2, R5). */
+  readonly steps?: readonly PtyStep[];
   /** A file whose appearance sends SIGINT to the whole process group, as a terminal does on Ctrl-C during the work of a run. */
   readonly interruptWhen?: string;
   readonly timeoutMs: number;
@@ -40,6 +53,9 @@ if pid == 0:
     os.execvpe(spec["argv"][0], spec["argv"], spec["env"])
 keys = {"y": b"y\\n", "n": b"n\\n", "": b"\\n", "EOF": b"\\x04", "INT": b"\\x03"}
 answers = list(spec["answers"])
+steps = list(spec.get("steps") or [])
+step_index = 0
+step_from = 0
 marker = spec.get("interruptWhen")
 transcript = bytearray()
 prompts = 0
@@ -68,6 +84,14 @@ while True:
         prompts += 1
         answer = answers.pop(0) if answers else ""
         os.write(fd, keys[answer])
+    while step_index < len(steps):
+        text = steps[step_index]["after"].encode()
+        found = transcript.find(text, step_from)
+        if found < 0:
+            break
+        step_from = found + len(text)
+        os.write(fd, steps[step_index]["keys"].encode())
+        step_index += 1
 _, st = os.waitpid(pid, 0)
 try:
     os.killpg(pid, signal.SIGKILL)
@@ -84,7 +108,10 @@ export async function drivePty(spec: PtySpec): Promise<PtyResult> {
   if (process.platform === "win32") {
     throw new Error("the pseudo-terminal driver is POSIX only: Windows has no such pty here");
   }
+  assertIsolatedHome(spec.env);
+  // The driver itself starts with the same home as the program it runs.
   const child = spawn("python3", ["-I", "-c", PROGRAM, JSON.stringify(spec)], {
+    env: { ...process.env, HOME: spec.env.HOME, USERPROFILE: spec.env.HOME },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let out = "";

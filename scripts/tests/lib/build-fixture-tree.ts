@@ -29,6 +29,8 @@ import path from "node:path";
 import { after } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { assertIsolatedHome } from "./real-account-guard.ts";
+
 /** The repository this helper lives in. */
 export const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 
@@ -246,6 +248,7 @@ export function createFixtureTree(options: FixtureTreeOptions = {}): FixtureTree
   };
   if ((options.fragment ?? true) && fs.existsSync(path.join(REPO, ...FRAGMENT_REL.split("/"))))
     seedConventionsFragment(root);
+  let home: string | undefined;
   return {
     root,
     resolve,
@@ -257,15 +260,24 @@ export function createFixtureTree(options: FixtureTreeOptions = {}): FixtureTree
     mapping: (rel, content) => write(`model-mappings/${rel}`, content),
     config: (toml) => write("crewrig.config.toml", toml),
     run(args, run = {}) {
+      // A home of the tree's own: an entry started with the account's would write the account's real configuration.
+      if (home === undefined) {
+        home = fs.mkdtempSync(path.join(os.tmpdir(), "build-fixture-home-"));
+        live.add(home);
+      }
       const env: Record<string, string | undefined> = {
         ...process.env,
+        HOME: home,
+        USERPROFILE: home,
         REPO_DIR: undefined,
       };
       for (const [key, value] of Object.entries(run.env ?? {})) env[key] = value;
+      const childEnv = Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined));
+      assertIsolatedHome(childEnv);
       const entry = resolve(run.entry ?? "scripts/build-components.ts");
       const res = spawnSync(process.execPath, [...(run.nodeFlags ?? []), entry, ...args], {
         cwd: run.cwd ?? root,
-        env: Object.fromEntries(Object.entries(env).filter(([, v]) => v !== undefined)),
+        env: childEnv,
         encoding: "utf8",
       });
       return { status: res.status, stdout: res.stdout, stderr: res.stderr };

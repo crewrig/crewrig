@@ -112,11 +112,12 @@ describe("hermetic-env", { skip: process.platform === "win32" }, () => {
       const probe = script(
         h,
         "probe.sh",
-        'read -r line\necho "$line|${A-unset}|${HOME-unset}|$PWD"\n',
+        'read -r line\necho "$line|${A-unset}|${USERPROFILE-unset}|$PWD"\n',
       );
       const res = runBash(h, probe, [], {
         input: "hello\n",
-        env: { A: "1", HOME: undefined },
+        // Not HOME: the harness refuses to spawn without one (real-account-guard.ts).
+        env: { A: "1", USERPROFILE: undefined },
         cwd: h.root,
       });
       assert.equal(res.stdout.trim(), `hello|1|unset|${h.root}`);

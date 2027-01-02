@@ -17,6 +17,8 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
+import { assertIsolatedHome } from "./real-account-guard.ts";
+
 /** The union of the tools the import, prune and sync scripts need (PLAN v3). */
 const TOOLS: readonly string[] = (
   "bash dirname find wc tr xargs du tail awk head basename uname grep sed cut cat " +
@@ -145,6 +147,7 @@ export function runBash(
     if (value === undefined) delete env[key];
     else env[key] = value;
   }
+  assertIsolatedHome(env);
   const res = spawnSync(path.join(h.bin, "bash"), [script, ...args], {
     encoding: "utf8",
     env,
@@ -175,6 +178,7 @@ export function runNodeScript(
     if (value === undefined) delete env[key];
     else env[key] = value;
   }
+  assertIsolatedHome(env);
   const res = spawnSync(
     process.execPath,
     ["--disable-warning=MODULE_TYPELESS_PACKAGE_JSON", script, ...args],

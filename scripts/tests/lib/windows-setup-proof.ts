@@ -14,6 +14,7 @@ import path from "node:path";
 
 import { createFixtureTree } from "./build-fixture-tree.ts";
 import type { FixtureTree } from "./build-fixture-tree.ts";
+import { assertIsolatedHome } from "./real-account-guard.ts";
 import { defaultIsFile } from "../../lib/worktree-claim/launch-windows.ts";
 import {
   buildRepo,
@@ -122,6 +123,7 @@ function exec(sb: Sandbox, argv: readonly string[], options: RunOptions = {}): R
   for (const key of ["REPO_DIR", "CLAUDE_CONFIG_DIR", "TLS_DELEGATION"]) delete env[key];
   for (const [k, v] of Object.entries({ HOME: sb.home, USERPROFILE: sb.home, ...options.env }))
     setEnv(env, k, v);
+  assertIsolatedHome(env);
   setEnv(env, "PATH", sandboxPath(sb.bin)); // hermetic: no bash, no real claude, agy or gh
   const ps = `& ${argv.map((a) => `'${a.replaceAll("'", "''")}'`).join(" ")}; exit $LASTEXITCODE`;
   const cmd = `"${argv.map((a) => `"${a}"`).join(" ")}"`;

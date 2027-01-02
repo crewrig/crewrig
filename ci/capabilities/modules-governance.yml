@@ -120,6 +120,7 @@ capabilities:
       - "scripts/tests/lib/ci-reference-fixtures.ts" # gap
       - "scripts/tests/lib/ci-task-commands.ts" # gap
       - "scripts/tests/lib/print-setup-declarations.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
       - "scripts/tests/lib/tesseract-standin.ts" # gap
       - "scripts/tests/lib/workflow-union.ts" # gap
       - "scripts/tests/lib/yaml-lib.ts" # gap

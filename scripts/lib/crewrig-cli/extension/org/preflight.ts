@@ -10,7 +10,7 @@ import type { Outcome } from "../../author/extensions/forge-tools.ts";
 import type { ExtensionCli } from "../../runtime/families.ts";
 import { pluginEntriesOf } from "../plugin-list.ts";
 import { ORG_MARKET, copilotMarketHomeOf } from "./paths.ts";
-import { readRecord, type AssistantRecord } from "./record.ts";
+import { copyIn, readRecord, type AssistantRecord } from "./record.ts";
 
 /** Whether `child` is `parent` or lies beneath it (a path comparison, with no link followed). */
 function within(child: string, parent: string): boolean {
@@ -29,7 +29,7 @@ export function foreignPlace(
   name: string,
   place: PublicationPlace,
 ): string | undefined {
-  const copy = record?.extensions[name];
+  const copy = copyIn(record, name);
   if (copy === undefined) return undefined;
   const same =
     copy.publication.forge === place.forge &&
@@ -57,8 +57,9 @@ export function sameNameElsewhere(
   home: string,
   env: NodeJS.ProcessEnv,
   platform: NodeJS.Platform,
+  cwd?: string,
 ): Outcome<undefined> {
-  const entries = pluginEntriesOf(env, platform, cli);
+  const entries = pluginEntriesOf(env, platform, cli, cwd);
   if (entries === undefined) {
     return {
       ok: false,

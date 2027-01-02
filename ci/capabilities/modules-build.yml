@@ -392,6 +392,7 @@ capabilities:
       - "scripts/lib/task-provisioning/index.ts" # gap
       - "scripts/lib/usage-capture/index.js" # gap
       - "scripts/lib/yq-accessors/index.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
       - "extensions/core/hello-world/**" # gap
     portability: portable
     select: {mode: shadow, reads: ["artifacts/**", "model-mappings/**", "hooks/**", "templates/org-repo/**", "ci/*.txt"]}

@@ -207,6 +207,7 @@ capabilities:
       - "scripts/tests/lib/oracle-ts-runner.ts" # gap
       - "scripts/tests/lib/path-scrub.ts" # gap
       - "scripts/tests/lib/placeholder-warning-lines.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
       - "Taskfile.yml" # gap
       - "taskfiles/**" # gap
       - "scripts/lib/governance/taskfile-tree-guard.ts" # gap

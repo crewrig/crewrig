@@ -6,8 +6,17 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { sha256, type Rig } from "./launcher-rig.ts";
+import { assertIsolatedHome } from "./real-account-guard.ts";
+
+/** The environment of a read-only query of the host (`which`, the service manager): this process's, with no account home. */
+function hostQueryEnv(): NodeJS.ProcessEnv {
+  const env = { ...process.env, HOME: os.tmpdir(), USERPROFILE: os.tmpdir() };
+  assertIsolatedHome(env);
+  return env;
+}
 
 // ------------------------------------------------------------------------- PATH and stub programs
 
@@ -62,7 +71,7 @@ let gitPath: string | undefined;
 function findGit(): string {
   if (gitPath !== undefined) return gitPath;
   const finder = process.platform === "win32" ? "where" : "which";
-  const found = spawnSync(finder, ["git"], { encoding: "utf8" });
+  const found = spawnSync(finder, ["git"], { encoding: "utf8", env: hostQueryEnv() });
   const first = found.stdout.split(/\r?\n/).find((line) => line.trim() !== "");
   if (found.status !== 0 || first === undefined) throw new Error("git is not on the PATH");
   gitPath = first.trim();
@@ -163,6 +172,8 @@ export function treeDigest(root: string): string {
 
 /** Run git with the rig's scrubbed environment and a fixed identity; throws on failure. */
 export function gitIn(rig: Rig, cwd: string, args: readonly string[]): string {
+  const env = rig.env();
+  assertIsolatedHome(env);
   const run = spawnSync(
     "git",
     [
@@ -174,7 +185,7 @@ export function gitIn(rig: Rig, cwd: string, args: readonly string[]): string {
       "commit.gpgsign=false",
       ...args,
     ],
-    { cwd, env: rig.env(), encoding: "utf8" },
+    { cwd, env, encoding: "utf8" },
   );
   if (run.status !== 0) throw new Error(`git ${args.join(" ")} failed: ${run.stderr}`);
   return run.stdout.trim();
@@ -239,7 +250,8 @@ export function withUpstream(rig: Rig, dir: string): Upstream {
  */
 export function hostServices(): string[] {
   const query = (command: string, args: readonly string[]): string[] | undefined => {
-    const run = spawnSync(command, [...args], { encoding: "utf8", timeout: 20_000 });
+    const env = hostQueryEnv();
+    const run = spawnSync(command, [...args], { encoding: "utf8", timeout: 20_000, env });
     if (run.error !== undefined || run.status !== 0) return undefined;
     return run.stdout.split(/\r?\n/).filter((line) => /crewrig|mempalace/i.test(line));
   };

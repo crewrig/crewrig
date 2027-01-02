@@ -92,6 +92,9 @@ capabilities:
       - "scripts/usage-task.ts" # gap
       - "scripts/worktree-claim.ts" # gap
       - "scripts/tests/crewrig-manifest-closure.test.ts" # gap
+      - "scripts/tests/crewrig-setup-extensions-pty.test.ts" # gap
+      - "scripts/tests/crewrig-setup-extensions-safety.test.ts" # gap
+      - "scripts/tests/crewrig-setup-extensions.test.ts" # gap
       - "scripts/tests/crewrig-setup-install-record.test.ts" # gap
     portability: portable
     select: {mode: shadow, reads: ["artifacts/core/rules/**", "artifacts/core/system-context/**", "artifacts/core/claude-profiles/**", "artifacts/core/fragments/**", "artifacts/core/shared/**", "artifacts/library/**", "config/**", "model-mappings/**", "hooks/**"]}

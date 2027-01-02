@@ -38,6 +38,7 @@ import {
   FIXTURE_LOCATIONS,
   PIPX_AND_DATA_LOCATIONS,
   assertIsolatedEnvironment,
+  assertIsolatedHome,
   isUnderTemporaryRoot,
 } from "./real-account-guard.ts";
 import { familyNamed } from "../../lib/crewrig-cli/runtime/families.ts";
@@ -819,7 +820,10 @@ process.on("SIGTERM", () => process.exit(0));
 export async function startDaemon(rig: Rig): Promise<FakeDaemon> {
   const file = path.join(rig.root, "fake-daemon.cjs");
   fs.writeFileSync(file, DAEMON_SOURCE);
+  const env = rig.env();
+  assertIsolatedHome(env);
   const child: ChildProcess = spawn(process.execPath, [file], {
+    env,
     stdio: ["ignore", "pipe", "inherit"],
   });
   // A test that fails before it closes the daemon must not keep the test process alive.
@@ -1685,7 +1689,10 @@ export async function startFakeMcp(
   fs.writeFileSync(script, FAKE_MCP_SOURCE);
   fs.writeFileSync(state, JSON.stringify({ drawers }));
   fs.writeFileSync(calls, "");
+  const env = rig.env();
+  assertIsolatedHome(env);
   const child: ChildProcess = spawn(process.execPath, [script, state, calls], {
+    env,
     stdio: ["ignore", "pipe", "inherit"],
   });
   process.once("exit", () => void child.kill());

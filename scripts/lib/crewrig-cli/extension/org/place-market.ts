@@ -115,14 +115,14 @@ export function placeMarket(input: MarketInput): Outcome<MarketPlaced> {
     );
     if (added !== 0) return undo("the Claude Code marketplace could not be added");
     registered = true;
-    const before = pluginEntriesOf(tool.env, tool.platform, "claude");
+    const before = pluginEntriesOf(tool.env, tool.platform, "claude", tool.cwd);
     if (before === undefined) return undo("the Claude Code plugin list gave no readable result");
     const verb = claudeIdOf(before, id) ? "update" : "install";
     const status = runTool(tool, ["claude", "plugin", verb, id, "--scope", "user"], {
       stdin: "ignore",
     });
     if (status !== 0) return undo(`claude plugin ${verb} ${id} was refused`);
-    const after = pluginEntriesOf(tool.env, tool.platform, "claude");
+    const after = pluginEntriesOf(tool.env, tool.platform, "claude", tool.cwd);
     if (after === undefined || !claudeIdOf(after, id))
       return undo(`Claude Code does not list ${id} after the ${verb}`);
   } else {
@@ -139,7 +139,7 @@ export function placeMarket(input: MarketInput): Outcome<MarketPlaced> {
   const notes: string[] = [];
   let checkable = true;
   if (cli === "copilot") {
-    const entries = pluginEntriesOf(tool.env, tool.platform, "copilot");
+    const entries = pluginEntriesOf(tool.env, tool.platform, "copilot", tool.cwd);
     const entry = entries === undefined ? undefined : listedAs(entries, name);
     const from = typeof entry?.["installedFrom"] === "string" ? entry["installedFrom"] : undefined;
     if (entry === undefined) return undo(`Copilot CLI does not list ${name} after the install`);

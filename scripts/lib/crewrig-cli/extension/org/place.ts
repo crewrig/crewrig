@@ -17,6 +17,7 @@ import { commitDir, replaceDir } from "./place-swap.ts";
 import { declaredServers } from "./declared.ts";
 import {
   changedFiles,
+  copyIn,
   hashTree,
   saveFiles,
   type AssistantRecord,
@@ -44,13 +45,18 @@ export interface PlaceInput {
   readonly manifest: Manifest;
   /** Prints a line as soon as it is known, so that a failure keeps the lines said before it (spec 0334 R9, R10). */
   readonly say: (line: string) => void;
+  /** The directory the assistant starts in (spec 0335 F5); the process's directory by default. */
+  readonly cwd?: string;
 }
 
-/** Save the files of a copy that differ from its record, or every file of a copy that has none (spec 0334 R9), and say where. */
-function saveHandEdits(input: PlaceInput): Outcome<void> {
+/**
+ * Save the files of a copy that differ from its record, or every file of a copy that has none (spec 0334 R9), and say where. A save
+ * that throws (a link in the copy, a file that cannot be read or copied) is a failure for the caller, not a crash (spec 0335 R9).
+ */
+export function saveHandEdits(input: PlaceInput): Outcome<void> {
   const { built, home } = input;
   if (!fs.existsSync(built.final)) return { ok: true, value: undefined };
-  const previous = input.record?.extensions[built.name];
+  const previous = copyIn(input.record, built.name);
   const current = hashTree(built.final);
   if (previous !== undefined && !previous.checkable) {
     input.say(
@@ -71,10 +77,20 @@ function saveHandEdits(input: PlaceInput): Outcome<void> {
 /** The placement of one built copy for its assistant, and the record entry it produces (spec 0334 R8, R10). */
 export function placeOne(input: PlaceInput): Outcome<Placed> {
   const { built } = input;
-  const saved = saveHandEdits(input);
+  let saved: Outcome<void>;
+  try {
+    saved = saveHandEdits(input);
+  } catch (error) {
+    return { ok: false, message: `${built.name}: ${errorText(error)}; nothing was placed` };
+  }
   if (!saved.ok) return { ok: false, message: `${built.name}: ${saved.message}` };
 
-  const tool = { env: input.env, platform: input.platform, io: input.io };
+  const tool = {
+    env: input.env,
+    platform: input.platform,
+    io: input.io,
+    cwd: input.cwd ?? process.cwd(),
+  };
   let registration = built.name;
   let checkable = true;
   if (built.cli === "gemini" || built.cli === "antigravity") {

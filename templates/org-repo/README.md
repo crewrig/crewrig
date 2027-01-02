@@ -141,7 +141,8 @@ that is already pinned.
 
 An extension adds commands, skills, agents or an MCP server to your assistants. CrewRig
 ships the core extension `hello-world`; its library tier ships none today. `setup` never
-installs an extension: you ask for each one.
+installs a core or library extension: you ask for each one. The organization's own extensions
+are offered by `setup` itself, as described below.
 
 ```sh
 node crewrig extension list
@@ -180,6 +181,22 @@ Where it installs matters if you also use fork mode on the same machine:
   (`~/.gemini/config/plugins/<name>`) use the same place as fork mode. For Gemini CLI the
   last install wins. For Antigravity the flow runs `agy plugin install`, then resolves the
   tokens of its `mcp_config.json`.
+
+#### Choose organization extensions in setup
+
+`setup` shows the organization extensions of the lock for the assistant it configures as one checklist.
+A forced extension is ticked and stays ticked. An installed one starts ticked, and the others start
+unticked. Answer with their numbers or names, separated by commas, with `none` for no optional
+extension, or with an empty line to keep the list as shown. Each optional extension you tick asks for
+its consent, default no, after the lines that say what it declares. An installed extension you untick
+is removed from that assistant only; the hand edits of its files are saved under
+`~/.crewrig/org-extensions/saved/`, and the run says where. GitHub Copilot CLI cannot unregister such a
+plugin: its files are deleted, but the extension stays listed as disabled, and the run says so.
+
+Without a terminal, give the answers in advance: `--answer extensions=<names>` or
+`--answer extensions=none`, and `--answer extension-consent.<name>=yes` or `=no` for each optional
+extension. `update` names the other assistants that still hold an older copy of an extension, with
+the command that updates each one.
 
 #### Install an organization extension
 
