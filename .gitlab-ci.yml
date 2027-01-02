@@ -4580,6 +4580,8 @@ crewrig-extension-ts:
         - "scripts/usage-task.ts"
         - "scripts/worktree-claim.ts"
         - "scripts/tests/crewrig-manifest-closure.test.ts"
+        - "scripts/tests/crewrig-setup-extensions-pty.test.ts"
+        - "scripts/tests/crewrig-setup-extensions.test.ts"
         - "scripts/tests/crewrig-setup-install-record.test.ts"
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH =~ /^main$|^release\//'
 
@@ -6213,6 +6215,8 @@ setup-modules-ts:
         - "scripts/tests/setup-cli-claude-gemini-fixtures.ts"
         - "scripts/tests/setup-cli-copilot-antigravity-fixtures.ts"
         - "scripts/tests/setup-cli-shape-fixtures.ts"
+        - "scripts/tests/setup-extension-answers.test.ts"
+        - "scripts/tests/setup-extension-prompt.test.ts"
         - "scripts/tests/setup-flow-fixtures.ts"
         - "scripts/tests/setup-golden-readers.ts"
         - "scripts/tests/setup-home-link-fixtures.ts"
