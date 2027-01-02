@@ -20,6 +20,7 @@ import {
   temporaryDirectory,
 } from "./compile.ts";
 import { personalLinesMissing } from "./gitignore.ts";
+import { extensionsGate } from "./extension/setup/gate.ts";
 import { upstreamCatalogLine } from "./catalog.ts";
 import type { CliName } from "./command-args.ts";
 
@@ -108,6 +109,19 @@ export async function runSetupCommand(request: SetupRequest): Promise<number> {
     if (library === "failed") return 1;
     const { runSetup } = await import("../setup/flow.ts");
     const descriptor = await descriptorOf(request.cli);
+    const home = homeOf(request.env, request.platform);
+    // The organization extensions are read before the flow creates any folder: the presence of an assistant is the one of the machine
+    // (spec 0335 F2), and a fault of the lock or of the declarations is named before any change (spec 0335 R8).
+    const extensions = extensionsGate({
+      orgDir,
+      cli: request.cli,
+      env: request.env,
+      platform: request.platform,
+      home,
+      versionRoot: request.versionRoot,
+      yaml,
+      io,
+    });
     const code = await runSetup(descriptor, {
       argv: request.answers.flatMap((answer) => ["--answer", answer]),
       stdin: process.stdin as StdinLike,
@@ -115,14 +129,16 @@ export async function runSetupCommand(request: SetupRequest): Promise<number> {
       stderr: process.stderr,
       env: request.env,
       platform: request.platform,
-      home: homeOf(request.env, request.platform),
+      home,
       repoDir: request.versionRoot,
       org: {
         dir: orgDir,
         staging,
         library: library === "recompiled",
         sources: tierSources(orgDir, yaml),
+        extensions: extensions.offered,
       },
+      ...(extensions.step === undefined ? {} : { steps: { "org-extensions": extensions.step } }),
     });
     // R50: the one line after the summary of a successful run; it writes nothing and never changes the code.
     const upstream = code === 0 ? upstreamCatalogLine(orgDir, request.versionRoot) : undefined;

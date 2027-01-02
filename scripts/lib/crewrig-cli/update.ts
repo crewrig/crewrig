@@ -9,7 +9,9 @@ import fs from "node:fs";
 import path from "node:path";
 
 import type { Io } from "../build-components/types.ts";
+import { homeOf } from "../manage/entry.ts";
 import type { CliName } from "./command-args.ts";
+import { behindLines } from "./extension/org/behind.ts";
 
 export const LAUNCHER_FILE = "crewrig";
 
@@ -76,6 +78,26 @@ export function runUpdate(request: UpdateRequest): number {
   const args = [path.join(orgDir, LAUNCHER_FILE), "setup", "--cli", request.cli];
   for (const answer of request.answers) args.push("--answer", answer);
   const run = spawnSync(process.execPath, args, { cwd: orgDir, env, stdio: "inherit" });
+  const code = launcherStatus(run, io);
+  // Whatever the setup ended with, the other assistants that are behind are named (spec 0335 R11). An interrupted run names nothing: a
+  // Ctrl-C reached the launcher, which ends with no line after it.
+  if (run.signal !== "SIGINT") {
+    for (const line of behindLines({
+      orgDir,
+      cli: request.cli,
+      home: homeOf(env, process.platform),
+    })) {
+      io.out(line);
+    }
+  }
+  return code;
+}
+
+/** The status of `update` for the launcher's run: 0 on success, 1 otherwise, with the reason named (spec 0315 R9). */
+function launcherStatus(
+  run: { readonly error?: Error; readonly status: number | null },
+  io: Io,
+): 0 | 1 {
   if (run.error !== undefined || run.status === null) {
     io.err(
       "crewrig update: the launcher could not be run to completion; nothing else was changed by update.",
