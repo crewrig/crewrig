@@ -81,3 +81,28 @@ Append a section with the date, the operating system, the versions, the
 answer to each question and any question that changed. Keep the table above
 as the record of 2026-12-31, and state in the new section which fallback was
 taken for each change.
+
+## 2027-01-02, removal of an organization copy (spec 0335 R9)
+
+macOS. Claude Code 2.1.358, Copilot CLI 1.0.90, `agy` 1.6.7. Each assistant ran with
+a scratch `HOME` and its configuration variables in that scratch folder, from an
+environment that inherited no variable (so no token), with the network replaced by
+a dead local proxy. No login was run. A test extension with a stored-data marker
+stood in for an installed copy. Gemini CLI was not probed.
+
+| Question | Result | Decision |
+|---|---|---|
+| U1. Claude Code: `plugin uninstall <id> --scope user` with the copy read in place | Exit 0; the registration is dropped from the list. The folder the plugin reads from is **not** touched: a hand edit in it survives. Claude Code keeps its own cache copy under `plugins/cache/<market>/<name>/<version>/`, marked `.orphaned_at`. | Remove the folder and the marketplace entry ourselves. The cache copy is left to the assistant. |
+| U2. Claude Code: not registered | Exit 1: `not found in installed plugins`; with `--json` the `failureCode` is `not_installed`. | The list is read first; an absent registration is not a failure. |
+| U3. Claude Code: the folder already gone, still registered | Exit 0. | A registration without a folder is removed. |
+| U4. Claude Code: stored data `plugins/data/<id>/` | Without `--keep-data` the marker survived in both runs of this version, although the help text says the data is preserved only with the flag. | Pass `--keep-data`, so the result does not depend on the default. |
+| U5. Copilot CLI: `plugin uninstall <name>@<market>` of a live plugin | Exit 0, but the plugin is only **disabled**: "It is still on disk ... nothing was removed". It stays in `plugin list --json` with `enabled: false`. | "Unregister" means disable. The folder is removed by the flow. The disabled entry remains; the flow cannot delete it without removing the marketplace of every extension. |
+| U6. Copilot CLI: not installed | Exit 1: `is not installed`. | As U2. |
+| U7. Copilot CLI: disabled entry whose folder is gone | `plugin list --json` still exits 0 and lists it. A reinstall with the folder absent exits 1 (`source directory not found`). With the folder back, the reinstall exits 0 and enables it again. | A later placement re-creates the folder before it installs, as today. |
+| U8. `agy plugin uninstall <name>` of an installed copy | Exit 0. The folder `config/plugins/<name>` is removed with everything in it, a hand edit included. No sibling folder and no import-manifest entry is left. | Hand edits are saved before the call. |
+| U9. `agy`: not installed | Exit 1: `is not installed`. A `name@market` form gives the same result. | As U2. |
+| U10. Every assistant: no network | Every command above completed through the dead proxy. | No network is needed to remove. |
+
+Not proven: Gemini CLI's reading of a folder left beside its extensions (not
+probed; the removal moves a copy under `~/.crewrig/org-extensions/`, which no
+assistant scans, so the answer does not change the design). Windows.
