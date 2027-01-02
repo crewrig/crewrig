@@ -85,6 +85,7 @@ capabilities:
       - "scripts/lib/yq-accessors/index.ts" # gap
       - "scripts/lib/yq-accessors/load.ts" # gap
       - "scripts/lib/yq-accessors/render.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
       - "scripts/tests/lib/tesseract-standin.ts" # gap
       - "scripts/tests/lib/windows-proof-support.ts" # gap
     portability: portable
@@ -251,6 +252,7 @@ capabilities:
       - "scripts/lib/usage-store/validator/ucs2length.js" # gap
       - "scripts/lib/usage-store/validator/validate.js" # gap
       - "scripts/lib/worktree-claim/run.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
       - "Taskfile.yml" # gap
       - "taskfiles/**" # gap
       - "scripts/lib/governance/taskfile-tree-guard.ts" # gap
@@ -417,6 +419,7 @@ capabilities:
       - "scripts/tests/lib/build-fixture-tree.ts" # gap
       - "scripts/tests/lib/ci-reference-fixtures.ts" # gap
       - "scripts/tests/lib/governance-sandbox.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
       - "scripts/tests/lib/yaml-lib.ts" # gap
       - "hooks/*.ts" # gap
     portability: portable

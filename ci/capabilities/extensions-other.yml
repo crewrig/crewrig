@@ -122,6 +122,7 @@ capabilities:
       - "scripts/tests/lib/create-extension-mask-halves.ts" # gap
       - "scripts/tests/lib/create-extension-sandbox.ts" # gap
       - "scripts/tests/lib/golden-normalize.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
       - "scripts/tests/lib/tar-reader.ts" # gap
       - "scripts/tests/lib/worktree-fixtures.ts" # gap
       - "scripts/tests/lib/yaml-lib.ts" # gap
@@ -261,6 +262,7 @@ capabilities:
       - "scripts/lib/yq-accessors/index.ts" # gap
       - "scripts/lib/yq-accessors/load.ts" # gap
       - "scripts/lib/yq-accessors/render.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
     portability: portable
     changeset-gated: true
     requires:

@@ -127,6 +127,7 @@ capabilities:
       - "ci/capabilities/extensions-build.yml"
       - "scripts/ci-cache-guard.ts" # gap
       - "scripts/tests/lib/mutation-copy.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
       - "scripts/tests/lib/yaml-lib.ts" # gap
     portability: portable
     changeset-gated: true
@@ -207,6 +208,7 @@ capabilities:
       - "scripts/lib/yq-accessors/load.ts" # gap
       - "scripts/lib/yq-accessors/render.ts" # gap
       - "scripts/tests/lib/capability.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
     portability: portable
     changeset-gated: true
     requires:
@@ -289,6 +291,7 @@ capabilities:
       - "scripts/usage-query.ts" # gap
       - "scripts/usage-task.ts" # gap
       - "scripts/worktree-claim.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
     portability: portable
     changeset-gated: true
     requires:

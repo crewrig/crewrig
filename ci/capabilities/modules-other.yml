@@ -57,6 +57,7 @@ capabilities:
       - "scripts/lib/spec-ids/reserve-args.ts" # gap
       - "scripts/lib/spec-ids/reserve-carrier.ts" # gap
       - "scripts/lib/spec-ids/reserve-run.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
       - "docs/skill-authoring-standard.md" # gap
       - "CLAUDE.md" # gap
       - "CONTRIBUTING.md" # gap
@@ -139,6 +140,7 @@ capabilities:
       - "scripts/tests/lib/ci-reference-fixtures.ts" # gap
       - "scripts/tests/lib/governance-sandbox.ts" # gap
       - "scripts/tests/lib/normal-diff-apply.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
       - "scripts/tests/lib/workflow-union.ts" # gap
       - "scripts/tests/lib/worktree-fixtures.ts" # gap
       - "scripts/tests/lib/yaml-lib.ts" # gap

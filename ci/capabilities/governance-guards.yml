@@ -55,6 +55,7 @@ capabilities:
       - "scripts/lib/yq-accessors/render.ts" # gap
       - "scripts/tests/lib/build-fixture-tree.ts" # gap
       - "scripts/tests/lib/governance-sandbox.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
       - "scripts/tests/lib/yaml-lib.ts" # gap
     portability: portable
     changeset-gated: true
@@ -118,6 +119,7 @@ capabilities:
       - "scripts/lib/yq-accessors/render.ts" # gap
       - "scripts/tests/lib/build-fixture-tree.ts" # gap
       - "scripts/tests/lib/governance-sandbox.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
       - "scripts/tests/lib/yaml-lib.ts" # gap
     portability: portable
     changeset-gated: true
@@ -287,6 +289,7 @@ capabilities:
       - "scripts/tests/lib/ci-reference-fixtures.ts" # gap
       - "scripts/tests/lib/ci-task-commands.ts" # gap
       - "scripts/tests/lib/governance-sandbox.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
       - "scripts/tests/lib/workflow-union.ts" # gap
       - "scripts/tests/lib/yaml-lib.ts" # gap
       - "scripts/*.ts" # gap

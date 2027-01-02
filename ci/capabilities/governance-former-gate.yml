@@ -70,6 +70,7 @@ capabilities:
       - "scripts/tests/fixtures/build-components/model-resolve-kit.ts" # gap
       - "scripts/tests/lib/build-sandbox.ts" # gap
       - "scripts/tests/lib/mutation-copy.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
       - "scripts/tests/lib/yaml-lib.ts" # gap
     portability: portable
     changeset-gated: true
@@ -401,6 +402,7 @@ capabilities:
       - "scripts/lib/sync-from-upstream/types.ts" # gap
       - "scripts/lib/worktree-claim/types.ts" # gap
       - "scripts/tests/lib/build-fixture-tree.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
       - "scripts/tests/lib/yaml-lib.ts" # gap
     portability: portable
     changeset-gated: true

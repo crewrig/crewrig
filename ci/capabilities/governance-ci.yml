@@ -133,6 +133,7 @@ capabilities:
       - "scripts/tests/lib/ci-task-commands.ts" # gap
       - "scripts/tests/lib/governance-sandbox.ts" # gap
       - "scripts/tests/lib/normal-diff-apply.ts" # gap
+      - "scripts/tests/lib/real-account-guard.ts" # gap
       - "scripts/tests/lib/workflow-union.ts" # gap
       - "scripts/*.ts" # gap
       - "hooks/*.ts" # gap
