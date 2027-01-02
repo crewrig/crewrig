@@ -5,7 +5,7 @@ status: implemented
 complexity: standard
 interaction-mode: MINIMAL
 related-issue: 1335
-version: 1.11.0
+version: 1.12.0
 ---
 
 # Setup entry points in TypeScript
@@ -339,11 +339,20 @@ again.
     and asks nothing about a differing profile, and no other question of the inventory
     is asked by a different set of setups than its row says.
 
+    *Amended (1.12.0):* two ids of spec 0335 are outside this table: `extensions`, the checklist of the organization extensions, and
+    `extension-consent.<name>`, the consent to one of them. Only a two-root `setup` asks them, and only for the extensions it offers (spec 0335 R2,
+    R5). Their cancel classes are those of spec 0335: the end of the input keeps the list at the checklist and is no answer at a consent, and
+    Ctrl-C ends the run.
+
 13. **Pre-answers.** Each entry SHALL accept the repeatable flag `--answer
     <id>=<value>`, forwarded by the shims, that answers the question with that
     identifier without asking it and echoes `[answer] <id>=<value>`. A value is an
     option name, case-insensitive, or, for the catalogue questions, an entry name
-    or the empty value. A malformed flag (no `=`, an empty id), an id outside the
+    or the empty value. *Amended (1.12.0):* for `extensions` a value is `none` or a
+    comma-separated list of the names offered (spec 0335 R3), and for
+    `extension-consent.<name>` it is `yes` or `no` (spec 0335 R5); an organization run
+    accepts both ids for the names it offers, and a checkout refuses them as unknown.
+    A malformed flag (no `=`, an empty id), an id outside the
     inventory of requirement 12, an id given twice with different values or a value
     that is not one of the question's options SHALL be a usage error that exits 2
     before any file is modified. A known id whose question the run does not ask (its
@@ -362,7 +371,8 @@ again.
     no default is ever chosen for the user and that nothing runs after the question
     that could not be asked. A scripted run passes `--answer` for every question of
     the inventory whose condition holds and then asks nothing, which makes it
-    deterministic on a machine with no terminal.
+    deterministic on a machine with no terminal. *Amended (1.12.0):* the checklist and the consent of the organization extensions are the
+    exception of spec 0335 R2 and R5: the end of the input is a kept list, or no answer, and not an error there.
 
 15. **Input forms and cancel.** A question SHALL accept the option's number or its
     name, case-insensitive; a leading U+FEFF and a trailing carriage return SHALL be
@@ -376,7 +386,11 @@ again.
     `|| true` today and continue as a decline or a skip; `default` sites are the four
     validation-backend questions, which fall back to their first option; `abort`
     sites abort with the shell's status 130 and the line
-    `Setup cancelled at: <header>` on standard error. Ctrl-C keeps its default behaviour.
+    `Setup cancelled at: <header>` on standard error. Ctrl-C keeps its default behaviour. *Amended (1.12.0):* a checklist
+    answer (a set of numbers or names, spec 0335 R2) accepts a comma-separated list or `none` and is an exception to this requirement's
+    number or name form; a blank line there keeps the list as shown, also without a terminal. At the two extension questions Ctrl-C
+    ends the run with exit 1 when the entry is run directly, and with shell status 130 through `crewrig`, whose launcher the signal ends
+    (spec 0334 R11).
 
 16. **The `--link` warning and stdin ownership.** The `--link` mode SHALL print the
     warning of the setup scripts (`WARNING: You are using symlink mode for system

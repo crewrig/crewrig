@@ -1294,6 +1294,10 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
   0256)
 - **Antigravity CLI:** ✅ `scripts/setup-antigravity-interactive.ts` (abort-class cancels exit 130 and print
   `Setup cancelled at: <header>`)
+- **Organization extensions (spec 0335, issue #2678):** a two-root `setup` offers the organization extensions of the lock for
+  the selected assistant as one checklist (answers `extensions` and `extension-consent.<name>`); an unticked installed copy
+  is removed from that assistant alone, its hand edits saved under `~/.crewrig/org-extensions/saved/`. Pseudo-terminal
+  tests cover the checklist and the consent on POSIX; Windows has no pseudo-terminal case here.
 
 ### 11 — Transcript and usage backfill scripts
 
@@ -1546,7 +1550,7 @@ One row per integration point. ✅ = present, ❌ = absent, note when relevant.
     `<home>/.crewrig/org-extensions/`. Each optional organization extension needs consent on each run, default no, as a whole (`--allow-code`, or an answer at a terminal; consent informs, it does not sandbox); a same-name plugin
     that Claude Code or Copilot CLI lists from another route stops the install before any write. `extension list` shows the
     locked rows, with `unsupported` and the recorded version. Unverified on real assistants: the Copilot CLI marketplace
-    manifest format (assumed to be the Claude Code one) and `claude plugin update` (spec 0334 R15).
+    manifest format (assumed to be the Claude Code one) and `claude plugin update` (spec 0334 R15). Spec 0335 (issue #2678): `setup` installs, updates and removes the organization copies of the selected assistant through the checklist; an unticked copy is removed with its hand edits saved, and Copilot CLI keeps a disabled entry for it, since its `plugin uninstall` disables a live plugin (probed, runbook `docs/runbooks/org-extension-placement-probe.md`, 2027-01-02).
 
 ### 15 — Build-components target and tier flags
 

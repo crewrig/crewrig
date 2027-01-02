@@ -260,7 +260,7 @@ node crewrig extension install all
 
 The extensions come from the `dist/extensions/<tier>/<name>/` trees of the pinned
 framework archive (spec 0321). Installing needs Node.js and the assistants' own CLIs
-only; `setup` installs no extension, so each one is opt-in. This `extension` family is
+only; `setup` installs no core or library extension, so each one is opt-in. This `extension` family is
 internal: it is absent from the *Public surfaces* table of
 [ADR-0022](adr/0022-distribution-model.md), is unstable and may change without a SemVer
 promise. A clone of the framework (fork mode) installs through the task form,
@@ -274,7 +274,10 @@ for each assistant and, once its publisher's code is consented to (`--allow-code
 at a terminal; the question lists what the extension declares), places it: in the local marketplace of the flow for Claude Code
 (`~/.crewrig/claude-marketplace`) and for Copilot CLI (`~/.crewrig/copilot-marketplace`), and in the
 shared placement for Gemini CLI and Antigravity CLI. The state of the flow is under
-`~/.crewrig/org-extensions/`: the cache, the records of each assistant and the saved hand edits.
+`~/.crewrig/org-extensions/`: the cache, the records of each assistant and the saved hand edits. A two-root
+`setup` also offers the organization extensions of the selected assistant as a checklist and installs, updates
+or removes their copies through it (spec 0335 R1 to R9); `update` names the other assistants that are behind the
+lock (spec 0335 R11).
 
 Both modes can run on one machine. Claude Code and Copilot CLI get a separate entry from
 each mode (the launcher uses its own marketplace `crewrig-launcher` and its own render
