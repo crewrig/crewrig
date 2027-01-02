@@ -318,7 +318,7 @@ describe("the consent of a run (R11)", () => {
       ask: async () => "y",
     });
     assert.equal(outcome.ok, false);
-    assert.ok(!outcome.ok && outcome.usage === true);
+    assert.ok(!outcome.ok && "usage" in outcome && outcome.usage === true);
     assert.match(outcome.ok ? "" : outcome.message, /--allow-code/);
     assert.ok(printed.some((line) => line === "  MCP server main: node x"));
     assert.ok(printed.some((line) => line.includes("kit 1.0.0 declares:")));
@@ -423,5 +423,112 @@ describe("what a declared value prints (R11)", () => {
       [],
       res.out.join("\n"),
     );
+  });
+});
+
+describe("an interrupt stops the run (R10, R11)", () => {
+  const block = (name: string): string[] => [
+    `${name} 1.0.0 declares:`,
+    "  MCP server main: node x",
+  ];
+
+  it("stops the consent at the question, with nothing asked after it (askConsent)", async () => {
+    let raised = false;
+    const asks: string[] = [];
+    const outcome = await consent.askConsent({
+      pending: new Map([
+        ["audit", block("audit")],
+        ["guard", block("guard")],
+      ]),
+      implied: new Set(),
+      allowCode: false,
+      interactive: true,
+      interrupted: () => raised,
+      print: () => undefined,
+      ask: async (question: string) => {
+        asks.push(question);
+        raised = true;
+        return "";
+      },
+    });
+    assert.equal(outcome.ok, false);
+    assert.ok(!outcome.ok && "interrupted" in outcome && outcome.interrupted === true);
+    assert.equal(asks.length, 1);
+  });
+
+  // Before the fix the question never resolves, so the timeout is what names the fault.
+  it(
+    "Ctrl-C at the consent question stops the run before anything is written, with a message and a non-zero status",
+    { timeout: 15_000 },
+    async () => {
+      const rig = makeOrgRig({ clis: ["claude"] });
+      publish(rig, [artifact(rig, "audit"), artifact(rig, "guard")]);
+      const res = await runOrg(rig, { names: ["audit", "guard"] }, { answers: ["INT"] });
+      assert.equal(res.status, 1, res.text);
+      assert.match(res.err.join("\n"), /interrupted.*nothing was installed/, res.text);
+      assert.equal(
+        res.out.some((line) => line.includes("guard")),
+        false,
+        res.text,
+      );
+      assert.deepEqual(writesOf(rig), []);
+      for (const name of ["audit", "guard"]) {
+        assert.equal(fs.existsSync(copyDirOf(rig, "claude", name)), false, name);
+      }
+      assert.equal(fs.existsSync(recordFile(rig, "claude")), false);
+      const staging = path.join(rig.home, ".crewrig", "org-extensions", "staging");
+      assert.deepEqual(fs.existsSync(staging) ? fs.readdirSync(staging) : [], []);
+    },
+  );
+
+  it("an interrupt between two placements stops the run after the copy in hand and reports what was installed", async () => {
+    const rig = makeOrgRig({ clis: ["claude"] });
+    publish(rig, [artifact(rig, "audit"), artifact(rig, "guard")]);
+    assert.equal((await runOrg(rig, { names: ["audit"] }, { allowCode: true })).status, 0);
+    // A hand edit makes the next placement of audit say that it saved the file, and that is where the interrupt arrives.
+    fs.writeFileSync(path.join(copyDirOf(rig, "claude", "audit"), "dist", "index.js"), "by hand");
+    let raised = false;
+    const res = await runOrg(
+      rig,
+      { names: ["audit", "guard"] },
+      {
+        allowCode: true,
+        onLine: (line) => {
+          if (!raised && line.includes("were saved to")) {
+            raised = true;
+            process.emit("SIGINT");
+          }
+        },
+      },
+    );
+    assert.equal(res.status, 1, res.text);
+    assert.match(res.err.join("\n"), /interrupted/, res.text);
+    assert.deepEqual(Object.keys(recordOf(rig, "claude").extensions).sort(), ["audit"]);
+    assert.equal(fs.existsSync(copyDirOf(rig, "claude", "guard")), false);
+  });
+
+  it("an interrupt while the extensions are built stops the run before the next one is built or written", async () => {
+    const rig = makeOrgRig({ clis: ["claude"] });
+    publish(rig, [artifact(rig, "audit"), artifact(rig, "guard")]);
+    let raised = false;
+    const res = await runOrg(
+      rig,
+      { names: ["audit", "guard"] },
+      {
+        allowCode: true,
+        onLine: (line) => {
+          if (!raised && line.includes("declares no provenance")) {
+            raised = true;
+            process.emit("SIGINT");
+          }
+        },
+      },
+    );
+    assert.equal(res.status, 1, res.text);
+    assert.match(res.err.join("\n"), /interrupted.*nothing was installed/, res.text);
+    assert.deepEqual(writesOf(rig), []);
+    for (const name of ["audit", "guard"]) {
+      assert.equal(fs.existsSync(copyDirOf(rig, "claude", name)), false, name);
+    }
   });
 });

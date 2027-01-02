@@ -25,12 +25,16 @@ import {
   runOrg,
   writesOf,
 } from "./lib/crewrig-extension-org-rig.ts";
+import { loadVendoredYaml } from "../lib/crewrig-cli/compile.ts";
+import type { ToolRun, ToolRunner } from "../lib/crewrig-cli/author/extensions/forge-tools.ts";
 import {
   cachedArtifact,
   downloadArtifact,
   makeStaging,
 } from "../lib/crewrig-cli/extension/org/fetch.ts";
-import type { LockedExtension } from "../lib/crewrig-cli/extension/org/source.ts";
+import { startInterrupt } from "../lib/crewrig-cli/extension/org/interrupt.ts";
+import { prepareOrg } from "../lib/crewrig-cli/extension/org/prepare.ts";
+import type { LockedExtension, OrgSource } from "../lib/crewrig-cli/extension/org/source.ts";
 
 const digest = (file: string): string =>
   createHash("sha256").update(fs.readFileSync(file)).digest("hex");
@@ -326,6 +330,82 @@ describe("a link in an installed copy (R8, R10)", () => {
     assert.match(res.err.join("\n"), /audit: .*alias\.js is a link in the claude copy/, res.text);
     assert.equal(read(recordFile(rig, "claude")), record);
     assert.equal(fs.existsSync(path.join(copy, "dist", "alias.js")), true);
+  });
+});
+
+describe("an interrupt during a download stops the run before the next fetch (R10)", () => {
+  it("fetches no further artifact once the interrupt is raised, and writes nothing", async () => {
+    const rig = makeOrgRig({ clis: [] });
+    const items = [artifact(rig, "audit"), artifact(rig, "guard")];
+    const locked: LockedExtension[] = items.map((item) => ({
+      name: item.name,
+      version: item.version,
+      tag: `${item.name}-v${item.version}`,
+      asset: `${item.name}-${item.version}.tgz`,
+      sha256: item.sha256,
+    }));
+    const staging = fs.mkdtempSync(path.join(rig.root, "staging-"));
+    const target = {
+      forge: "gitea" as const,
+      host: "git.example.com",
+      repository: "acme/extensions",
+    };
+    const releases = locked.map((entry) => ({
+      tag_name: entry.tag,
+      assets: [{ name: entry.asset, browser_download_url: "https://git.example.com/a" }],
+    }));
+    const downloads: string[] = [];
+    const run: ToolRunner = (tool, args): ToolRun => {
+      const ok = (stdout = ""): ToolRun => ({ missing: false, status: 0, stdout, stderr: "" });
+      if (tool === "gt" && args[0] === "--version")
+        return ok("gt version 2.3.0 (gitea.com/gitea/cli)\n");
+      if (tool === "gt" && args[0] === "auth") {
+        return ok(
+          JSON.stringify([{ host: "https://git.example.com", credential_available: true }]),
+        );
+      }
+      if (tool === "gt" && args[0] === "api") return ok(JSON.stringify([releases]));
+      if (tool === "gt" && args[0] === "release") {
+        downloads.push(args[3] ?? "");
+        // Ctrl-C while the first asset is fetched; the fetch itself still completes.
+        process.emit("SIGINT");
+        for (const item of items) {
+          fs.writeFileSync(path.join(staging, `${item.name}-${item.version}.tgz`), item.bytes);
+        }
+        return ok();
+      }
+      return ok("[]");
+    };
+    const source: OrgSource = {
+      dir: rig.org,
+      place: target,
+      declared: undefined,
+      locked,
+      local: [],
+      lockPresent: true,
+    };
+    const interrupt = startInterrupt();
+    try {
+      const prepared = await prepareOrg({
+        source,
+        selected: locked,
+        clis: [],
+        home: rig.home,
+        env: {},
+        platform: process.platform,
+        io: { out: () => undefined, err: () => undefined, errRaw: () => undefined },
+        yaml: await loadVendoredYaml(rig.archive),
+        versionRoot: rig.archive,
+        staging,
+        run,
+        stopped: () => interrupt.raised(),
+      });
+      assert.equal(prepared.ok, false);
+      assert.match(prepared.ok ? "" : prepared.message, /interrupted/);
+      assert.deepEqual(downloads, [`${locked[0]?.asset ?? ""}`]);
+    } finally {
+      interrupt.stop();
+    }
   });
 });
 

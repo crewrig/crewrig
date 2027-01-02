@@ -21,6 +21,8 @@ export interface PlacementInput {
   readonly publication: PublicationPlace;
   /** Prints each line as it is known (spec 0334 R9, R10). */
   readonly say: (line: string) => void;
+  /** Whether the run was interrupted: no further copy is placed, and the copy in hand was completed (review i2-F1). */
+  readonly stopped?: () => boolean;
 }
 
 /** The names of the copies placed for `cli`, and for a failure the message of the first one that failed (spec 0334 R10). */
@@ -36,6 +38,13 @@ export function placeFor(input: PlacementInput): PlacementOutcome {
   for (const item of input.prepared.extensions) {
     const build = item.builds.find((built) => built.cli === input.cli);
     if (build === undefined || !input.consented.has(item.locked.name)) continue;
+    if (input.stopped?.() === true) {
+      return {
+        ok: false,
+        message: "the run was interrupted; this copy and the rest were not placed",
+        placed,
+      };
+    }
     const result = placeOne({
       built: build,
       home: input.home,

@@ -252,13 +252,16 @@ export interface RunOptions {
   readonly allowCode?: boolean;
   /**
    * The answers of a terminal, one per question; absent: the run has no terminal. `null` ends the input instead of answering (Ctrl-D),
-   * and every question after it finds the input closed.
+   * and every question after it finds the input closed. `INT` is an interrupt (Ctrl-C) at the question: a SIGINT to the process, which
+   * the terminal would send to the group (spec 0334 R10, R11).
    */
-  readonly answers?: readonly (string | null)[];
+  readonly answers?: readonly (string | null | "INT")[];
+  /** Called with each line the run prints, on either stream, as it is printed (a hook for a test that interrupts a step). */
+  readonly onLine?: (line: string) => void;
 }
 
 async function withStdin<T>(
-  answers: readonly (string | null)[] | undefined,
+  answers: readonly (string | null | "INT")[] | undefined,
   act: () => Promise<T>,
 ): Promise<T> {
   const stdin = Object.getOwnPropertyDescriptor(process, "stdin") as PropertyDescriptor;
@@ -271,6 +274,10 @@ async function withStdin<T>(
       if (String(chunk).includes("[y/N]")) {
         const answer = queue.length > 0 ? queue.shift() : "";
         setImmediate(() => {
+          if (answer === "INT") {
+            process.emit("SIGINT");
+            return;
+          }
           if (fake.writableEnded) return;
           if (answer === null) fake.end();
           else fake.write(`${answer}\n`);
@@ -311,7 +318,16 @@ export async function runOrg(
         versionRoot: rig.archive,
         orgDir,
         env: rig.env,
-        io: { out: (line) => out.push(line), err: (line) => err.push(line) },
+        io: {
+          out: (line) => {
+            out.push(line);
+            options.onLine?.(line);
+          },
+          err: (line) => {
+            err.push(line);
+            options.onLine?.(line);
+          },
+        },
       },
     ),
   );

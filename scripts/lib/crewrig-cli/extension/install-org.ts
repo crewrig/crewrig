@@ -7,6 +7,12 @@ import readline from "node:readline";
 import { ioOf } from "./context.ts";
 import { askConsent, declaredLines, type HookLine } from "./org/consent.ts";
 import { declaredServers } from "./org/declared.ts";
+import {
+  INTERRUPTED_PREPARING,
+  interruptedBefore,
+  startInterrupt,
+  type Interrupt,
+} from "./org/interrupt.ts";
 import { placeFor } from "./org/placement.ts";
 import { prepareOrg, type Prepared } from "./org/prepare.ts";
 import type { LockedExtension, OrgSource } from "./org/source.ts";
@@ -81,6 +87,20 @@ interface OrgRun {
 
 /** The whole run with organization extensions: prepare, consent, then place for each assistant (spec 0334 R10, R11). */
 export async function installWithOrg(request: InstallRequest, run: OrgRun): Promise<0 | 1 | 2> {
+  // The interrupt is the run's own: a Ctrl-C at any prompt or step stops the run before its next write (review i2-F1).
+  const interrupt = startInterrupt();
+  try {
+    return await installSteps(request, run, interrupt);
+  } finally {
+    interrupt.stop();
+  }
+}
+
+async function installSteps(
+  request: InstallRequest,
+  run: OrgRun,
+  interrupt: Interrupt,
+): Promise<0 | 1 | 2> {
   const { org, scope } = run;
   const io = ioOf(scope.run);
   const prepared = await prepareOrg({
@@ -94,15 +114,16 @@ export async function installWithOrg(request: InstallRequest, run: OrgRun): Prom
     yaml: scope.yaml,
     versionRoot: scope.run.versionRoot,
     staging: run.staging,
+    stopped: () => interrupt.raised(),
   });
   if (!prepared.ok) {
-    scope.run.io.err(`Error: ${prepared.message}`);
+    scope.run.io.err(`Error: ${interrupt.raised() ? INTERRUPTED_PREPARING : prepared.message}`);
     return 1;
   }
   for (const item of prepared.value.extensions)
     for (const line of item.skipped) scope.run.io.out(line);
 
-  const consent = await consentTo(request, prepared.value, scope);
+  const consent = await consentTo(request, prepared.value, scope, interrupt);
   if (!consent.ok) return consent.status;
   const place = org.source.place;
   if (place === undefined && org.selected.length > 0) {
@@ -112,6 +133,11 @@ export async function installWithOrg(request: InstallRequest, run: OrgRun): Prom
     return 1;
   }
   for (const cli of run.present) {
+    // Nothing is written for an assistant once the run is interrupted; the copies already placed are listed above (R10).
+    if (interrupt.raised()) {
+      scope.run.io.err(`Error: ${interruptedBefore(cli)}.`);
+      return 1;
+    }
     const failed = await placeCoreFor(cli, run.picked, scope);
     if (failed !== undefined) {
       scope.run.io.err(`[FAILED] ${cli}: ${failed}`);
@@ -130,6 +156,7 @@ export async function installWithOrg(request: InstallRequest, run: OrgRun): Prom
             io,
             publication: place,
             say: (line) => scope.run.io.out(line),
+            stopped: () => interrupt.raised(),
           });
     // The copies that completed are reported even when a later one fails, so that the caller knows what is installed (spec 0334 R10).
     const names = [...run.picked.map((extension) => extension.name), ...placed.placed];
@@ -142,13 +169,18 @@ export async function installWithOrg(request: InstallRequest, run: OrgRun): Prom
   return 0;
 }
 
-/** The answer to one question: the line typed, or "" when the input closes before it (spec 0334 R11). */
-function answerOf(rl: readline.Interface, question: string): Promise<string> {
+/**
+ * The answer to one question: the line typed, or "" when the input closes before it (spec 0334 R11). An interrupt closes the
+ * interface too, so the question ends and the caller sees the interrupt; the question is not left open.
+ */
+function answerOf(rl: readline.Interface, question: string, interrupt: Interrupt): Promise<string> {
   return new Promise<string>((resolve) => {
     const onClose = (): void => resolve("");
     rl.once("close", onClose);
+    const unsubscribe = interrupt.onRaise(() => rl.close());
     rl.question(question, (answer) => {
       rl.off("close", onClose);
+      unsubscribe();
       resolve(answer);
     });
   });
@@ -162,9 +194,10 @@ async function consentTo(
   request: InstallRequest,
   prepared: Prepared,
   scope: CoreScope,
+  interrupt: Interrupt,
 ): Promise<
   | { readonly ok: true; readonly consented: ReadonlySet<string> }
-  | { readonly ok: false; readonly status: 2 }
+  | { readonly ok: false; readonly status: 1 | 2 }
 > {
   const pending = new Map<string, readonly string[]>();
   for (const item of prepared.extensions) {
@@ -185,6 +218,8 @@ async function consentTo(
   rl?.on("close", () => {
     ended = true;
   });
+  // Ctrl-C at the question is an interrupt of the run, not an answer of no: readline would otherwise re-raise it (review i2-F1).
+  rl?.on("SIGINT", () => interrupt.raise());
   try {
     const answer = await askConsent({
       pending,
@@ -193,11 +228,15 @@ async function consentTo(
       allowCode: request.allowCode,
       interactive,
       print: (line) => scope.run.io.out(line),
-      ask: (question) => (rl === undefined || ended ? Promise.resolve("") : answerOf(rl, question)),
+      interrupted: () => interrupt.raised(),
+      ask: (question) =>
+        rl === undefined || ended || interrupt.raised()
+          ? Promise.resolve("")
+          : answerOf(rl, question, interrupt),
     });
     if (!answer.ok) {
       scope.run.io.err(`Error: ${answer.message}`);
-      return { ok: false, status: 2 };
+      return { ok: false, status: "interrupted" in answer ? 1 : 2 };
     }
     return { ok: true, consented: answer.consented };
   } finally {

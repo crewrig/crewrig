@@ -52,7 +52,12 @@ export function declaredLines(
 
 export type ConsentOutcome =
   | { readonly ok: true; readonly consented: ReadonlySet<string> }
-  | { readonly ok: false; readonly usage: true; readonly message: string };
+  | { readonly ok: false; readonly usage: true; readonly message: string }
+  | { readonly ok: false; readonly interrupted: true; readonly message: string };
+
+/** The message of an interrupt at the consent: Ctrl-C is not an answer, so the run stops (spec 0334 R11, review i2-F1). */
+export const INTERRUPTED_AT_CONSENT =
+  "the run was interrupted at the consent question; nothing was installed";
 
 /** The answer of one question: true for yes. The default on an empty line is no. */
 export function isYes(answer: string): boolean {
@@ -71,9 +76,18 @@ export async function askConsent(input: {
   readonly interactive: boolean;
   readonly print: (line: string) => void;
   readonly ask: (question: string) => Promise<string>;
+  /** Whether the run was interrupted (Ctrl-C): an interrupt stops the consent, where a "no" only refuses one extension. */
+  readonly interrupted?: () => boolean;
 }): Promise<ConsentOutcome> {
   const consented = new Set<string>();
+  const stopped = (): boolean => input.interrupted?.() === true;
+  const interruptedOutcome: ConsentOutcome = {
+    ok: false,
+    interrupted: true,
+    message: INTERRUPTED_AT_CONSENT,
+  };
   if (input.pending.size === 0) return { ok: true, consented };
+  if (stopped()) return interruptedOutcome;
   input.print(CONSENT_STATEMENT);
   const mustAsk = [...input.pending.keys()].some((name) => !input.implied.has(name));
   if (mustAsk && !input.allowCode && !input.interactive) {
@@ -86,12 +100,14 @@ export async function askConsent(input: {
     };
   }
   for (const [name, lines] of input.pending) {
+    if (stopped()) return interruptedOutcome;
     for (const line of lines) input.print(line);
     if (input.implied.has(name) || input.allowCode) {
       consented.add(name);
       continue;
     }
     const answer = await input.ask(`Install ${escapeLine(name)}? [y/N] `);
+    if (stopped()) return interruptedOutcome;
     if (isYes(answer)) consented.add(name);
     else
       input.print(
