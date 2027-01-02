@@ -5,6 +5,7 @@
 // callers skip there and say so.
 
 import { spawn } from "node:child_process";
+import os from "node:os";
 
 /** One answer of the terminal, given to the next `[y/N]` question: `y`, `n`, Enter, Ctrl-D (end of input) or Ctrl-C. */
 export type Answer = "y" | "n" | "" | "EOF" | "INT";
@@ -105,6 +106,10 @@ print(json.dumps({"status": status, "signal": name, "prompts": prompts,
 export async function drivePty(spec: PtySpec): Promise<PtyResult> {
   if (process.platform === "win32") {
     throw new Error("the pseudo-terminal driver is POSIX only: Windows has no such pty here");
+  }
+  // Without HOME a child falls back to the account's home from passwd, and setup would write the real configuration.
+  if (!spec.env.HOME || spec.env.HOME === os.userInfo().homedir) {
+    throw new Error("the pseudo-terminal driver needs an isolated HOME in its environment");
   }
   const child = spawn("python3", ["-I", "-c", PROGRAM, JSON.stringify(spec)], {
     stdio: ["ignore", "pipe", "pipe"],

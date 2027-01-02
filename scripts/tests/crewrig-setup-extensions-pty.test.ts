@@ -56,7 +56,9 @@ function ptyRun(
     ],
     cwd: w.org,
     env: Object.fromEntries(
-      Object.entries(w.env()).filter((entry): entry is [string, string] => entry[1] !== undefined),
+      Object.entries(w.runtime.rig.env(w.env())).filter(
+        (entry): entry is [string, string] => entry[1] !== undefined,
+      ),
     ),
     answers: [],
     steps,
